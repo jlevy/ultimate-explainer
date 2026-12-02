@@ -48,6 +48,8 @@ RECORD_FILES = {
     "faq.yaml": ("entries", "faq-entry"),
 }
 MANIFEST = "manifest.yaml"
+# Shortest clarification-register body line treated as private text (see private_strings).
+MIN_BODY_LINE = 24
 
 # Recipe IDs and gates a clarification may block besides record IDs.
 GATE_IDS = {
@@ -556,10 +558,13 @@ def private_strings(work: Path, sentinels: list[str]) -> list[str]:
                 found.append(str(res["summary"]))
             if q.get("reader_note") and not q.get("reader_note_approved"):
                 found.append(str(q["reader_note"]))
-        # The private register's own body text is private too.
+        # The register's Markdown body is private too. Each body line of at least
+        # MIN_BODY_LINE characters is a needle; shorter lines, such as headings or
+        # "Notes", would match ordinary public text and are skipped. Put anything
+        # shorter but sensitive in a record field or pass it as --sentinel.
         text = path.read_text(encoding="utf-8")
         body = text.split("\n---\n", 1)[1] if "\n---\n" in text[4:] else ""
-        found += [ln.strip() for ln in body.splitlines() if len(ln.strip()) >= 24]
+        found += [ln.strip() for ln in body.splitlines() if len(ln.strip()) >= MIN_BODY_LINE]
     # Normalize whitespace so wrapped HTML or Markdown still matches.
     return sorted({re.sub(r"\s+", " ", s).strip() for s in found if s.strip()})
 

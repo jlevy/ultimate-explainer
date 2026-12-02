@@ -5,6 +5,7 @@ software-only fixture, and a Lean replay plus revision for the Lean-only fixture
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import re
@@ -130,7 +131,7 @@ def test_recorded_run_reproduces() -> None:
 def test_observed_behavior_contradicts_the_guide() -> None:
     guide = (SOFTWARE / "repo" / "docs" / "guide.md").read_text(encoding="utf-8")
     assert "ignoring case" in guide
-    observed = eval(run_ties(SOFTWARE))  # noqa: S307 - fixture output is a list literal
+    observed = ast.literal_eval(run_ties(SOFTWARE))
     assert observed[0] == 4, "uppercase 'B' sorts first, so ordering is case-sensitive"
     findings = {f["id"]: f for f in items(SOFTWARE / "work", "findings.yaml")}
     assert findings["f-stale-guide"]["locator"] == "repo/docs/guide.md#L5-L6"

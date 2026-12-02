@@ -57,8 +57,10 @@ uv run scripts/records.py invalidate work/manifest.yaml --changed in-source
 uv run scripts/records.py invalidate work/manifest.yaml --previous prior/manifest.yaml
 ```
 
-Scan built output for private working text, including any sentinel planted in the
-register, before release:
+Scan built output for private working text before release.
+The scan looks for the register’s IDs, questions, consequences, request references,
+resolutions, unapproved reader notes, body lines of 24 or more characters, and any
+`--sentinel` you pass:
 
 ```bash
 uv run scripts/records.py scan-private out/staging --work work/ --sentinel PRIVATE-SENTINEL
