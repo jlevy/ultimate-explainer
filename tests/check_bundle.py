@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""
+Structural checks for the installable `ultimate-explainer` skill bundle.
+
+Checks Agent Skills frontmatter, the expected file set, exact parity of the reviewed
+skill copy, relative links and anchors, reachability of every reference from
+`SKILL.md`, package boundaries, and the bundled license.
+
+Uses only the Python standard library so it can run against a copied or installed
+bundle without the maintainer environment:
+
+    python3 tests/check_bundle.py skills/ultimate-explainer
+    python3 tests/check_bundle.py ~/project/.claude/skills/ultimate-explainer --installed
+
+Exit status is 0 when every check passes and 1 otherwise.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import re
+import sys
+import unicodedata
+from dataclasses import dataclass, field
+from pathlib import Path
+
+TESTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = TESTS_DIR.parent
+REVIEWED_COPY_SUMS = TESTS_DIR / "reviewed-copy" / "sha256sums.txt"
+PACKAGE_FILES = TESTS_DIR / "package-files.txt"
+
+SKILL_NAME = "ultimate-explainer"
+NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+# Agent Skills specification: https://agentskills.io/specification
+ALLOWED_FRONTMATTER_KEYS = {
+    "name",
+    "description",
+    "license",
+    "compatibility",
+    "metadata",
+    "allowed-tools",
+}
+MAX_NAME = 64
+MAX_DESCRIPTION = 1024
+MAX_SKILL_LINES = 500
+
+# Files that belong to maintainer tooling or local state, never to the installable bundle.
+FORBIDDEN_PARTS = {"__pycache__", ".git", ".tbd", "node_modules", ".venv", "tests"}
+FORBIDDEN_SUFFIXES = {".pyc", ".orig", ".rej", ".bak", ".swp"}
+
+LINK_RE = re.compile(r"(?<!!)\[(?:[^\]\\]|\\.)*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+FENCE_RE = re.compile(r"^(```|~~~)")
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+
+
+@dataclass
+class Report:
+    errors: list[str] = field(default_factory=list)
+    checks: list[str] = field(default_factory=list)
+
+    def check(self, name: str, problems: list[str]) -> None:
+        self.checks.append(name)
+        self.errors.extend(f"{name}: {p}" for p in problems)
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def parse_frontmatter(text: str) -> tuple[dict[str, str], str] | None:
+    """
+    Parse the simple `key: value` frontmatter used by `SKILL.md`.
+
+    Only flat scalar keys are needed for the required fields; nested values are kept as
+    raw text so unknown-key checks still work without a YAML dependency.
+    """
+    if not text.startswith("---\n"):
+        return None
+    end = text.find("\n---\n", 4)
+    if end < 0:
+        return None
+    block = text[4:end]
+    body = text[end + 5 :]
+    fields: dict[str, str] = {}
+    for line in block.splitlines():
+        if not line.strip() or line.startswith((" ", "\t", "#")):
+            continue
+        key, sep, value = line.partition(":")
+        if not sep:
+            return None
+        fields[key.strip()] = value.strip().strip("'\"")
+    return fields, body
+
+
+def github_slug(heading: str) -> str:
+    """Approximate GitHub's heading anchor algorithm."""
+    text = re.sub(r"`([^`]*)`", r"\1", heading)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = unicodedata.normalize("NFC", text).lower()
+    text = "".join(ch for ch in text if ch.isalnum() or ch in " -_")
+    return text.replace(" ", "-")
+
+
+def anchors_for(path: Path) -> set[str]:
+    anchors: set[str] = set()
+    counts: dict[str, int] = {}
+    in_fence = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        m = HEADING_RE.match(line)
+        if not m:
+            continue
+        slug = github_slug(m.group(2))
+        n = counts.get(slug, 0)
+        anchors.add(slug if n == 0 else f"{slug}-{n}")
+        counts[slug] = n + 1
+    return anchors
+
+
+def links_in(path: Path) -> list[tuple[int, str]]:
+    found: list[tuple[int, str]] = []
+    in_fence = False
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        # Drop inline code spans so example syntax is not read as a link.
+        scrubbed = re.sub(r"`[^`]*`", "", line)
+        found.extend((lineno, m.group(1)) for m in LINK_RE.finditer(scrubbed))
+    return found
+
+
+def is_external(target: str) -> bool:
+    return bool(re.match(r"^[a-z][a-z0-9+.-]*:", target, re.IGNORECASE))
+
+
+def bundle_files(bundle: Path) -> list[str]:
+    return sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob("*") if p.is_file())
+
+
+def read_manifest(path: Path) -> list[str]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [ln.strip() for ln in lines if ln.strip() and not ln.lstrip().startswith("#")]
+
+
+def check_frontmatter(bundle: Path) -> list[str]:
+    skill = bundle / "SKILL.md"
+    if not skill.is_file():
+        return ["SKILL.md is missing"]
+    text = skill.read_text(encoding="utf-8")
+    parsed = parse_frontmatter(text)
+    if parsed is None:
+        return ["SKILL.md has no parseable YAML frontmatter"]
+    fields, body = parsed
+    problems: list[str] = []
+    name = fields.get("name", "")
+    description = fields.get("description", "")
+    if not name:
+        problems.append("frontmatter `name` is required")
+    elif not NAME_RE.match(name) or len(name) > MAX_NAME:
+        problems.append(f"frontmatter `name` {name!r} is not a valid skill name")
+    elif name != bundle.name:
+        problems.append(f"frontmatter `name` {name!r} does not match directory {bundle.name!r}")
+    if name and name != SKILL_NAME:
+        problems.append(f"frontmatter `name` is {name!r}, expected {SKILL_NAME!r}")
+    if not description:
+        problems.append("frontmatter `description` is required")
+    elif len(description) > MAX_DESCRIPTION:
+        problems.append(f"`description` has {len(description)} characters (max {MAX_DESCRIPTION})")
+    unknown = sorted(set(fields) - ALLOWED_FRONTMATTER_KEYS)
+    if unknown:
+        problems.append(f"unknown frontmatter keys: {', '.join(unknown)}")
+    if len(text.splitlines()) > MAX_SKILL_LINES:
+        problems.append(f"SKILL.md exceeds {MAX_SKILL_LINES} lines")
+    if not body.strip():
+        problems.append("SKILL.md has no body")
+    return problems
+
+
+def check_file_set(bundle: Path) -> list[str]:
+    expected = set(read_manifest(PACKAGE_FILES))
+    actual = set(bundle_files(bundle))
+    problems = [f"missing expected file {p}" for p in sorted(expected - actual)]
+    problems += [f"unexpected file {p}" for p in sorted(actual - expected)]
+    return problems
+
+
+def check_reviewed_copy(bundle: Path) -> list[str]:
+    problems: list[str] = []
+    for line in read_manifest(REVIEWED_COPY_SUMS):
+        digest, _, rel = line.partition("  ")
+        rel = rel.removeprefix("./")
+        path = bundle / rel
+        if not path.is_file():
+            problems.append(f"reviewed file {rel} is missing")
+        elif sha256(path) != digest:
+            problems.append(f"{rel} differs from the reviewed copy")
+    return problems
+
+
+def check_boundaries(bundle: Path) -> list[str]:
+    problems: list[str] = []
+    for rel in bundle_files(bundle):
+        parts = rel.split("/")
+        if any(p in FORBIDDEN_PARTS for p in parts):
+            problems.append(f"{rel} is maintainer or local state, not package content")
+        elif any(p.startswith(".") for p in parts):
+            problems.append(f"{rel} is a hidden file")
+        elif Path(rel).suffix in FORBIDDEN_SUFFIXES:
+            problems.append(f"{rel} is a temporary or generated file")
+    for path in bundle.rglob("*"):
+        if path.is_symlink():
+            problems.append(f"{path.relative_to(bundle)} is a symlink")
+    return problems
+
+
+def check_links(bundle: Path) -> tuple[list[str], set[str]]:
+    """Check relative links and anchors. Returns problems and the set of linked files."""
+    problems: list[str] = []
+    linked: set[str] = set()
+    anchor_cache: dict[Path, set[str]] = {}
+    root = bundle.resolve()
+    for md in sorted(bundle.rglob("*.md")):
+        rel_md = md.relative_to(bundle).as_posix()
+        for lineno, target in links_in(md):
+            if is_external(target):
+                continue
+            path_part, _, anchor = target.partition("#")
+            dest = md if not path_part else (md.parent / path_part)
+            dest_resolved = dest.resolve()
+            where = f"{rel_md}:{lineno}"
+            if root not in dest_resolved.parents and dest_resolved != root:
+                problems.append(f"{where} link {target!r} leaves the bundle")
+                continue
+            if not dest.exists():
+                problems.append(f"{where} link {target!r} points to a missing file")
+                continue
+            if dest.is_file():
+                linked.add(dest_resolved.relative_to(root).as_posix())
+            if anchor and dest.suffix == ".md":
+                anchors = anchor_cache.setdefault(dest, anchors_for(dest))
+                if anchor not in anchors:
+                    problems.append(f"{where} anchor #{anchor} not found in {dest.name}")
+    return problems, linked
+
+
+def check_reachability(bundle: Path, linked: set[str]) -> list[str]:
+    references = {p.relative_to(bundle).as_posix() for p in (bundle / "references").glob("*.md")}
+    return [
+        f"{r} is not linked from SKILL.md or another reference" for r in sorted(references - linked)
+    ]
+
+
+def check_license(bundle: Path, installed: bool) -> list[str]:
+    lic = bundle / "LICENSE"
+    if not lic.is_file():
+        return ["LICENSE is missing from the bundle"]
+    text = lic.read_text(encoding="utf-8")
+    problems: list[str] = []
+    for needle in ("MIT License", "Attribution 4.0 International", "CC BY 4.0"):
+        if needle not in text:
+            problems.append(f"LICENSE does not mention {needle!r}")
+    root_license = REPO_ROOT / "LICENSE"
+    if not installed and root_license.is_file() and root_license.read_bytes() != lic.read_bytes():
+        problems.append("bundle LICENSE differs from the repository LICENSE")
+    return problems
+
+
+def run_checks(bundle: Path, installed: bool = False) -> Report:
+    report = Report()
+    report.check("frontmatter", check_frontmatter(bundle))
+    report.check("file-set", check_file_set(bundle))
+    report.check("reviewed-copy", check_reviewed_copy(bundle))
+    report.check("boundaries", check_boundaries(bundle))
+    link_problems, linked = check_links(bundle)
+    report.check("links", link_problems)
+    report.check("reachability", check_reachability(bundle, linked))
+    report.check("license", check_license(bundle, installed))
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument(
+        "bundle",
+        nargs="?",
+        type=Path,
+        default=REPO_ROOT / "skills" / SKILL_NAME,
+        help="skill directory to check (default: the repository's bundle)",
+    )
+    parser.add_argument(
+        "--installed",
+        action="store_true",
+        help="checking a copied install: skip comparison with the repository LICENSE",
+    )
+    args = parser.parse_args(argv)
+    bundle: Path = args.bundle
+    if not bundle.is_dir():
+        print(f"✘ {bundle} is not a directory", file=sys.stderr)
+        return 1
+    report = run_checks(bundle, installed=args.installed)
+    for err in report.errors:
+        print(f"✘ {err}")
+    status = "✔︎" if report.ok else "✘"
+    print(f"{status} {bundle}: {len(report.checks)} checks, {len(report.errors)} problems")
+    return 0 if report.ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

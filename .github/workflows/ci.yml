@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Use only the checked-in resolution policy (uv.toml) and the 14-day cool-off.
+  UV_CONFIG_FILE: uv.toml
+  UV_EXCLUDE_NEWER: "14 days"
+
+jobs:
+  check:
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # Pinned to a full commit SHA; bump deliberately.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        # Pinned to a full commit SHA. Bump the action, uv version, and checksum together.
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.12.0"
+          checksum: "eaf842262aa1c418d8ecc5605f02ee1ebfd369124fa48548e85f9481a47831a9"
+          enable-cache: true
+          prune-cache: false
+          python-version: ${{ matrix.python-version }}
+
+      - name: Verify lockfile is current
+        run: uv lock --check
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Package checks
+        run: python3 tests/check_bundle.py
+
+      - name: Reviewed-copy parity with the pinned plan
+        run: uv run --no-sync python tests/tools/reviewed_copy.py --fetch
+
+      - name: Lint, spelling, types, and Markdown format
+        run: make lint-check
+
+      - name: Tests
+        run: uv run --no-sync pytest
