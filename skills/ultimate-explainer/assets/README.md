@@ -73,8 +73,11 @@ uv run scripts/records.py scan-private out/staging --work work/ --sentinel PRIVA
 The scan fails closed.
 A missing output or working directory is an error.
 Without `--work`, or when the working directory has no `clarifications.md`, it looks for
-the sentinels only. A register that yields nothing to look for is reported as not run,
-which blocks promotion.
+the sentinels only. It reads every output file as UTF-8 text, and PDFs through poppler’s
+`pdftotext`. A file it cannot read, such as an image, a file in another encoding, a PDF
+without `pdftotext`, or a linked directory, is reported as not run, and so is a register
+that yields nothing to look for.
+Not run blocks promotion.
 
 Replace the last complete edition only after every recorded check passed and the scan is
 clean. On failure the prior edition stays in place:

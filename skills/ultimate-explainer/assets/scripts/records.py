@@ -92,22 +92,6 @@ NAVIGATION_VERDICTS = {"reaches", "misses", "unverified"}
 SUPPORTING_ROLES = {"supports", "partially-supports", "check"}
 # A code or test end names a file path plus a line range or a qualified symbol.
 CODE_LOCATOR_RE = re.compile(r"^[^\s#:]*/[^\s#:]+(#L\d+(-L\d+)?|::[\w.]+)$")
-TEXT_SUFFIXES = {
-    ".html",
-    ".htm",
-    ".md",
-    ".txt",
-    ".json",
-    ".yaml",
-    ".yml",
-    ".js",
-    ".mjs",
-    ".css",
-    ".xml",
-    ".svg",
-    ".csv",
-    ".tsv",
-}
 
 _yaml = YAML(typ="safe")
 _md = MarkdownIt()
@@ -727,8 +711,33 @@ def pdf_text(path: Path) -> str | None:
     return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
 
 
+def output_text(path: Path) -> tuple[str | None, str]:
+    """The text of one output file, or None and the reason it cannot be scanned."""
+    if path.is_symlink() and path.is_dir():
+        return None, "linked directory is not followed"
+    if not path.is_file():
+        return None, "not a regular file"
+    if path.suffix.lower() == ".pdf":
+        if shutil.which("pdftotext") is None:
+            return None, "no PDF text extractor (install poppler's pdftotext)"
+        text = pdf_text(path)
+        return (text, "") if text is not None else (None, "pdftotext could not read it")
+    try:
+        return path.read_text(encoding="utf-8"), ""
+    except UnicodeDecodeError:
+        return None, "not UTF-8 text"
+    except OSError as e:
+        return None, f"cannot be read ({e.strerror})"
+
+
 def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Result:
-    """Scan built output for private working text; see private_strings for what counts."""
+    """
+    Scan built output for private working text; see private_strings for what counts.
+
+    Every file is read as UTF-8 text, and PDFs through pdftotext. A file that cannot
+    be read is reported as not run, never skipped. When there is nothing private to
+    look for, file contents are not read.
+    """
     res = Result()
     if not output.is_dir():
         res.error(f"{output}: output to scan is missing")
@@ -740,18 +749,15 @@ def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Resul
             needles.setdefault(key, needle)
         else:
             res.not_run.append(f"private string {needle!r} has no text to scan for")
-    for path in sorted(p for p in output.rglob("*") if p.is_file()):
+    for path in sorted(output.rglob("*")):
         rel = path.relative_to(output)
         if path.name == REGISTER:
             res.error(f"{rel}: the private register is in the output")
-        if path.suffix.lower() == ".pdf":
-            text = pdf_text(path)
-            if text is None:
-                res.not_run.append(f"{rel}: no PDF text extractor (install poppler's pdftotext)")
-                continue
-        elif path.suffix.lower() in TEXT_SUFFIXES:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        else:
+        if (path.is_dir() and not path.is_symlink()) or not needles:
+            continue
+        text, why = output_text(path)
+        if text is None:
+            res.not_run.append(f"{rel}: {why}")
             continue
         # Match tag-stripped text, and raw text so a leak inside an attribute still shows.
         flat, raw = match_key(text), match_key(text, tags=True)

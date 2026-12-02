@@ -615,3 +615,87 @@ def test_sentinel_with_no_text_is_not_run(tmp_path: Path) -> None:
     out = make_edition(tmp_path, "out", "public")
     res = records.scan_private(out, None, ["**"])
     assert any("'**' has no text to scan for" in n for n in res.not_run), res.not_run
+
+
+# ---- Private-data scan: every published file is read or reported ----
+
+QUESTION = "Is preserving input order for tied keys part of the public API?"
+PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00"
+
+
+TEXT_FILES = [
+    ("notes.txt", QUESTION),
+    ("search.jsonl", json.dumps({"q": QUESTION}) + "\n"),
+    ("paper.tex", f"\\section{{Open}}\n{QUESTION}\n"),
+    ("notebook.ipynb", json.dumps({"cells": [{"source": [QUESTION]}]})),
+    ("refs.bib", f"@misc{{q, note = {{{QUESTION}}}}}\n"),
+    ("guide.rst", f"Open\n====\n\n{QUESTION}\n"),
+    ("example.py", f"# {QUESTION}\n"),
+    ("NOTES", QUESTION),
+]
+
+
+@pytest.mark.parametrize(("name", "content"), TEXT_FILES, ids=[n for n, _ in TEXT_FILES])
+def test_private_text_in_any_text_file_is_caught(
+    work: Path, tmp_path: Path, name: str, content: str
+) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "data").mkdir()
+    (out / "data" / name).write_text(content, encoding="utf-8")
+    assert any(e.startswith(f"data/{name}: contains private text") for e in leaks(out, work))
+
+
+def test_unreadable_files_are_not_run(
+    work: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "figure.png").write_bytes(PNG)
+    (out / "utf16.txt").write_bytes(QUESTION.encode("utf-16"))
+    (out / "edition.pdf").write_bytes(b"%PDF-1.7\n")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "leak.md").write_text(QUESTION, encoding="utf-8")
+    (out / "linked").symlink_to(elsewhere, target_is_directory=True)
+    (out / "dangling.md").symlink_to(tmp_path / "gone.md")
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    res = records.scan_private(out, work, [])
+    for name in ("figure.png", "utf16.txt", "edition.pdf", "linked", "dangling.md"):
+        assert any(n.startswith(f"{name}:") for n in res.not_run), (name, res.not_run)
+
+
+def test_binary_files_need_no_scan_when_nothing_is_private(tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "figure.png").write_bytes(PNG)
+    res = records.scan_private(out, None, [])
+    assert res.errors == [] and res.not_run == []
+
+
+def minimal_pdf(text: str) -> bytes:
+    """A one-page PDF that shows `text` in a standard font."""
+    stream = f"BT /F1 9 Tf 20 100 Td ({text}) Tj ET".encode()
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 200] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    pdf, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(pdf))
+        pdf += b"%d 0 obj\n" % i + body + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    pdf += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    return pdf + b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objs) + 1,
+        xref,
+    )
+
+
+@pytest.mark.skipif(shutil.which("pdftotext") is None, reason="poppler's pdftotext is missing")
+def test_private_text_in_a_pdf_is_caught(work: Path, tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "edition.pdf").write_bytes(minimal_pdf(QUESTION))
+    assert any(e.startswith("edition.pdf: contains private text") for e in leaks(out, work))
