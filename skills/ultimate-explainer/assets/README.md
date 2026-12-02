@@ -80,7 +80,11 @@ that yields nothing to look for.
 Not run blocks promotion.
 
 Replace the last complete edition only after every recorded check passed and the scan is
-clean. On failure the prior edition stays in place:
+clean. The manifest must record at least one check, since it is the only evidence that
+the edition passed. On failure the prior edition stays in place.
+Promotion copies staging beside the edition and swaps it in by renaming, so staging can
+sit on another filesystem, and a failed swap puts the prior edition back.
+The replaced edition is kept as `<edition>.previous`:
 
 ```bash
 uv run scripts/records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/

@@ -515,11 +515,17 @@ def promote(
     Replace the edition with staging only when every recorded check passed.
 
     The private-data scan always runs: with `work`, for the clarification register's
-    private text, and always for `sentinels`.
+    private text, and always for `sentinels`. Output it could not scan blocks
+    promotion. An empty `checks` list passes here, for a caller that ran its own
+    checks; `cmd_promote`, which has only the manifest as evidence, requires checks.
     """
     res = Result()
     if not staging.is_dir():
         res.error(f"{staging}: staging directory is missing")
+        return res
+    src, dest = staging.resolve(), edition.resolve()
+    if src == dest or src.is_relative_to(dest) or dest.is_relative_to(src):
+        res.error(f"{staging} and {edition} overlap; build into a separate staging directory")
         return res
     bad = [c["id"] for c in manifest.get("checks") or [] if c.get("status") != "passed"]
     if bad:
@@ -535,23 +541,82 @@ def promote(
     leak = scan_private(staging, work, list(sentinels or []))
     res.errors.extend(leak.errors)
     res.not_run.extend(leak.not_run)
+    if res.not_run:
+        res.error("some output could not be scanned for private text (see not run)")
     if res.errors:
         res.error(f"kept the last complete edition at {edition}")
         return res
+    if not swap_in(staging, edition, res):
+        return res
     previous = edition.with_name(edition.name + ".previous")
-    if previous.exists():
-        shutil.rmtree(previous)
-    if edition.exists():
-        edition.rename(previous)
-    staging.rename(edition)
     print(f"promoted {staging} -> {edition}; prior edition kept at {previous}")
     return res
 
 
+def swap_in(staging: Path, edition: Path, res: Result) -> bool:
+    """
+    Replace `edition` with a copy of `staging` and keep the replaced edition as
+    `<edition>.previous`. Return whether the new edition is in place.
+
+    Staging is first copied beside the edition, so every rename stays on one filesystem
+    even when staging is elsewhere. If the final rename fails, the replaced edition is
+    put back, so the edition path keeps the last complete edition.
+    """
+    incoming = edition.with_name(f".{edition.name}.incoming")
+    outgoing = edition.with_name(f".{edition.name}.outgoing")
+    previous = edition.with_name(edition.name + ".previous")
+
+    def replace(src: Path, dest: Path) -> None:
+        if dest.exists():
+            shutil.rmtree(dest)
+        src.rename(dest)
+
+    try:
+        if outgoing.exists() and edition.exists():  # An interrupted swap ended here.
+            replace(outgoing, previous)
+        elif outgoing.exists():  # An interrupted swap set the last edition aside here.
+            outgoing.rename(edition)
+        if incoming.exists():
+            shutil.rmtree(incoming)
+        shutil.copytree(staging, incoming, symlinks=True)
+    except OSError as e:
+        shutil.rmtree(incoming, ignore_errors=True)
+        res.error(f"could not copy {staging} beside {edition}: {e}")
+        res.error(f"kept the last complete edition at {edition}")
+        return False
+    had_edition = edition.exists()
+    try:
+        if had_edition:
+            edition.rename(outgoing)
+        incoming.rename(edition)
+    except OSError as e:
+        res.error(f"could not move the new edition into place: {e}")
+        try:
+            if had_edition and not edition.exists():
+                outgoing.rename(edition)
+            res.error(f"kept the last complete edition at {edition}")
+        except OSError as restore:
+            res.error(f"the last complete edition is at {outgoing}; restore failed: {restore}")
+        shutil.rmtree(incoming, ignore_errors=True)
+        return False
+    if had_edition:
+        try:
+            replace(outgoing, previous)
+        except OSError as e:
+            res.warnings.append(f"the replaced edition stays at {outgoing}: {e}")
+    shutil.rmtree(staging, ignore_errors=True)
+    return True
+
+
 def cmd_promote(args: argparse.Namespace) -> int:
-    res = promote(
-        args.staging, args.edition, load_payload(args.manifest), args.work, args.sentinel or []
-    )
+    manifest = load_payload(args.manifest)
+    if not manifest.get("checks"):
+        # Here the manifest is the only evidence, so an empty list proves nothing.
+        res = Result()
+        res.error(f"{args.manifest}: records no checks, so nothing shows the edition passed")
+        res.error(f"kept the last complete edition at {args.edition}")
+        return res.report("promote")
+    res = promote(args.staging, args.edition, manifest, args.work, args.sentinel or [])
     return res.report("promote")
 
 

@@ -7,6 +7,7 @@ checker, and a seeded defect of each kind must be caught by the check that owns 
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
@@ -699,3 +700,119 @@ def test_private_text_in_a_pdf_is_caught(work: Path, tmp_path: Path) -> None:
     out = make_edition(tmp_path, "out", "public")
     (out / "edition.pdf").write_bytes(minimal_pdf(QUESTION))
     assert any(e.startswith("edition.pdf: contains private text") for e in leaks(out, work))
+
+
+# ---- Promotion: evidence, unscanned output, and a safe swap ----
+
+
+def run_promote(staging: Path, edition: Path, manifest_path: Path, work: Path) -> int:
+    cli = [sys.executable, str(SCRIPT), "promote", str(staging), str(edition)]
+    cli += ["--manifest", str(manifest_path), "--work", str(work)]
+    return subprocess.run(cli, capture_output=True, text=True, check=False).returncode
+
+
+@pytest.mark.parametrize("seed", ["empty", "missing"])
+def test_standalone_promote_needs_recorded_checks(work: Path, tmp_path: Path, seed: str) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    edit_yaml(
+        work / "manifest.yaml",
+        lambda d: (
+            d["manifest"].__setitem__("checks", [])
+            if seed == "empty"
+            else d["manifest"].pop("checks")
+        ),
+    )
+    assert run_promote(staging, edition, work / "manifest.yaml", work) == 1
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
+def test_in_process_promote_accepts_checks_its_caller_ran(work: Path, tmp_path: Path) -> None:
+    """check.py runs its checks itself and passes an empty list."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    res = records.promote(staging, edition, {"checks": [], "artifacts": []}, work)
+    assert res.errors == [], res.errors
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v2 index.html\n"
+
+
+def test_unscanned_output_blocks_promotion(
+    work: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    (staging / "edition.pdf").write_bytes(b"%PDF-1.7\n")
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    res = records.promote(staging, edition, manifest(work), work)
+    assert any("edition.pdf: no PDF text extractor" in n for n in res.not_run)
+    assert any("kept the last complete edition" in e for e in res.errors), res.errors
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
+def edition_files(d: Path) -> dict[str, str]:
+    return {p.name: p.read_text(encoding="utf-8") for p in sorted(d.iterdir())}
+
+
+def test_promote_from_another_filesystem_keeps_complete_editions(
+    work: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Staging on another filesystem cannot be renamed into place (EXDEV)."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    v1, v2 = edition_files(edition), edition_files(staging)
+    rename = Path.rename
+
+    def cross_device(self: Path, target: Any) -> Path:
+        if self == staging:
+            raise OSError(errno.EXDEV, os.strerror(errno.EXDEV), str(self))
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", cross_device)
+    res = records.promote(staging, edition, manifest(work), work)
+    assert res.errors == [], res.errors
+    assert edition_files(edition) == v2
+    assert edition_files(tmp_path / "edition.previous") == v1
+
+
+def test_failed_swap_restores_the_last_complete_edition(
+    work: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    v1 = edition_files(edition)
+    rename, failed = Path.rename, []
+
+    def fail_once_onto_edition(self: Path, target: Any) -> Path:
+        if Path(target) == edition and not failed:
+            failed.append(self)
+            raise OSError(errno.EXDEV, os.strerror(errno.EXDEV), str(self))
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", fail_once_onto_edition)
+    res = records.promote(staging, edition, manifest(work), work)
+    assert any("kept the last complete edition" in e for e in res.errors), res.errors
+    assert edition_files(edition) == v1
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["edition", "staging", "work"]
+
+
+@pytest.mark.parametrize("layout", ["same", "edition-inside-staging"])
+def test_overlapping_staging_and_edition_are_refused(
+    work: Path, tmp_path: Path, layout: str
+) -> None:
+    staging = make_edition(tmp_path, "staging", "v2")
+    edition = staging if layout == "same" else make_edition(staging, "edition", "v1")
+    before = edition_files(edition)
+    res = records.promote(staging, edition, manifest(work), work)
+    assert any("overlap" in e for e in res.errors), res.errors
+    assert edition_files(edition) == before
+
+
+def test_interrupted_swap_is_recovered(work: Path, tmp_path: Path) -> None:
+    """A swap stopped after setting the edition aside leaves it at .edition.outgoing."""
+    aside = make_edition(tmp_path, ".edition.outgoing", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    res = records.promote(staging, tmp_path / "edition", manifest(work), work)
+    assert res.errors == [], res.errors
+    assert edition_files(tmp_path / "edition")["index.html"] == "v2 index.html\n"
+    assert edition_files(tmp_path / "edition.previous")["index.html"] == "v1 index.html\n"
+    assert not aside.exists()
