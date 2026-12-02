@@ -26,14 +26,16 @@ origin or local file.
 The private-data scan from `../scripts/records.py` always runs, against the run's
 clarification register in `--work`, else in the config's `records` directory, and for
 the `--sentinel` strings. The config's `records` directory holds the public records,
-whose IDs, revisions, and text the register may name or quote without leaking; a
-register there is scanned too, so with `--work` naming another one, both are scanned.
-Promotion needs a register: a working directory without one, or no directory at all, is
-an error unless `--no-register` declares that the run keeps none, and `--no-register`
-with a register present is a contradiction. Without `--promote`, a missing register is a
-warning. A file under `_kpress/` that the scan cannot read as text, such as a font, is
-exempt only when its bytes match a file the installed KPress ships and that KPress is
-the release `build.json` records and editions pin; anything else stays not run.
+whose identifiers (record IDs, revisions, URLs, file locators, source titles) the
+register may name; a register there is scanned too, so with `--work` naming another one,
+both are scanned. A record file never makes register text public; a quote the register
+declares must appear in those records or in an authored view source. A run that kept no
+register declares `register: none` in the config, which is refused when a register sits
+under or beside the config's folder or the records folder. Without a register,
+promotion is an error and a check without `--promote` is not run. A file under
+`_kpress/` that the scan cannot read as text, such as a font, is exempt only when its
+bytes match a file the installed KPress ships and that KPress is the release
+`build.json` records and editions pin; anything else stays not run.
 
 Browser checks (`--browser`) serve the bundle under `base_path` without a server and
 check each view at phone and wide widths in light and dark themes, with and without
@@ -41,10 +43,11 @@ scripts: no horizontal overflow, visible tabs, no failed requests or console err
 and, with scripts disabled, readable content and a deep link to each view's last
 heading that lands with the heading displayed, in view, and uncovered.
 
-With `--promote EDITION`, a clean run replaces EDITION with the checked output and keeps
-the prior edition beside it. Promotion depends on the checks this command just ran,
-not on statuses recorded in a manifest, and scans the output again right before the
-copy. A PDF check that could not run (no text extractor) also blocks promotion.
+With `--promote EDITION`, a clean run copies the output beside EDITION, scans that copy
+and checks its build.json digests, and renames it into place, keeping the prior edition
+beside it; the published bytes are exactly the bytes checked. Promotion depends on the
+checks this command just ran, not on statuses recorded in a manifest. A PDF check that
+could not run (no text extractor) also blocks promotion.
 
 Exit status: 0 when every check passes, 1 when a check fails or promotion is refused,
 2 for usage or input errors, and 3 when nothing failed but something was not run.
@@ -301,6 +304,15 @@ def public_sources(cfg: dict[str, Any]) -> tuple[list[Path], list[Path]]:
     return views, [root / item["path"] for item in cfg.get("data") or []]
 
 
+# How messages name the edition config's declaration that the run kept no register.
+DECLARED_NO_REGISTER = "`register: none` in the edition config"
+
+
+def declares_no_register(cfg: dict[str, Any]) -> bool:
+    """Whether the edition config declares that the run kept no clarification register."""
+    return cfg.get("register") == "none"
+
+
 def scan_scope(cfg: dict[str, Any], work: Path | None) -> tuple[list[Path], list[Path]]:
     """The directories that must hold the run's register, and the public records.
 
@@ -320,7 +332,6 @@ def private_scan(
     sentinels: list[str],
     *,
     public: list[Path] | None = None,
-    no_register: bool = False,
     promoting: bool = False,
 ) -> records.Scan:
     """Scan the output for private working text and the sentinels.
@@ -328,7 +339,9 @@ def private_scan(
     See records.scan_private for which registers count and when a missing one is an
     error. A `work` that does not exist is an error, and anything the scan could not read
     is reported as not run, so a mistyped path or a missing tool can never pass as a
-    clean scan. `public` defaults to the config's `records` directory. The only
+    clean scan. `public` defaults to the config's `records` directory. Only the config
+    can declare that the run kept no register (`register: none`), and a register under
+    or beside the config's folder or the records folder contradicts it. The only
     exception is a KPress asset the installed package ships unchanged (see
     exempt_renderer_assets). A PDF the config selects counts as not run whenever its
     text cannot be extracted here, whatever the scan reported.
@@ -343,7 +356,9 @@ def private_scan(
         public=public,
         public_texts=views,
         published=published,
-        no_register=no_register,
+        no_register=declares_no_register(cfg),
+        near=[cfg["_root"]],
+        declaration=DECLARED_NO_REGISTER,
         promoting=promoting,
     )
     exempt_renderer_assets(out, scan)
@@ -716,11 +731,6 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="directory holding the run's clarifications.md (default: the config's `records`)",
     )
-    parser.add_argument(
-        "--no-register",
-        action="store_true",
-        help="declare that the run keeps no clarification register",
-    )
     parser.add_argument("--sentinel", action="append", help="extra private string; repeatable")
     parser.add_argument(
         "--browser", action="store_true", help="also run layout and no-script checks"
@@ -738,6 +748,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
+    if cfg.get("register", "none") != "none":
+        print(
+            "✘ edition config: `register` may only be `none`, which declares that the run"
+            " kept no clarification register; to scan a register, pass --work or set"
+            " `records`",
+            file=sys.stderr,
+        )
+        return 2
     res = check_static(cfg, args.out)
     # The scan runs on every call, with or without --work and --promote.
     work, public = scan_scope(cfg, args.work)
@@ -748,7 +766,6 @@ def main(argv: list[str] | None = None) -> int:
         work,
         sentinels,
         public=public,
-        no_register=args.no_register,
         promoting=args.promote is not None,
     )
     res.errors.extend(scan.errors)
@@ -782,7 +799,9 @@ def main(argv: list[str] | None = None) -> int:
         public=public,
         public_texts=views,
         published=published,
-        no_register=args.no_register,
+        no_register=declares_no_register(cfg),
+        near=[cfg["_root"]],
+        declaration=DECLARED_NO_REGISTER,
         exempt=promote_exemption,
         verify=check_digests,
     )

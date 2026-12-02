@@ -742,27 +742,96 @@ def test_work_without_a_register_blocks_promotion(
     assert "contains private text 'Is preserving input order" in printed
 
 
-def test_no_register_declared_promotes(
+DECLARED = "`register: none` in the edition config"
+
+
+def test_no_register_declared_in_the_config_promotes(
     tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """A run that kept no register says so in edition.yaml, not with a flag (N2)."""
     cfg, out, edition = small_edition(
-        tmp_path, cfg_path, "Records with equal keys keep their order.", records=None
+        tmp_path,
+        cfg_path,
+        "Records with equal keys keep their order.",
+        records=None,
+        register="none",
     )
-    code = check.main([str(cfg), str(out), "--no-register", "--promote", str(edition)])
+    code = check.main([str(cfg), str(out), "--promote", str(edition)])
     printed = capsys.readouterr().out
     assert code == 0, printed
-    assert "⚠ no register: declared with --no-register" in printed
+    assert f"⚠ no register: declared with {DECLARED}" in printed
     assert not prior_kept(edition)
 
 
 def test_no_register_contradicts_the_config_register(
     tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    cfg, out, edition = small_edition(tmp_path, cfg_path, "Records keep their order.")
-    code = check.main([str(cfg), str(out), "--no-register", "--promote", str(edition)])
+    cfg, out, edition = small_edition(
+        tmp_path, cfg_path, "Records keep their order.", register="none"
+    )
+    code = check.main([str(cfg), str(out), "--promote", str(edition)])
     assert code == 1
     assert prior_kept(edition)
-    assert "--no-register declares" in capsys.readouterr().out
+    assert f"{DECLARED} declares" in capsys.readouterr().out
+
+
+def test_no_register_flag_is_gone(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`check.py --no-register --promote` published the private question while the
+    register sat in a private folder beside the config (N2, case Z)."""
+    private = tmp_path / "private"
+    private.mkdir()
+    shutil.copy(WORK / "clarifications.md", private / "clarifications.md")
+    cfg, out, edition = small_edition(
+        tmp_path, cfg_path, f"We still ask: {PRIVATE_QUESTION}", records=None
+    )
+    with pytest.raises(SystemExit) as stop:
+        check.main([str(cfg), str(out), "--no-register", "--promote", str(edition)])
+    assert stop.value.code == 2
+    assert prior_kept(edition)
+
+
+@pytest.mark.parametrize("decoy", ["named", "header"])
+def test_declared_no_register_is_refused_beside_a_register(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str], decoy: str
+) -> None:
+    """The declaration is refused when a register, by name or by its contract header,
+    sits under or beside the config's folder or the records folder (N2, case Z)."""
+    private = tmp_path / "private"
+    private.mkdir()
+    name = "clarifications.md" if decoy == "named" else "open-questions.md"
+    shutil.copy(WORK / "clarifications.md", private / name)
+    cfg, out, edition = small_edition(
+        tmp_path, cfg_path, f"We still ask: {PRIVATE_QUESTION}", records=None, register="none"
+    )
+    code = check.main([str(cfg), str(out), "--promote", str(edition)])
+    printed = capsys.readouterr().out
+    assert code == 1, printed
+    assert prior_kept(edition)
+    assert f"{DECLARED} declares that the run keeps no register, but" in printed, printed
+    assert name in printed
+
+
+def test_register_declaration_takes_only_none(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, out, edition = small_edition(tmp_path, cfg_path, "Records keep order.", register="no")
+    assert check.main([str(cfg), str(out), "--promote", str(edition)]) == 2
+    assert prior_kept(edition)
+    assert "`register` may only be `none`" in capsys.readouterr().err
+
+
+def test_check_without_a_register_is_not_run(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without --promote, a check that located no register printed a passing summary
+    and exited 0 (N2)."""
+    cfg, out, _ = small_edition(tmp_path, cfg_path, "Records keep their order.", records=None)
+    code = check.main([str(cfg), str(out)])
+    printed = capsys.readouterr().out
+    assert code == 3, printed
+    assert "∅ not run: no register located" in printed
 
 
 def test_work_and_config_registers_are_both_scanned(
