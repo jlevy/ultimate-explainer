@@ -17,9 +17,9 @@ Check a built edition before promotion.
 Static checks: every enabled view has HTML and Markdown, tabs mark exactly the current
 view, no page repeats an id, relative links and fragments resolve, no root-absolute
 URLs break a project base path, a disabled FAQ leaves no page, tab, Markdown, or data
-file, `noindex` is present when configured, build digests match, PDFs have pages, an
-outline, and a link annotation for every external URL in their Markdown, and no PDF
-link points at a private origin or local file. With `--work`, the private-data scan
+file, `noindex` is present when configured, build digests match and cover every file,
+PDFs have pages, an outline, and a link annotation for every external URL in their
+Markdown, and no PDF link points at a private origin or local file. With `--work`, the private-data scan
 from `../scripts/records.py` runs too.
 
 Browser checks (`--browser`) serve the bundle under `base_path` without a server and
@@ -204,6 +204,11 @@ def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
             p = out / rel
             if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != digest:
                 res.error(f"build.json digest does not match {rel}")
+        # The record lists every file the build wrote, so anything else was added later.
+        for p in sorted(out.rglob("*")):
+            rel = p.relative_to(out).as_posix()
+            if p.is_file() and rel != "build.json" and rel not in record["files"]:
+                res.error(f"{rel} is not listed in build.json; it was added after the build")
     else:
         res.error("build.json is missing")
 

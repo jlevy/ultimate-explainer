@@ -255,6 +255,15 @@ def test_missing_markdown_and_tampered_file_are_reported(built: Path, tmp_path: 
     assert any("digest does not match edition.css" in e for e in found)
 
 
+def test_files_added_after_the_build_are_reported(built: Path, tmp_path: Path) -> None:
+    out = copy(built, tmp_path)
+    (out / "notes-for-me.txt").write_text("remember to check ties", encoding="utf-8")
+    (out / "data" / "raw-dump.csv").write_text("key,value\n", encoding="utf-8")
+    found = static_errors(DEMO / "edition.yaml", out)
+    assert any("notes-for-me.txt is not listed in build.json" in e for e in found)
+    assert any("data/raw-dump.csv is not listed in build.json" in e for e in found)
+
+
 def test_unapproved_data_is_refused(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
     cfg = cfg_path(data=[{"path": "../../../skills/ultimate-explainer/assets/work/claims.yaml"}])
     with pytest.raises(build.BuildError, match="not approved"):
