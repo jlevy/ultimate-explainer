@@ -5,7 +5,7 @@ title: "S5: promotion copies symlinks and re-reads staging after the scan, so pu
 kind: bug
 status: in_progress
 priority: 2
-version: 4
+version: 5
 delegate: claude-code@vm
 labels: []
 dependencies: []
@@ -13,11 +13,11 @@ parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
 created_at: 2026-12-02T08:20:26.193Z
-updated_at: 2026-12-02T09:32:00.522Z
+updated_at: 2026-12-02T10:13:10.611Z
 started_at: 2026-12-02T08:20:43.436Z
 ---
 Security review S5 (check.py:622-642, records.py:590). (symlink) staging/notes.txt links to ../shared/notes.txt, clean beside staging; beside the edition the same relative target holds private text. copytree(symlinks=True) copies the LINK, so the edition serves bytes that were never scanned: exit 0. (race) a file written into staging during check.py's ~7 s of browser checks, after the scan, is promoted unscanned. build.py refuses an existing output folder, so a parallel rebuild cannot race it; exposure needs a concurrent writer or a link. Fix: copy staging to .incoming with symlinks=False (dereference), then run the scan and digest checks ON THE COPY, then rename. This also resolves ue-ey5c (two diverging scan paths): records.promote takes a scan callback that check.py supplies with its renderer-asset exemption.
 
 ## Notes
 
-Round-3 review N3: the race remains: promote rescans staging and THEN copies; with 30,000 pages, a file written at 1.6 s into staging was promoted unscanned. (The round-1 window during browser checks is closed.) Fix: scan .incoming AFTER the copy (running the exempt hook there), then rename. That also resolves ue-ey5c.
+N3 race fixed in round 4 (4e4287c, af071be): promote copies staging to .<edition>.incoming, then scans and verifies THAT copy (digests via check.py's verify hook), then renames. The writer's race probe (30,000 files, private file injected at 1.0 s and 2.0 s) is never published. This also closes ue-ey5c. Close when round 4 confirms.
