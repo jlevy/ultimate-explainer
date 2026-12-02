@@ -414,7 +414,8 @@ def test_browser_catches_an_anchor_that_fails_without_scripts(
     )
     res = check.check_browser(check.load_config(cfg_path()), out, CHROMIUM, None)
     assert any(
-        e.startswith("glossary.html#stable-sort 360px no-script: the target") for e in res.errors
+        e.startswith("glossary.html#stable-sort 360px light no-script: the target")
+        for e in res.errors
     ), res.errors
     assert not any("demo-sort-ordering" in e for e in res.errors), res.errors
 
@@ -517,7 +518,7 @@ def test_browser_catches_a_covered_deep_link_target(
     )
     res = check.check_browser(check.load_config(cfg_path()), out, CHROMIUM, None)
     assert any(
-        e.startswith("glossary.html#stable-sort 360px no-script: the target is covered")
+        e.startswith("glossary.html#stable-sort 360px light no-script: the target is covered")
         for e in res.errors
     ), res.errors
 
@@ -541,7 +542,7 @@ def test_a_first_landing_that_misses_is_a_warning(
     printed = capsys.readouterr().out
     assert code == 0, printed
     assert (
-        "⚠ glossary.html#stable-sort 360px no-script: the first landing is out of view"
+        "⚠ glossary.html#stable-sort 360px light no-script: the first landing is out of view"
         " (top at 999px); the target landed when the link was followed again" in printed
     ), printed
 
