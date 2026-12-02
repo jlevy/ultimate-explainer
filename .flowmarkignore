@@ -1,0 +1,7 @@
+# Paths excluded from flowmark doc formatting (see Makefile: `make format`).
+# Uses gitignore syntax. Tool-managed dirs whose Markdown we don't own:
+.tbd/
+.claude/
+.agents/
+.codex/
+# The reviewed skill copy is format-clean and must stay byte-identical; tests check it.

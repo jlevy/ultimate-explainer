@@ -1,0 +1,13 @@
+# Git hooks (install with `make hooks-install`). Each hook delegates to a Makefile
+# target so local hooks and CI run the same commands.
+pre-commit:
+  parallel: false
+  commands:
+    format-markdown:
+      glob: "*.md"
+      run: make format
+      stage_fixed: true
+    lint-check:
+      run: make lint-check
+    package-check:
+      run: make check
