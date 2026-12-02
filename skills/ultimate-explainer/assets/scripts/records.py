@@ -705,9 +705,20 @@ def private_strings(res: Result, work: Path | None, sentinels: list[str]) -> lis
 
 
 def pdf_text(path: Path) -> str | None:
-    if shutil.which("pdftotext") is None:
+    """A PDF's text from poppler's pdftotext, or None when it is missing or fails."""
+    exe = shutil.which("pdftotext")
+    if exe is None:
         return None
-    out = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, check=False)
+    # Trusted here: the pdftotext found on PATH, as the user's own tool, and the PDF,
+    # which this run built. The command runs without a shell, so a file name cannot
+    # inject a command, and a timeout bounds a PDF that stalls the extractor.
+    # pdftotext writes UTF-8 by default; "replace" only guards against a stray byte.
+    try:
+        out = subprocess.run(
+            [exe, "-layout", str(path), "-"], capture_output=True, check=False, timeout=300
+        )
+    except subprocess.TimeoutExpired:
+        return None
     return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
 
 
