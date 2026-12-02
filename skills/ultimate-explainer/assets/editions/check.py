@@ -23,12 +23,17 @@ PDFs have pages, an outline, every section and the final text of their Markdown,
 link annotation for every external URL in it, and no PDF link points at a private
 origin or local file.
 
-The private-data scan from `../scripts/records.py` always runs, against the working
-records in `--work`, else in the config's `records` directory, else, for an edition
-with no records, for the `--sentinel` strings alone. A file under `_kpress/` that the
-scan cannot read as text, such as a font, is exempt only when its bytes match a file the
-installed KPress ships and that KPress is the release `build.json` records and editions
-pin; anything else stays not run.
+The private-data scan from `../scripts/records.py` always runs, against the run's
+clarification register in `--work`, else in the config's `records` directory, and for
+the `--sentinel` strings. The config's `records` directory holds the public records,
+whose IDs, revisions, and text the register may name or quote without leaking; a
+register there is scanned too, so with `--work` naming another one, both are scanned.
+Promotion needs a register: a working directory without one, or no directory at all, is
+an error unless `--no-register` declares that the run keeps none, and `--no-register`
+with a register present is a contradiction. Without `--promote`, a missing register is a
+warning. A file under `_kpress/` that the scan cannot read as text, such as a font, is
+exempt only when its bytes match a file the installed KPress ships and that KPress is
+the release `build.json` records and editions pin; anything else stays not run.
 
 Browser checks (`--browser`) serve the bundle under `base_path` without a server and
 check each view at phone and wide widths in light and dark themes, with and without
@@ -38,8 +43,11 @@ heading that lands with the heading displayed, in view, and uncovered.
 
 With `--promote EDITION`, a clean run replaces EDITION with the checked output and keeps
 the prior edition beside it. Promotion depends on the checks this command just ran,
-not on statuses recorded in a manifest. A PDF check that could not run (no text
-extractor) also blocks promotion.
+not on statuses recorded in a manifest, and scans the output again right before the
+copy. A PDF check that could not run (no text extractor) also blocks promotion.
+
+Exit status: 0 when every check passes, 1 when a check fails or promotion is refused,
+2 for usage or input errors, and 3 when nothing failed but something was not run.
 """
 
 from __future__ import annotations
@@ -266,19 +274,49 @@ def exempt_renderer_assets(out: Path, scan: records.Result) -> None:
         )
 
 
+def scan_scope(cfg: dict[str, Any], work: Path | None) -> tuple[list[Path], list[Path]]:
+    """The directories that must hold the run's register, and the public records.
+
+    The register is in `--work` if given, else in the config's `records` directory. The
+    config's `records` directory holds the public records, and a register there is
+    scanned too, so a `--work` that names another register never hides this one.
+    """
+    public = records_dir(cfg)
+    work = work or public
+    return ([work] if work else []), ([public] if public else [])
+
+
 def private_scan(
-    cfg: dict[str, Any], out: Path, work: Path | None, sentinels: list[str]
-) -> records.Result:
+    cfg: dict[str, Any],
+    out: Path,
+    work: Path | list[Path] | None,
+    sentinels: list[str],
+    *,
+    public: list[Path] | None = None,
+    no_register: bool = False,
+    promoting: bool = False,
+) -> records.Scan:
     """Scan the output for private working text and the sentinels.
 
-    `work` None means a sentinel-only scan. A `work` that does not exist is an error,
-    and anything the scan could not read is reported as not run, so a mistyped path or
-    a missing tool can never pass as a clean scan. The only exception is a KPress asset
-    the installed package ships unchanged (see exempt_renderer_assets). A PDF the config
-    selects counts as not run whenever its text cannot be extracted here, whatever the
-    scan reported.
+    See records.scan_private for which registers count and when a missing one is an
+    error. A `work` that does not exist is an error, and anything the scan could not read
+    is reported as not run, so a mistyped path or a missing tool can never pass as a
+    clean scan. `public` defaults to the config's `records` directory. The only
+    exception is a KPress asset the installed package ships unchanged (see
+    exempt_renderer_assets). A PDF the config selects counts as not run whenever its
+    text cannot be extracted here, whatever the scan reported.
     """
-    scan = records.scan_private(out, work, sentinels)
+    if public is None:
+        public = scan_scope(cfg, None)[1]
+    scan = records.scan_private(
+        out, work, sentinels, public=public, no_register=no_register, promoting=promoting
+    )
+    vouch_for_output(cfg, out, scan)
+    return scan
+
+
+def vouch_for_output(cfg: dict[str, Any], out: Path, scan: records.Result) -> None:
+    """Clear the KPress assets check.py can vouch for, and mark unreadable PDFs not run."""
     exempt_renderer_assets(out, scan)
     for v in enabled_views(cfg):
         pdf = f"{v['stem']}.pdf"
@@ -288,7 +326,6 @@ def private_scan(
                     f"{pdf}: no PDF text extractor for the private-data scan"
                     " (install poppler's pdftotext)"
                 )
-    return scan
 
 
 def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
@@ -597,7 +634,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--work",
         type=Path,
-        help="working records for the private-data scan (default: the config's `records`)",
+        help="directory holding the run's clarifications.md (default: the config's `records`)",
+    )
+    parser.add_argument(
+        "--no-register",
+        action="store_true",
+        help="declare that the run keeps no clarification register",
     )
     parser.add_argument("--sentinel", action="append", help="extra private string; repeatable")
     parser.add_argument(
@@ -618,8 +660,17 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config)
     res = check_static(cfg, args.out)
     # The scan runs on every call, with or without --work and --promote.
-    work = args.work or records_dir(cfg)
-    scan = private_scan(cfg, args.out, work, args.sentinel or [])
+    work, public = scan_scope(cfg, args.work)
+    sentinels = args.sentinel or []
+    scan = private_scan(
+        cfg,
+        args.out,
+        work,
+        sentinels,
+        public=public,
+        no_register=args.no_register,
+        promoting=args.promote is not None,
+    )
     res.errors.extend(scan.errors)
     res.warnings.extend(scan.warnings)
     res.not_run.extend(scan.not_run)
@@ -634,12 +685,23 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     # Every check above ran in this call, the private-data scan included, and none
     # failed or was left unrun; promotion does not rely on statuses recorded elsewhere.
-    # records.promote gets no working directory: its own scan would repeat the one above
-    # without the KPress asset exemption, so it checks only that the register is absent.
+    # records.promote scans again right before it copies, against the same registers,
+    # and refuses an empty scan unless --no-register was given; this command vouches
+    # only for the KPress assets and PDFs it can check.
     manifest = (
         records.load_payload(args.manifest) if args.manifest else {"checks": [], "artifacts": []}
     )
-    return records.promote(args.out, args.promote, manifest, None).report("promote")
+    promoted = records.promote(
+        args.out,
+        args.promote,
+        manifest,
+        work,
+        sentinels,
+        public=public,
+        no_register=args.no_register,
+        exempt=functools.partial(vouch_for_output, cfg),
+    )
+    return promoted.report("promote")
 
 
 if __name__ == "__main__":

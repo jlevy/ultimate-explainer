@@ -136,7 +136,7 @@ def test_unscanned_pdf_blocks_promotion(
     (edition / "index.html").write_text("prior", encoding="utf-8")
     # No PDF text extractor here, and a scanner that skips the PDF without saying so.
     monkeypatch.setattr(records, "pdf_text", lambda _path: None)
-    monkeypatch.setattr(records, "scan_private", lambda *_args: records.Result())
+    monkeypatch.setattr(records, "scan_private", lambda *_args, **_kwargs: records.Scan())
     cfg = check.load_config(DEMO / "edition.yaml")
     assert check.private_scan(cfg, out, WORK, []).not_run == [
         "demo-sort-ordering.pdf: no PDF text extractor for the private-data scan"
@@ -656,6 +656,110 @@ def test_sentinel_only_scan_runs_without_any_records(
     assert code == 1
     assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
     assert "contains private text 'ACME-1234'" in capsys.readouterr().out
+
+
+# ---- Promotion scans against the run's own register (S1) ----
+
+
+def prior_kept(edition: Path) -> bool:
+    return (edition / "index.html").read_text(encoding="utf-8") == "prior"
+
+
+def test_promote_with_no_register_anywhere_is_refused(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No --work and no config `records`: no register was located, the scan had nothing
+    to look for, and promotion published private text (S1, case E)."""
+    cfg, out, edition = small_edition(
+        tmp_path, cfg_path, f"We still ask: {PRIVATE_QUESTION}", records=None
+    )
+    assert check.main([str(cfg), str(out), "--promote", str(edition)]) == 1
+    assert prior_kept(edition)
+    assert "no register located" in capsys.readouterr().out
+
+
+def test_work_without_a_register_blocks_promotion(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--work naming an existing folder without the register overrode the config's
+    correct `records` and published private text (S1, case N)."""
+    cfg, out, edition = small_edition(tmp_path, cfg_path, f"We still ask: {PRIVATE_QUESTION}")
+    code = check.main([str(cfg), str(out), "--work", str(tmp_path), "--promote", str(edition)])
+    assert code == 1
+    assert prior_kept(edition)
+    printed = capsys.readouterr().out
+    assert "no clarifications.md here" in printed
+    assert "contains private text 'Is preserving input order" in printed
+
+
+def test_no_register_declared_promotes(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, out, edition = small_edition(
+        tmp_path, cfg_path, "Records with equal keys keep their order.", records=None
+    )
+    code = check.main([str(cfg), str(out), "--no-register", "--promote", str(edition)])
+    printed = capsys.readouterr().out
+    assert code == 0, printed
+    assert "⚠ no register: declared with --no-register" in printed
+    assert not prior_kept(edition)
+
+
+def test_no_register_contradicts_the_config_register(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, out, edition = small_edition(tmp_path, cfg_path, "Records keep their order.")
+    code = check.main([str(cfg), str(out), "--no-register", "--promote", str(edition)])
+    assert code == 1
+    assert prior_kept(edition)
+    assert "--no-register declares" in capsys.readouterr().out
+
+
+def test_work_and_config_registers_are_both_scanned(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With --work naming another register, the config's register is still scanned (S1)."""
+    other = tmp_path / "other-work"
+    shutil.copytree(WORK, other)
+    register = other / "clarifications.md"
+    register.write_text(
+        register.read_text(encoding="utf-8").replace("Is preserving", "Is keeping"),
+        encoding="utf-8",
+    )
+    cfg, out, edition = small_edition(tmp_path, cfg_path, f"We still ask: {PRIVATE_QUESTION}")
+    code = check.main([str(cfg), str(out), "--work", str(other), "--promote", str(edition)])
+    assert code == 1
+    assert prior_kept(edition)
+    assert "contains private text 'Is preserving input order" in capsys.readouterr().out
+
+
+REVISION = "0123456789abcdef0123456789abcdef01234567"
+
+
+def test_register_kept_apart_from_the_public_records_promotes(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A register kept outside a public repository, passed with --work, may name record
+    IDs and a source revision the config's public records hold (G-P7-2)."""
+    public = tmp_path / "public-records"
+    shutil.copytree(WORK, public)
+    (public / "clarifications.md").unlink()
+    private = tmp_path / "private"
+    private.mkdir()
+    snapshot = f"demo-sort {REVISION} src/sort.py#L10-L42"
+    (private / "clarifications.md").write_text(
+        (WORK / "clarifications.md")
+        .read_text(encoding="utf-8")
+        .replace("snapshot: source-demo-v1", f"snapshot: {snapshot}"),
+        encoding="utf-8",
+    )
+    body = f"Claim claim-api-order cites src-sort-entry, checked at {snapshot}."
+    cfg, out, edition = small_edition(tmp_path, cfg_path, body, records=str(public))
+    args = [str(cfg), str(out), "--work", str(private), "--sentinel", "PRIVATE-SENTINEL"]
+    code = check.main([*args, "--promote", str(edition)])
+    printed = capsys.readouterr().out
+    assert code == 0, printed
+    assert not prior_kept(edition)
 
 
 # ---- KPress's renderer assets and the private-data scan ----
