@@ -5,17 +5,19 @@ title: "Layer 1: exact 20-file bundle, LICENSE split, README, AGENTS.md, design 
 kind: feature
 status: in_progress
 priority: 2
-version: 6
+version: 7
 delegate: claude-code@vm
 labels: []
 dependencies:
   - type: blocks
     target: is-01m8t82spsjgy59r4ftzh6dck6
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
+child_order_hints:
+  - is-01m8trdzpt5y002hns80y5g9r4
 hold: null
 hold_until: null
 created_at: 2026-12-02T02:07:05.160Z
-updated_at: 2026-12-02T02:28:38.740Z
+updated_at: 2026-12-02T06:52:49.242Z
 started_at: 2026-12-02T02:07:09.573Z
 closed_at: null
 close_reason: null
