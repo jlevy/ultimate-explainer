@@ -1,6 +1,10 @@
-# Project Instructions for AI Agents
+# Ultimate Explainer: Agent Guide
 
-This file provides instructions and context for AI coding agents working on this project.
+This repository maintains the portable `ultimate-explainer` agent skill.
+The installable bundle is [skills/ultimate-explainer/](skills/ultimate-explainer/).
+Everything else is maintainer tooling.
+Read the [README](README.md) for what the skill does and the
+[design](docs/ultimate-explainer-skill-design.md) for its architecture and boundaries.
 
 <!-- BEGIN TBD INTEGRATION format=f101 surface=agents-md -->
 ## tbd
@@ -56,20 +60,39 @@ Recorded 2026-12-02.
 <!-- END TBD POLICY GRANTS -->
 <!-- END TBD INTEGRATION -->
 
-## Build & Test
-
-_Add your build and test commands here_
+## Build and Test
 
 ```bash
-# Example:
-# npm install
-# npm test
+make install       # uv sync --locked --all-groups
+make               # format, lint, package checks, and tests
+make lint-check    # CI-mode lint, spelling, types, and Markdown format
+make check         # package checks on skills/ultimate-explainer/
+make parity        # compare the bundle with the pinned reviewed copy
+make test          # pytest
 ```
 
-## Architecture Overview
+Before adding or upgrading a dependency, read
+[SUPPLY-CHAIN-SECURITY.md](SUPPLY-CHAIN-SECURITY.md).
 
-_Add a brief overview of your project architecture_
+## Working Rules
 
-## Conventions & Patterns
+- **Package boundary.** Keep `skills/ultimate-explainer/` installable on its own: no
+  maintainer scripts, tests, or links outside the bundle.
+  Update `tests/package-files.txt` when adding a packaged file.
+- **Reviewed copy.** `SKILL.md` and `references/*.md` are byte-identical to the reviewed
+  blocks in the pinned Thinking plan.
+  Change them only after the plan text is revised and reviewed, then update the pin in
+  `tests/tools/reviewed_copy.py` and run `make parity`.
+- **Ownership.** Send reusable renderer behavior to
+  [KPress](https://github.com/jlevy/kpress), generic record tooling to
+  [Softschema](https://github.com/jlevy/softschema), and broadly applicable editorial
+  guidance to [Practical Prose](https://github.com/jlevy/practical-prose).
+  Keep explainer-specific contracts, templates, and integration checks here.
+- **Documents.** Apply `tbd guidelines common-doc-guidelines` to every authored
+  document, keep the guideline footer, and run `make format`.
+- **Licensing.** Code is MIT and prose is CC BY 4.0 (see [LICENSE](LICENSE)). Keep
+  provenance and original notices for reused material.
 
-_Add your project-specific conventions here_
+<!-- This document follows common-doc-guidelines.md.
+See github.com/jlevy/practical-prose and review guidelines before editing.
+-->

@@ -1,0 +1,23 @@
+# Every file in the installable bundle, relative to skills/ultimate-explainer/.
+# tests/check_bundle.py rejects missing and unexpected files.
+LICENSE
+SKILL.md
+references/build-a-crosswalk.md
+references/build-a-glossary.md
+references/build-an-faq.md
+references/build-local-editions.md
+references/edit-and-evaluate.md
+references/evidence-and-run-records.md
+references/explain-visually.md
+references/improve-by-adversarial-review.md
+references/prepare-sources.md
+references/publication-profile.md
+references/publish-to-github-pages.md
+references/read-a-repository.md
+references/research-context-and-evidence.md
+references/review-structure.md
+references/review-technical-claims.md
+references/revise-an-explainer.md
+references/track-clarifications.md
+references/visual-tools.md
+references/write-the-explainer.md

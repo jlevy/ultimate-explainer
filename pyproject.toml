@@ -1,0 +1,85 @@
+# Maintainer tooling for the ultimate-explainer skill: package checks, contract
+# validation, edition builds, and tests. The installable skill lives in
+# skills/ultimate-explainer/ and needs none of this to run.
+
+[project]
+name = "ultimate-explainer-maintainer"
+version = "0.1.0"
+description = "Maintainer checks and tests for the ultimate-explainer agent skill"
+authors = [{ name = "Joshua Levy" }]
+readme = "README.md"
+# Code is MIT; the skill instructions and other prose are CC BY 4.0 (see LICENSE).
+license = "MIT"
+requires-python = ">=3.11,<4.0"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/jlevy/ultimate-explainer"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-sugar>=1.1.1",
+    "ruff>=0.15.1",
+    "codespell>=2.4.1",
+    "rich>=14.3.2",
+    "basedpyright>=1.38.0",
+    "funlog>=0.2.1",
+    "lefthook>=2.0.0",
+]
+
+[tool.uv]
+# Not a distributable Python package: tooling only.
+package = false
+
+[tool.ruff]
+line-length = 100
+# Flowmark owns Markdown formatting; Ruff owns Python source formatting.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "UP", "B", "I"]
+ignore = [
+    "E501",
+    "E402",
+    "E731",
+    # Conflicts with the Ruff formatter:
+    # https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
+    "W191",
+    "E111",
+    "E114",
+    "E117",
+    "D206",
+    "D300",
+    "Q000",
+    "Q001",
+    "Q002",
+    "Q003",
+    "COM812",
+    "COM819",
+    "ISC002",
+]
+
+[tool.basedpyright]
+include = ["tests", "devtools"]
+# Maintainer scripts run standalone (python3 tests/check_bundle.py), so tests import
+# them by path rather than as a package.
+extraPaths = ["tests", "tests/tools"]
+reportImplicitRelativeImport = false
+reportIgnoreCommentWithoutRule = false
+reportUnnecessaryTypeIgnoreComment = false
+reportMissingTypeStubs = false
+reportUnusedCallResult = false
+reportAny = false
+reportExplicitAny = false
+reportImplicitStringConcatenation = false
+reportUnreachable = false
+
+[tool.codespell]
+# Add here as needed:
+# ignore-words-list = "foo,bar"
+
+[tool.pytest.ini_options]
+tmp_path_retention_policy = "failed"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
