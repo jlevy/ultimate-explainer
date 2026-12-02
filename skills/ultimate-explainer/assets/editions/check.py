@@ -149,16 +149,28 @@ def records_dir(cfg: dict[str, Any]) -> Path | None:
     return cfg["_root"] / cfg["records"] if cfg.get("records") else None
 
 
-def private_scan(out: Path, work: Path | None, sentinels: list[str]) -> records.Result:
+def private_scan(
+    cfg: dict[str, Any], out: Path, work: Path | None, sentinels: list[str]
+) -> records.Result:
     """Scan the output for private working text and the sentinels.
 
     `work` None means a sentinel-only scan. A `work` that does not exist is an error,
     and anything the scan could not read is reported as not run, so a mistyped path or
-    a missing tool can never pass as a clean scan.
+    a missing tool can never pass as a clean scan. A PDF the config selects counts as
+    not run whenever its text cannot be extracted here, whatever the scan reported.
     """
     # records.scan_private takes None for a sentinel-only scan; the ignore covers a
     # records.py whose annotation still says Path.
-    return records.scan_private(out, work, sentinels)  # pyright: ignore[reportArgumentType]
+    scan = records.scan_private(out, work, sentinels)  # pyright: ignore[reportArgumentType]
+    for v in enabled_views(cfg):
+        pdf = f"{v['stem']}.pdf"
+        if v.get("pdf") and (out / pdf).is_file() and records.pdf_text(out / pdf) is None:
+            if not any(n.startswith(f"{pdf}:") for n in scan.not_run):
+                scan.not_run.append(
+                    f"{pdf}: no PDF text extractor for the private-data scan"
+                    " (install poppler's pdftotext)"
+                )
+    return scan
 
 
 def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
@@ -489,7 +501,7 @@ def main(argv: list[str] | None = None) -> int:
     res = check_static(cfg, args.out)
     # The scan runs on every call, with or without --work and --promote.
     work = args.work or records_dir(cfg)
-    scan = private_scan(args.out, work, args.sentinel or [])
+    scan = private_scan(cfg, args.out, work, args.sentinel or [])
     res.errors.extend(scan.errors)
     res.warnings.extend(scan.warnings)
     res.not_run.extend(scan.not_run)

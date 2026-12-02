@@ -116,7 +116,35 @@ def test_static_checks_pass(built: Path) -> None:
 
 
 def test_private_register_does_not_leak(built: Path) -> None:
-    assert records.scan_private(built, WORK, ["PRIVATE-SENTINEL"]).errors == []
+    if any(built.glob("*.pdf")) and shutil.which("pdftotext") is None:
+        pytest.skip("pdftotext is not installed, so the PDF private-data scan cannot run")
+    cfg = check.load_config(DEMO / "edition.yaml")
+    res = check.private_scan(cfg, built, WORK, ["PRIVATE-SENTINEL"])
+    assert res.errors == []
+    assert res.not_run == []
+
+
+@needs_chromium
+def test_unscanned_pdf_blocks_promotion(
+    built: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = copy(built, tmp_path)
+    edition = tmp_path / "edition"
+    edition.mkdir()
+    (edition / "index.html").write_text("prior", encoding="utf-8")
+    # No PDF text extractor here, and a scanner that skips the PDF without saying so.
+    monkeypatch.setattr(records, "pdf_text", lambda _path: None)
+    monkeypatch.setattr(records, "scan_private", lambda *_args: records.Result())
+    cfg = check.load_config(DEMO / "edition.yaml")
+    assert check.private_scan(cfg, out, WORK, []).not_run == [
+        "demo-sort-ordering.pdf: no PDF text extractor for the private-data scan"
+        " (install poppler's pdftotext)"
+    ]
+    code = check.main(
+        [str(DEMO / "edition.yaml"), str(out), "--work", str(WORK), "--promote", str(edition)]
+    )
+    assert code == 1
+    assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
 
 
 def test_generated_glossary_and_faq_keep_stable_anchors(built: Path) -> None:
