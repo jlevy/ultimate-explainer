@@ -365,6 +365,26 @@ def test_browser_catches_request_outside_base_path(
     assert any("request outside the base path: /logo.svg" in e for e in res.errors)
 
 
+@needs_chromium
+def test_browser_catches_an_anchor_that_fails_without_scripts(
+    built: Path, tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    out = copy(built, tmp_path)
+    page = out / "glossary.html"
+    # A rule that applies only with scripts off hides the last term's heading.
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(
+            "</head>", "<noscript><style>article h3 { display: none; }</style></noscript></head>", 1
+        ),
+        encoding="utf-8",
+    )
+    res = check.check_browser(check.load_config(cfg_path()), out, CHROMIUM, None)
+    assert any(
+        e.startswith("glossary.html#stable-sort 360px no-script: the target") for e in res.errors
+    ), res.errors
+    assert not any("demo-sort-ordering" in e for e in res.errors), res.errors
+
+
 def test_publish_as_must_be_a_plain_file_name(
     tmp_path: Path, cfg_path: Callable[..., Path]
 ) -> None:

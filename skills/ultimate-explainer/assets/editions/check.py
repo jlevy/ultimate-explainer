@@ -26,7 +26,8 @@ origin or local file. With `--work`, the private-data scan from
 Browser checks (`--browser`) serve the bundle under `base_path` without a server and
 check each view at phone and wide widths in light and dark themes, with and without
 scripts: no horizontal overflow, visible tabs, no failed requests or console errors,
-and readable content and working anchors with scripts disabled.
+and, with scripts disabled, readable content and a deep link to each view's last
+heading that lands with the heading displayed, in view, and uncovered.
 
 With `--promote EDITION`, a clean run replaces EDITION with the checked output and keeps
 the prior edition beside it. Promotion depends on the checks this command just ran,
@@ -46,7 +47,7 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, override
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -306,6 +307,27 @@ def check_pdf(pdf: Path, markdown: Path) -> list[str]:
     return problems
 
 
+# The last heading with an id in the article: reaching it needs the most scrolling.
+LAST_HEADING = """() => {
+  const found = document.querySelectorAll('article :is(h2, h3, h4, h5, h6)[id]');
+  return found.length ? found[found.length - 1].id : null;
+}"""
+# Why the fragment target is not readable where the browser put it, or null.
+TARGET_PROBLEM = """(id) => {
+  const el = document.getElementById(id);
+  if (!el) return 'is missing';
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 || r.height === 0) return 'is not displayed';
+  if (r.bottom <= 0 || r.top >= window.innerHeight)
+    return `is out of view (top at ${Math.round(r.top)}px)`;
+  const x = Math.min(Math.max(r.left + 4, 0), window.innerWidth - 1);
+  const hit = document.elementFromPoint(x, r.top + r.height / 2);
+  if (!hit || !(hit === el || el.contains(hit)))
+    return `is covered by ${hit ? hit.tagName.toLowerCase() : 'nothing'}`;
+  return null;
+}"""
+
+
 def check_browser(
     cfg: dict[str, Any], out: Path, chromium: str | None, shots: Path | None
 ) -> records.Result:
@@ -387,6 +409,24 @@ def check_browser(
                             if shots is not None and scripts:
                                 shots.mkdir(parents=True, exist_ok=True)
                                 page.screenshot(path=shots / f"{v['stem']}-{width}-{scheme}.png")
+                            # Deep links must work without scripts: open a fresh page at the
+                            # last heading and check the browser scrolled it into view.
+                            if (
+                                not scripts
+                                and scheme == "light"
+                                and (target := page.evaluate(LAST_HEADING))
+                            ):
+                                deep = ctx.new_page()
+                                deep.route("**/*", serve)
+                                deep.goto(
+                                    f"{ORIGIN}{base}{name}#{quote(target)}", wait_until="load"
+                                )
+                                deep.wait_for_timeout(200)
+                                problem = deep.evaluate(TARGET_PROBLEM, target)
+                                if problem:
+                                    res.error(
+                                        f"{name}#{target} {width}px no-script: the target {problem}"
+                                    )
                             ctx.close()
         finally:
             browser.close()
