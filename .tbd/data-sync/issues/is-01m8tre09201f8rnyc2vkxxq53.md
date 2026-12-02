@@ -5,7 +5,7 @@ title: Minor checker gaps and undisposed suggestions from rounds A-C
 kind: task
 status: in_progress
 priority: 3
-version: 2
+version: 3
 delegate: claude-code@vm
 labels: []
 dependencies: []
@@ -13,7 +13,7 @@ parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
 created_at: 2026-12-02T06:52:49.825Z
-updated_at: 2026-12-02T06:59:48.475Z
+updated_at: 2026-12-02T07:14:28.704Z
 started_at: 2026-12-02T06:59:48.474Z
 ---
 Disposition audit. Grouped low-severity items, all reproduced:
@@ -27,3 +27,7 @@ Disposition audit. Grouped low-severity items, all reproduced:
 - Test hygiene: run_ties (test_fixtures.py:115) writes __pycache__ into the fixture tree.
 
 Undisposed review suggestions - the review-state contract requires a disposition for each, so reviews A, B and C are not formally addressed until these get one: A3 (check_bundle.py:52 comment), B3 (records.py:269 __contains__), B4 (records.py:572-576 trust comment), C3 (build.py:316 bare assert), C4 (check.py:298 lambda comment).
+
+## Notes
+
+Layer-1 items DONE and merged in #1: E7 (link forms, 6437fa1), E10 (block-scalar frontmatter, baf2157), A3 (disposed as fixed by 6437fa1). Remaining: E8, E9, E12, C3, C4 (layer 3 writer, in progress); E11, B3, B4, run_ties hygiene (layer 2 writer, in progress).

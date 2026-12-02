@@ -3,9 +3,9 @@ type: is
 id: is-01m8t82se83xd97rtp4gwz3fhz
 title: "Layer 1: exact 20-file bundle, LICENSE split, README, AGENTS.md, design doc, package checks"
 kind: feature
-status: in_progress
+status: closed
 priority: 2
-version: 7
+version: 8
 delegate: claude-code@vm
 labels: []
 dependencies:
@@ -16,11 +16,12 @@ child_order_hints:
   - is-01m8trdzpt5y002hns80y5g9r4
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-02T02:07:05.160Z
-updated_at: 2026-12-02T06:52:49.242Z
+updated_at: 2026-12-02T07:14:28.451Z
 started_at: 2026-12-02T02:07:09.573Z
-closed_at: null
-close_reason: null
+closed_at: 2026-12-02T07:14:28.451Z
+close_reason: Layer 1 merged to main as 4d59c12 via jlevy/ultimate-explainer#1 (squash, async merge pinned to verified head baf2157). Review A fully disposed (A1 fixed, A2 rebutted, A3 fixed) plus follow-up-audit findings E6, E7, E10 fixed with seeded tests; CI green on 3.11 and 3.13.
 resolution: null
 duplicate_of: null
 ---
