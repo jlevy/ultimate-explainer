@@ -82,6 +82,13 @@ Before adding or upgrading a dependency, read
   [Softschema](https://github.com/jlevy/softschema), and broadly applicable editorial
   guidance to [Practical Prose](https://github.com/jlevy/practical-prose).
   Keep explainer-specific contracts, templates, and integration checks here.
+- **Tests and manual review.** Automated tests are deterministic, end to end, fast, and
+  fail with a message that says exactly what broke.
+  Judging output quality is manual review under
+  [docs/manual-review-runbook.md](docs/manual-review-runbook.md): a person makes every
+  judgment and signs off.
+  Agents may prepare material and run review passes, but never write planted errors,
+  record a judgment, or sign off, and manual review never enters CI.
 - **Documents.** Apply `tbd guidelines common-doc-guidelines` to every authored
   document, keep the guideline footer, and run `make format`.
 - **Licensing.** Code is MIT and prose is CC BY 4.0 (see [LICENSE](LICENSE)). Keep
