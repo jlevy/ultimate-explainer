@@ -132,3 +132,13 @@ def test_bundle_license_matches_repository() -> None:
 )
 def test_github_slug(heading: str, slug: str) -> None:
     assert check_bundle.github_slug(heading) == slug
+
+
+def test_mixed_fences_do_not_hide_links(tmp_path: Path) -> None:
+    md = tmp_path / "doc.md"
+    md.write_text(
+        "~~~markdown\n```\n[inside](gone.md)\n```\n~~~\n\n[after](missing.md)\n\n```\n~~~\n```\n[later](also-missing.md)\n",
+        encoding="utf-8",
+    )
+    targets = [t for _, t in check_bundle.links_in(md)]
+    assert targets == ["missing.md", "also-missing.md"]

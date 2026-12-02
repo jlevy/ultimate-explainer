@@ -50,7 +50,7 @@ FORBIDDEN_PARTS = {"__pycache__", ".git", ".tbd", "node_modules", ".venv", "test
 FORBIDDEN_SUFFIXES = {".pyc", ".orig", ".rej", ".bak", ".swp"}
 
 LINK_RE = re.compile(r"(?<!!)\[(?:[^\]\\]|\\.)*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
-FENCE_RE = re.compile(r"^(```|~~~)")
+FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 
 
@@ -107,16 +107,38 @@ def github_slug(heading: str) -> str:
     return text.replace(" ", "-")
 
 
+def code_lines(path: Path) -> list[tuple[int, str]]:
+    """
+    Lines outside fenced code blocks, with 1-based numbers.
+
+    A fence closes only with the same character and at least the opening length, so a
+    `~~~` block can contain ``` lines (as the reviewed plan's blocks do).
+    """
+    out: list[tuple[int, str]] = []
+    fence: str | None = None
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        m = FENCE_RE.match(line)
+        if m:
+            marker = m.group(1)
+            if fence is None:
+                fence = marker
+                continue
+            if (
+                marker[0] == fence[0]
+                and len(marker) >= len(fence)
+                and not line.strip()[len(marker) :]
+            ):
+                fence = None
+                continue
+        if fence is None:
+            out.append((lineno, line))
+    return out
+
+
 def anchors_for(path: Path) -> set[str]:
     anchors: set[str] = set()
     counts: dict[str, int] = {}
-    in_fence = False
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
+    for _, line in code_lines(path):
         m = HEADING_RE.match(line)
         if not m:
             continue
@@ -129,13 +151,7 @@ def anchors_for(path: Path) -> set[str]:
 
 def links_in(path: Path) -> list[tuple[int, str]]:
     found: list[tuple[int, str]] = []
-    in_fence = False
-    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if FENCE_RE.match(line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
+    for lineno, line in code_lines(path):
         # Drop inline code spans so example syntax is not read as a link.
         scrubbed = re.sub(r"`[^`]*`", "", line)
         found.extend((lineno, m.group(1)) for m in LINK_RE.finditer(scrubbed))
