@@ -105,10 +105,74 @@ def test_rejects_broken_anchor_and_escape(copied_bundle: Path) -> None:
     assert any("leaves the bundle" in e for e in found)
 
 
+def reachability_errors(bundle: Path) -> list[str]:
+    return [e for e in errors(bundle) if e.startswith("reachability: ")]
+
+
+def unreachable(rel: str) -> str:
+    return f"reachability: {rel} is not reachable from SKILL.md"
+
+
 def test_rejects_unlinked_reference(copied_bundle: Path) -> None:
     orphan = copied_bundle / "references" / "orphan.md"
     orphan.write_text("# Orphan\n", encoding="utf-8")
-    assert any("orphan.md is not linked" in e for e in errors(copied_bundle))
+    assert reachability_errors(copied_bundle) == [unreachable("references/orphan.md")]
+
+
+def test_rejects_reference_that_only_links_to_itself(copied_bundle: Path) -> None:
+    orphan = copied_bundle / "references" / "orphan.md"
+    orphan.write_text(
+        "# Orphan\n\nSee [above](#orphan) and [this page](orphan.md).\n", encoding="utf-8"
+    )
+    assert reachability_errors(copied_bundle) == [unreachable("references/orphan.md")]
+
+
+def test_rejects_references_that_only_link_to_each_other(copied_bundle: Path) -> None:
+    refs = copied_bundle / "references"
+    (refs / "orphan-a.md").write_text("# A\n\nSee [B](orphan-b.md).\n", encoding="utf-8")
+    (refs / "orphan-b.md").write_text("# B\n\nSee [A](orphan-a.md#a).\n", encoding="utf-8")
+    assert reachability_errors(copied_bundle) == [
+        unreachable("references/orphan-a.md"),
+        unreachable("references/orphan-b.md"),
+    ]
+
+
+def test_accepts_reference_reached_through_other_references(copied_bundle: Path) -> None:
+    # visual-tools.md is itself reached only through explain-visually.md.
+    refs = copied_bundle / "references"
+    (refs / "extra.md").write_text("# Extra\n", encoding="utf-8")
+    visual = refs / "visual-tools.md"
+    visual.write_text(
+        visual.read_text(encoding="utf-8") + "\nSee [extra](extra.md).\n", encoding="utf-8"
+    )
+    assert reachability_errors(copied_bundle) == []
+
+
+def test_repository_references_are_reachable_from_skill() -> None:
+    problems, graph = check_bundle.check_links(BUNDLE)
+    assert problems == []
+    reachable = check_bundle.reachable_files(graph)
+    references = {f"references/{p.name}" for p in (BUNDLE / "references").glob("*.md")}
+    assert references <= reachable
+    # Some references are reachable only through another reference.
+    assert "references/visual-tools.md" not in graph["SKILL.md"]
+    assert "references/visual-tools.md" in reachable
+
+
+def test_traversal_records_linked_files_of_any_type(tmp_path: Path) -> None:
+    bundle = tmp_path / "bundle"
+    (bundle / "assets").mkdir(parents=True)
+    (bundle / "SKILL.md").write_text("See [the guide](assets/guide.md).\n", encoding="utf-8")
+    (bundle / "assets" / "guide.md").write_text("[Diagram](diagram.svg)\n", encoding="utf-8")
+    (bundle / "assets" / "diagram.svg").write_text("<svg/>\n", encoding="utf-8")
+    (bundle / "assets" / "unused.md").write_text("[Guide](guide.md)\n", encoding="utf-8")
+    problems, graph = check_bundle.check_links(bundle)
+    assert problems == []
+    assert check_bundle.reachable_files(graph) == {
+        "SKILL.md",
+        "assets/guide.md",
+        "assets/diagram.svg",
+    }
 
 
 def test_rejects_missing_license(copied_bundle: Path) -> None:

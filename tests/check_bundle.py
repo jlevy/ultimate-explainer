@@ -22,6 +22,7 @@ import hashlib
 import re
 import sys
 import unicodedata
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -44,6 +45,13 @@ ALLOWED_FRONTMATTER_KEYS = {
 MAX_NAME = 64
 MAX_DESCRIPTION = 1024
 MAX_SKILL_LINES = 500
+
+# Reachability starts here and follows relative links between bundle files.
+ENTRY_POINT = "SKILL.md"
+# Bundle files that must be reachable from ENTRY_POINT, as globs relative to the bundle.
+# The link graph already records linked files of any type, so another directory only
+# needs another pattern here.
+MUST_BE_REACHABLE = ("references/*.md",)
 
 # Files that belong to maintainer tooling or local state, never to the installable bundle.
 FORBIDDEN_PARTS = {"__pycache__", ".git", ".tbd", "node_modules", ".venv", "tests"}
@@ -242,14 +250,24 @@ def check_boundaries(bundle: Path) -> list[str]:
     return problems
 
 
-def check_links(bundle: Path) -> tuple[list[str], set[str]]:
-    """Check relative links and anchors. Returns problems and the set of linked files."""
+# Each Markdown file in the bundle, mapped to the bundle files its relative links reach.
+LinkGraph = dict[str, set[str]]
+
+
+def check_links(bundle: Path) -> tuple[list[str], LinkGraph]:
+    """
+    Check relative links and anchors in every Markdown file of the bundle.
+
+    Returns the problems and the link graph. Links to missing files or out of the bundle
+    are problems, not edges.
+    """
     problems: list[str] = []
-    linked: set[str] = set()
+    graph: LinkGraph = {}
     anchor_cache: dict[Path, set[str]] = {}
     root = bundle.resolve()
     for md in sorted(bundle.rglob("*.md")):
         rel_md = md.relative_to(bundle).as_posix()
+        edges = graph.setdefault(rel_md, set())
         for lineno, target in links_in(md):
             if is_external(target):
                 continue
@@ -264,19 +282,38 @@ def check_links(bundle: Path) -> tuple[list[str], set[str]]:
                 problems.append(f"{where} link {target!r} points to a missing file")
                 continue
             if dest.is_file():
-                linked.add(dest_resolved.relative_to(root).as_posix())
+                edges.add(dest_resolved.relative_to(root).as_posix())
             if anchor and dest.suffix == ".md":
                 anchors = anchor_cache.setdefault(dest, anchors_for(dest))
                 if anchor not in anchors:
                     problems.append(f"{where} anchor #{anchor} not found in {dest.name}")
-    return problems, linked
+    return problems, graph
 
 
-def check_reachability(bundle: Path, linked: set[str]) -> list[str]:
-    references = {p.relative_to(bundle).as_posix() for p in (bundle / "references").glob("*.md")}
-    return [
-        f"{r} is not linked from SKILL.md or another reference" for r in sorted(references - linked)
-    ]
+def reachable_files(graph: LinkGraph, start: str = ENTRY_POINT) -> set[str]:
+    """Bundle files reachable from `start` by following relative links, breadth first."""
+    seen = {start}
+    queue = deque([start])
+    while queue:
+        for nxt in sorted(graph.get(queue.popleft(), set()) - seen):
+            seen.add(nxt)
+            queue.append(nxt)
+    return seen
+
+
+def check_reachability(bundle: Path, graph: LinkGraph) -> list[str]:
+    """
+    Every required file must be reachable from SKILL.md, so a link from an orphan (even
+    to itself or to another orphan) does not count.
+    """
+    required = {
+        p.relative_to(bundle).as_posix()
+        for pattern in MUST_BE_REACHABLE
+        for p in bundle.glob(pattern)
+        if p.is_file()
+    }
+    reachable = reachable_files(graph)
+    return [f"{r} is not reachable from {ENTRY_POINT}" for r in sorted(required - reachable)]
 
 
 def check_license(bundle: Path, installed: bool) -> list[str]:
@@ -300,9 +337,9 @@ def run_checks(bundle: Path, installed: bool = False) -> Report:
     report.check("file-set", check_file_set(bundle))
     report.check("reviewed-copy", check_reviewed_copy(bundle))
     report.check("boundaries", check_boundaries(bundle))
-    link_problems, linked = check_links(bundle)
+    link_problems, graph = check_links(bundle)
     report.check("links", link_problems)
-    report.check("reachability", check_reachability(bundle, linked))
+    report.check("reachability", check_reachability(bundle, graph))
     report.check("license", check_license(bundle, installed))
     return report
 
