@@ -3,18 +3,23 @@ type: is
 id: is-01m8trdzzv7w4bymxqaz0189th
 title: "Edition build: static entries can overwrite generated views, and the register guard checks only the file name"
 kind: bug
-status: in_progress
+status: closed
 priority: 2
-version: 3
+version: 4
 delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82syqvv181ts4hqa7cq27
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-02T06:52:49.531Z
-updated_at: 2026-12-02T07:51:29.439Z
+updated_at: 2026-12-02T18:26:23.252Z
 started_at: 2026-12-02T06:59:50.309Z
+closed_at: 2026-12-02T18:26:23.252Z
+close_reason: "Fixed across layers 2 and 3, merged to main via #2 (6f4ff45) and #4 (9034fe5). Seeded tests failed before each fix; confirmed by the round-4 security review (YES-WITH-FOLLOWUPS) and by coordinator probes."
+resolution: null
+duplicate_of: null
 ---
 Disposition audit: review C's finding C2 is INCOMPLETE (build.py:340,351-367,383-388). publish_as is now limited to a plain file name and the five names in GENERATED are protected, but:
 

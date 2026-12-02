@@ -3,9 +3,9 @@ type: is
 id: is-01m8trdf79fp88dc8c4bz7e1d2
 title: "Private-data scan is optional and fails open: --promote without --work publishes private text"
 kind: bug
-status: in_progress
+status: closed
 priority: 1
-version: 6
+version: 7
 delegate: claude-code@vm
 labels: []
 dependencies:
@@ -14,9 +14,14 @@ dependencies:
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-02T06:52:32.360Z
-updated_at: 2026-12-02T07:51:30.076Z
+updated_at: 2026-12-02T18:26:20.778Z
 started_at: 2026-12-02T06:59:48.755Z
+closed_at: 2026-12-02T18:26:20.778Z
+close_reason: "Fixed across layers 2 and 3, merged to main via #2 (6f4ff45) and #4 (9034fe5). Seeded tests failed before each fix; confirmed by the round-4 security review (YES-WITH-FOLLOWUPS) and by coordinator probes."
+resolution: null
+duplicate_of: null
 ---
 Disposition audit of layers 1-3, finding E1 (blocker). Verified in code at head 769885e:
 

@@ -3,18 +3,23 @@ type: is
 id: is-01m8tre09201f8rnyc2vkxxq53
 title: Minor checker gaps and undisposed suggestions from rounds A-C
 kind: task
-status: in_progress
+status: closed
 priority: 3
-version: 4
+version: 5
 delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-02T06:52:49.825Z
-updated_at: 2026-12-02T07:56:43.882Z
+updated_at: 2026-12-02T18:26:23.847Z
 started_at: 2026-12-02T06:59:48.474Z
+closed_at: 2026-12-02T18:26:23.847Z
+close_reason: "Fixed across layers 2 and 3, merged to main via #2 (6f4ff45) and #4 (9034fe5). Seeded tests failed before each fix; confirmed by the round-4 security review (YES-WITH-FOLLOWUPS) and by coordinator probes."
+resolution: null
+duplicate_of: null
 ---
 Disposition audit. Grouped low-severity items, all reproduced:
 

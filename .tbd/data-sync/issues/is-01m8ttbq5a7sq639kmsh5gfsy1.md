@@ -3,18 +3,23 @@ type: is
 id: is-01m8ttbq5a7sq639kmsh5gfsy1
 title: Fail-closed private scan blocks promotion of every real KPress edition (renderer fonts are not_run)
 kind: bug
-status: in_progress
+status: closed
 priority: 1
-version: 3
+version: 4
 delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-02T07:26:32.105Z
-updated_at: 2026-12-02T07:51:28.817Z
+updated_at: 2026-12-02T18:26:22.799Z
 started_at: 2026-12-02T07:34:30.859Z
+closed_at: 2026-12-02T18:26:22.799Z
+close_reason: "Fixed across layers 2 and 3, merged to main via #2 (6f4ff45) and #4 (9034fe5). Seeded tests failed before each fix; confirmed by the round-4 security review (YES-WITH-FOLLOWUPS) and by coordinator probes."
+resolution: null
+duplicate_of: null
 ---
 Found by the layer-2 writer while implementing ue-ryid/ue-asuv. The fixed scan_private records every file it cannot read as UTF-8 text as not_run (contract point 7: no file may be skipped silently), and not_run blocks promotion in both records.promote and check.py --promote. A real KPress edition ships renderer assets under _kpress/, including ~23 fonts/*.woff2 that are binary. Built in scratch with the fixed records.py, the layer-3 demo edition produced errors [] (so no false positives) but 23 not_run entries, one per woff2 font. Result: whenever a clarification register or a sentinel exists, NO real edition can be promoted.
 

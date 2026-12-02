@@ -3,14 +3,19 @@ type: is
 id: is-01m8v1he9dxm3ejvvz9bj8j5g4
 title: "N5: the promote exempt hook is unconstrained from Python"
 kind: bug
-status: open
+status: closed
 priority: 3
-version: 2
+version: 3
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
+review: null
 created_at: 2026-12-02T09:31:59.660Z
-updated_at: 2026-12-02T10:13:10.038Z
+updated_at: 2026-12-02T18:26:21.591Z
+closed_at: 2026-12-02T18:26:21.591Z
+close_reason: "Fixed across layers 2 and 3, merged to main via #2 (6f4ff45) and #4 (9034fe5). Seeded tests failed before each fix; confirmed by the round-4 security review (YES-WITH-FOLLOWUPS) and by coordinator probes."
+resolution: null
+duplicate_of: null
 ---
 Round-3 review: records.promote(staging_with_Q, ..., exempt=lambda s, r: r.errors.clear()) promotes. check.py's own hook is safe, and the hook is unreachable from the command line, but the API makes it easy to clear errors. Fix: the hook returns the not-run entries it vouches for, and promote removes only those, and only under _kpress/; it can never touch errors.
 
