@@ -12,6 +12,7 @@ Check a built edition before promotion.
 
     uv run check.py edition.yaml out/staging --work work/
     uv run check.py edition.yaml out/staging --work work/ --browser --chromium /path/to/chrome
+    uv run check.py edition.yaml out/staging --work work/ --browser --promote out/edition
 
 Static checks: every enabled view has HTML and Markdown, tabs mark exactly the current
 view, relative links and fragments resolve, no root-absolute URLs break a project base
@@ -25,6 +26,11 @@ Browser checks (`--browser`) serve the bundle under `base_path` without a server
 check each view at phone and wide widths in light and dark themes, with and without
 scripts: no horizontal overflow, visible tabs, no failed requests or console errors,
 and readable content and working anchors with scripts disabled.
+
+With `--promote EDITION`, a clean run replaces EDITION with the checked output and keeps
+the prior edition beside it. Promotion depends on the checks this command just ran,
+not on statuses recorded in a manifest. A PDF check that could not run (no text
+extractor) also blocks promotion.
 """
 
 from __future__ import annotations
@@ -52,6 +58,7 @@ ORIGIN = "http://edition-check.invalid"
 WIDTHS = (360, 1280)
 PRIVATE_PDF_LINK = re.compile(r"^(file:|https?://(localhost|127\.0\.0\.1|[^/]*\.invalid)(/|:|$))")
 MD_URL = re.compile(r"\]\((https?://[^)\s]+)\)")
+MD_H2 = re.compile(r"(?m)^## (.+?)\s*#*\s*$")
 
 _yaml = YAML(typ="safe")
 
@@ -198,6 +205,10 @@ def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
     return res
 
 
+def squash(s: str) -> str:
+    return "".join(ch for ch in s.casefold() if ch.isalnum())
+
+
 def check_pdf(pdf: Path, markdown: Path) -> list[str]:
     from pypdf import PdfReader
 
@@ -219,9 +230,20 @@ def check_pdf(pdf: Path, markdown: Path) -> list[str]:
         if PRIVATE_PDF_LINK.match(uri):
             problems.append(f"{pdf.name}: link {uri} points at a private origin or local file")
     if markdown.is_file():
-        for url in sorted(set(MD_URL.findall(markdown.read_text(encoding="utf-8")))):
+        source = markdown.read_text(encoding="utf-8")
+        for url in sorted(set(MD_URL.findall(source))):
             if url not in uris:
                 problems.append(f"{pdf.name}: no clickable link annotation for {url}")
+        # Truncation: every section heading in the Markdown must reach the PDF text.
+        # Compare letters and digits only, so typographic quotes, dashes, and line
+        # breaks in the rendered text do not matter.
+        text = squash(" ".join(page.extract_text() or "" for page in reader.pages))
+        for heading in MD_H2.findall(source):
+            plain = " ".join(re.sub(r"[*_`]|\[([^\]]*)\]\([^)]*\)", r"\1", heading).split())
+            if squash(plain) and squash(plain) not in text:
+                problems.append(
+                    f"{pdf.name}: section {plain!r} is missing; the PDF may be truncated"
+                )
     return problems
 
 
@@ -325,6 +347,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--chromium", help="Chromium executable for browser checks")
     parser.add_argument("--screenshots", type=Path, help="write screenshots here")
+    parser.add_argument(
+        "--promote",
+        type=Path,
+        metavar="EDITION",
+        help="after every check passes, replace EDITION with the checked output",
+    )
+    parser.add_argument(
+        "--manifest", type=Path, help="run manifest whose recorded checks must also pass"
+    )
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
     res = check_static(cfg, args.out)
@@ -335,7 +366,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.browser:
         b = check_browser(cfg, args.out, args.chromium, args.screenshots)
         res.errors.extend(b.errors)
-    return res.report(f"edition checks for {args.out}")
+    code = res.report(f"edition checks for {args.out}")
+    if args.promote is None:
+        return code
+    if code != 0 or res.not_run:
+        print(f"✘ not promoted: kept the last complete edition at {args.promote}")
+        return 1
+    # These checks ran here, so promotion does not rely on statuses recorded elsewhere.
+    manifest = (
+        records.load_payload(args.manifest) if args.manifest else {"checks": [], "artifacts": []}
+    )
+    return records.promote(args.out, args.promote, manifest, args.work).report("promote")
 
 
 if __name__ == "__main__":

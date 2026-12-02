@@ -48,6 +48,13 @@
   opacity: 0.85;
 }
 @media print {
+  /* KPress 0.3.13 locks html and body to the viewport for its scrolling shell; without
+     this, Chromium prints only the first page of a standalone page. */
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+  }
   .edition-header nav.edition-tabs,
   .edition-formats {
     display: none;

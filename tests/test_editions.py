@@ -311,3 +311,55 @@ def test_tests_leave_the_fixture_directory_clean() -> None:
         "edition.yaml",
         "figures",
     ]
+
+
+@needs_chromium
+def test_long_document_prints_every_page(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+    sections = "\n\n".join(
+        f"## Section {i}\n\n" + " ".join(["Records with equal keys keep their order."] * 40)
+        for i in range(1, 13)
+    )
+    src = tmp_path / "long-demo.md"
+    src.write_text(f"# A Long Demo\n\n{sections}\n", encoding="utf-8")
+    cfg = cfg_path(
+        slug="long-demo",
+        views=[{"id": "explainer", "label": "Explainer", "source": str(src), "pdf": True}],
+        data=[],
+    )
+    out = tmp_path / "out"
+    build.build(cfg, out, pdf=True, chromium=CHROMIUM)
+    from pypdf import PdfReader
+
+    assert len(PdfReader(out / "long-demo.pdf").pages) > 2
+    assert check.check_pdf(out / "long-demo.pdf", out / "long-demo.md") == []
+
+
+@needs_chromium
+def test_truncated_pdf_is_reported(built: Path, tmp_path: Path) -> None:
+    md = tmp_path / "more.md"
+    md.write_text(
+        (built / "demo-sort-ordering.md").read_text(encoding="utf-8")
+        + "\n## A Section the PDF Lacks\n",
+        encoding="utf-8",
+    )
+    problems = check.check_pdf(built / "demo-sort-ordering.pdf", md)
+    assert problems == [
+        "demo-sort-ordering.pdf: section 'A Section the PDF Lacks' is missing; the PDF may be truncated"
+    ]
+
+
+def test_promote_runs_checks_instead_of_trusting_the_manifest(built: Path, tmp_path: Path) -> None:
+    out = copy(built, tmp_path)
+    page = out / "glossary.html"
+    page.write_text(
+        page.read_text(encoding="utf-8").replace('href="edition.css"', 'href="/edition.css"'),
+        encoding="utf-8",
+    )
+    edition = tmp_path / "edition"
+    edition.mkdir()
+    (edition / "index.html").write_text("prior", encoding="utf-8")
+    code = check.main(
+        [str(DEMO / "edition.yaml"), str(out), "--work", str(WORK), "--promote", str(edition)]
+    )
+    assert code == 1
+    assert (edition / "index.html").read_text(encoding="utf-8") == "prior"

@@ -152,8 +152,7 @@ Copy [`editions/edition.example.yaml`](editions/edition.example.yaml) to start a
 
 ```bash
 uv run editions/build.py edition.yaml --out out/staging --pdf
-uv run editions/check.py edition.yaml out/staging --work work/ --browser
-uv run scripts/records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/
+uv run editions/check.py edition.yaml out/staging --work work/ --browser --promote out/edition
 ```
 
 PDF printing and browser checks need Chromium; pass `--chromium PATH` to use an
