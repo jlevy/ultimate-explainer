@@ -813,6 +813,7 @@ def test_no_register_flag_is_gone(
     with pytest.raises(SystemExit) as stop:
         check.main([str(cfg), str(out), "--no-register", "--promote", str(edition)])
     assert stop.value.code == 2
+    assert "unrecognized arguments: --no-register" in capsys.readouterr().err
     assert prior_kept(edition)
 
 
