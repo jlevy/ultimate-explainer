@@ -762,6 +762,83 @@ def test_register_kept_apart_from_the_public_records_promotes(
     assert not prior_kept(edition)
 
 
+# ---- Register leaks, end to end through check.py --promote (S2, S3, S4) ----
+
+BODY_END = "This register is private working material and never ships in an edition.\n"
+DASH_LINE = "The author thinks the bound is loose — see the email from 3 May for the details."
+DRAFT_URL = "https://docs.example.com/d/SECRETTOKEN123/edit"
+LEAKS = {
+    "A-one-sentence": (
+        (
+            "Determines whether the guide can promise stable ordering.",
+            "Determines whether the guide can promise stable ordering."
+            " The maintainers privately plan to drop it in 2.0.",
+        ),
+        "As it stands, the maintainers privately plan to drop it in 2.0.",
+    ),
+    "B-punctuation": (
+        None,
+        "Open: is preserving input order for tied keys part of the public API.",
+    ),
+    "C-approved-no": (
+        ("reader_note_approved: true", "reader_note_approved: no"),
+        "> **Under construction.** The example preserves the input order of ties."
+        " The API guarantee is unresolved.",
+    ),
+    "D2-dash-wrap": (
+        (BODY_END, BODY_END + DASH_LINE + "\n"),
+        "The author thinks the bound is loose\n— see the email from 3 May for the details.",
+    ),
+    "F-angle-email": (
+        ("      blocks:", "      request_ref: Jane Doe <jane.doe@uni.example>\n      blocks:"),
+        "Write to jane.doe@uni.example.",
+    ),
+    "H-table-cell": (
+        (
+            BODY_END,
+            BODY_END + "\n| Q-007 | The referee report calls the tie rule unfixable | now |\n",
+        ),
+        "| Issue | Status |\n| --- | --- |\n| The referee report calls the tie rule unfixable | open |",
+    ),
+    "I-items-mapping": (
+        ("  items:\n    - id: Q-007\n", "  items:\n    Q-007:\n"),
+        f"We still ask: {PRIVATE_QUESTION}",
+    ),
+    "J-free-text-in-blocks": (
+        (
+            "blocks: [claim-api-order]",
+            "blocks: [claim-api-order, the author asked us not to publish the counterexample]",
+        ),
+        "Note that the author asked us not to publish the counterexample.",
+    ),
+    "K-md-link-url": (
+        (BODY_END, BODY_END + f"Draft shared at [the working copy]({DRAFT_URL}) for review.\n"),
+        f"See [the latest draft]({DRAFT_URL}).",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(LEAKS))
+def test_register_leak_blocks_promotion(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    """Each leak the security review published through check.py --promote now blocks it."""
+    edit, body = LEAKS[case]
+    work = tmp_path / "work"
+    shutil.copytree(WORK, work)
+    if edit:
+        register = work / "clarifications.md"
+        text = register.read_text(encoding="utf-8")
+        assert edit[0] in text
+        register.write_text(text.replace(edit[0], edit[1]), encoding="utf-8")
+    cfg, out, edition = small_edition(tmp_path, cfg_path, body, records=str(work))
+    code = check.main([str(cfg), str(out), "--promote", str(edition)])
+    printed = capsys.readouterr().out
+    assert code == 1, printed
+    assert prior_kept(edition)
+    assert "small-demo.md: contains private text" in printed, printed
+
+
 # ---- KPress's renderer assets and the private-data scan ----
 
 SENTINEL = "PRIVATE-SENTINEL"
