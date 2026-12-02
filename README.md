@@ -122,6 +122,8 @@ recover your edits, and carry them forward deliberately.
 
 - [Design](docs/ultimate-explainer-skill-design.md): architecture, data flow, evidence
   contracts, rendering, and ownership boundaries
+- [Acceptance matrix](docs/acceptance-matrix.md): the status of each v0.1.0 acceptance
+  gate, with its evidence and open gaps
 - [Agent guide](AGENTS.md): build, test, and contribution rules for this repository
 - Upstream projects: [Practical Prose](https://github.com/jlevy/practical-prose)
   (editorial guidelines and assessment), [KPress](https://github.com/jlevy/kpress)

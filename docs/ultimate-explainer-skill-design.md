@@ -333,7 +333,8 @@ Release evidence keeps four kinds of result separate: deterministic tool and fix
 checks, editorial model runs, actual host discovery in clean Codex and Claude Code
 projects, and optional human review.
 Each reports the observed outputs, tested revisions, remaining limits, and explicit
-deferrals.
+deferrals. The [acceptance matrix](acceptance-matrix.md) records this evidence for each
+of the plan’s 22 gates.
 
 ### Ownership
 
