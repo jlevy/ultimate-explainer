@@ -146,13 +146,15 @@ uv run scripts/records.py promote out/staging out/edition --manifest work/manife
 fresh directory: one HTML page per view in a shared tabbed shell, the authored Markdown,
 a PDF for views marked `pdf: true`, approved data downloads with an index, and
 `build.json` with file digests.
-It generates the Glossary and FAQ views from `glossary.yaml` and `faq.yaml` with stable
-`<a id>` anchors, so a reworded heading keeps its links.
-Copy [`editions/edition.example.yaml`](editions/edition.example.yaml) to start a config.
+It generates the Glossary and FAQ views from `glossary.yaml` and `faq.yaml`, and each
+term or question heading carries its record ID as its `<h3 id>`, so a reworded heading
+keeps its links.
+Copy [`editions/edition.example.yaml`](editions/edition.example.yaml) to
+start a config.
 
 ```bash
 uv run editions/build.py edition.yaml --out out/staging --pdf
-uv run editions/check.py edition.yaml out/staging --work work/ --browser --promote out/edition
+uv run editions/check.py edition.yaml out/staging --browser --promote out/edition
 ```
 
 PDF printing and browser checks need Chromium; pass `--chromium PATH` to use an
@@ -161,6 +163,15 @@ anchors, root-absolute URLs that would break a project base path, FAQ opt-out,
 `noindex`, digests, PDF outline and link annotations, and private data.
 With `--browser` it serves the bundle under `base_path` and checks phone and wide
 layouts in both themes, with and without scripts.
+
+The private-data scan always runs: against `--work` if given, else the config’s
+`records` directory, else for the `--sentinel` strings alone.
+KPress’s fonts under `_kpress/` cannot be read as text, so such a file is exempt only
+when its bytes match a file the installed KPress ships and that KPress is the release
+`build.json` records.
+The exemption fails closed: a changed or unknown file, or a missing or different KPress,
+leaves the file not run, which blocks promotion, and text files there are scanned like
+any other.
 
 <!-- This document follows common-doc-guidelines.md.
 See github.com/jlevy/practical-prose and review guidelines before editing.
