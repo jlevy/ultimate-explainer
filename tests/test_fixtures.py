@@ -242,3 +242,61 @@ def test_lean_revision_triggers_dependent_rechecks(tmp_path: Path) -> None:
         "art-crosswalk",
         "art-explainer",
     } == set(stale)
+
+
+# ---- Source-check tools: no vacuous passes ----
+
+
+def test_math_fidelity_reports_an_out_of_range_locator(tmp_path: Path) -> None:
+    seeded = tmp_path / "hcp-definitions.md"
+    text = (PAPER1 / "normalized" / "hcp-definitions.md").read_text(encoding="utf-8")
+    text = text.replace("#L28-L46", "#L280-L296").replace("h=h_x(b)", "h=h_x(6)")
+    seeded.write_text(text, encoding="utf-8")
+    problems = source_checks.math_fidelity(seeded, PAPER1 / "source")
+    assert problems and "outside the file's" in problems[0], problems
+
+
+def write_tex_excerpt(root: Path, tex: str, markdown_math: str) -> Path:
+    (root / "src").mkdir(parents=True, exist_ok=True)
+    (root / "src" / "paper.tex").write_text(tex, encoding="utf-8")
+    md = root / "excerpt.md"
+    lines = len(tex.splitlines())
+    md.write_text(
+        f"<!-- source: s-paper paper.tex#L1-L{lines} -->\n\n{markdown_math}\n", encoding="utf-8"
+    )
+    return md
+
+
+TEX = (
+    "Inline \\$5 and $a+b=c$ here.\n"
+    "% A comment with $q=1$ is not shown.\n"
+    "\\begin{equation}\\label{eq:energy}\n"
+    "  E = mc^2\n"
+    "\\end{equation}\n"
+    "$$x^2 \\ge 0$$\n"
+)
+
+
+def test_math_fidelity_reads_dollar_math_and_equation_environments(tmp_path: Path) -> None:
+    good = write_tex_excerpt(tmp_path / "good", TEX, "$a + b = c$\n\n$$E=mc^2$$\n\n$$x^2\\ge 0$$")
+    assert source_checks.math_fidelity(good, tmp_path / "good" / "src") == []
+    bad = write_tex_excerpt(tmp_path / "bad", TEX, "$a+b=e$\n\n$$x^2\\ge 0$$")
+    assert source_checks.math_fidelity(bad, tmp_path / "bad" / "src") == [
+        "paper.tex#L1: formula 'a+b=c' is missing or altered",
+        "paper.tex#L3: formula 'E=mc^2' is missing or altered",
+    ]
+
+
+@pytest.mark.parametrize("locator", ["sections/02-primitives.tex#L10-20", "x.tex#L10-L"])
+def test_malformed_line_locator_is_reported(locator: str) -> None:
+    problems = source_checks.resolve_locator(locator, PAPER1 / "source", None)
+    assert problems and "malformed line locator" in problems[0], problems
+
+
+def test_labeled_locator_keeps_the_whole_label(tmp_path: Path) -> None:
+    tex = tmp_path / "paper.tex"
+    tex.write_text("\\begin{theorem}\\label{Thm:Main}\nx\n\\end{theorem}\n", encoding="utf-8")
+    assert source_checks.resolve_labeled("Thm:Main (L1-L3)", tex) == []
+    assert source_checks.resolve_labeled("Thm:Other (L1-L3)", tex) == [
+        "Thm:Other (L1-L3): \\label{Thm:Other} is not in lines 1-3"
+    ]
