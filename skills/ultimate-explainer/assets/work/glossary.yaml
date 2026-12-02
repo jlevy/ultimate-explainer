@@ -1,0 +1,30 @@
+# Cited glossary terms. Bold exactly the term and its displayed alternates.
+softschema:
+  contract: ultimate_explainer:Glossary/v1
+  schema: schemas/glossary.schema.yaml
+  envelope: glossary
+  status: enforced
+glossary:
+  title: Glossary
+  source_revision: 0123456789abcdef0123456789abcdef01234567
+  groups:
+    sorting: Sorting
+  terms:
+    - id: stable-sort
+      label: stable sort
+      synonyms: [order-preserving sort]
+      definition: >-
+        A **stable sort (or order-preserving sort)** keeps records with equal keys in
+        their input order.
+      group: sorting
+      sources:
+        - source_id: src-sort-entry
+          locator: src/sort.py#L31
+      related: [sort-key]
+    - id: sort-key
+      label: sort key
+      definition: A **sort key** is the value a sort compares to order records.
+      group: sorting
+      sources:
+        - source_id: doc-api-contract
+          locator: '§Ordering'

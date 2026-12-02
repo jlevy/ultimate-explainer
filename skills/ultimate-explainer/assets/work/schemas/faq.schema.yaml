@@ -1,0 +1,53 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:Faq/v1
+description: >-
+  Public FAQ entries with stable question IDs and one of four statuses. Keep any link
+  to a private clarification in the working register, not here.
+type: object
+additionalProperties: false
+required: [checked_revision, entries]
+properties:
+  title: { $ref: '#/$defs/text' }
+  checked_revision: { $ref: '#/$defs/text' }
+  groups:
+    type: object
+    additionalProperties: { $ref: '#/$defs/text' }
+  entries:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, group, question, status, answer, locators, checked_revision]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        group: { $ref: '#/$defs/id' }
+        question: { $ref: '#/$defs/text' }
+        status: { enum: [answered, incomplete, in-progress, needs-clarification] }
+        answer: { $ref: '#/$defs/text', description: The supported answer, or the known portion. }
+        outstanding: { $ref: '#/$defs/text', description: Required unless answered. }
+        locators:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [target, locator]
+            properties:
+              target: { enum: [explainer, glossary, review, crosswalk, source] }
+              locator: { $ref: '#/$defs/text' }
+              source_id: { $ref: '#/$defs/id' }
+        claim_ids: { $ref: '#/$defs/ids' }
+        checked_revision: { $ref: '#/$defs/text' }
+      if: { properties: { status: { not: { const: answered } } } }
+      then: { required: [outstanding] }
+$defs:
+  text: { type: string, minLength: 1 }
+  id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/id" }
+  texts:
+    type: array
+    items: { $ref: "#/$defs/text" }

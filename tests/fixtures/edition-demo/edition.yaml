@@ -1,0 +1,19 @@
+# Edition config for the demo fixture. Paths are relative to this file.
+slug: demo-sort-ordering
+title: How demo-sort Orders Records
+edition: '0.1'
+source_revision: 0123456789abcdef0123456789abcdef01234567
+published: December 2, 2026
+records: ../../../skills/ultimate-explainer/assets/work
+faq_enabled: true
+noindex: true
+views:
+  - { id: explainer, label: Explainer, source: demo-sort-ordering.md, pdf: true }
+  - { id: review, label: Review, source: demo-sort-ordering-review.md }
+  - { id: glossary, label: Glossary, kind: glossary, from_records: true, source: glossary.md }
+  - { id: faq, label: FAQ, kind: faq, from_records: true, source: faq.md }
+static: [figures]
+data:
+  - path: ../../../skills/ultimate-explainer/assets/work/glossary.yaml
+    approved: true
+    description: Cited glossary records (Softschema `ultimate_explainer:Glossary/v1`)

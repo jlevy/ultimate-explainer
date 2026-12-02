@@ -1,0 +1,57 @@
+softschema:
+  contract: ultimate_explainer:ClaimRegister/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/claims.schema.yaml
+  envelope: claims
+  status: enforced
+claims:
+  items:
+    - id: claim-hodge-decomposition
+      statement: >-
+        Every cochain decomposes uniquely into orthogonal harmonic, exact, and coexact
+        parts.
+      attributed_to: original
+      scope: >-
+        Three consecutive finite-dimensional real inner product cochain spaces with
+        d_next d_prev = 0 and the displayed Laplacian.
+      assumptions: [finite-dimensional real inner product spaces, d_next d_prev = 0]
+      evidence:
+        - source_id: src-p1-primitives
+          locator: papers/paper1/sections/02-primitives.tex#L73-L97
+          role: supports
+        - source_id: src-p1-lean-readme
+          locator: P1-S01
+          role: context
+          note: Reports Lean proofs; not replayed here.
+      evidence_status: source-reported
+      rung: observation
+    - id: claim-hcp-target
+      statement: >-
+        HCP asks for the harmonic part of the observed cochain for the operative witness.
+        That target is unique for the operative witness, and different compatible
+        witnesses can give different targets.
+      attributed_to: original
+      scope: Definition 2.3 (def:hcp) at the pinned revision.
+      evidence:
+        - source_id: src-p1-hcp
+          locator: papers/paper1/sections/02-harmonic-cochain-problem.tex#L28-L37
+          role: supports
+      evidence_status: source-reported
+      rung: observation
+    - id: claim-public-ambiguity
+      statement: >-
+        From the public observation alone, a solver cannot in general name the target,
+        because compatible witnesses can disagree.
+      attributed_to: explainer
+      scope: Exact recovery from public data; says nothing about computational hardness.
+      evidence:
+        - source_id: src-p1-hcp
+          locator: papers/paper1/sections/02-harmonic-cochain-problem.tex#L39-L46
+          role: supports
+          note: Uniform exactness requires one output for every compatible witness.
+      evidence_status: derived
+      rung: interpretation
+      warrant: >-
+        If two compatible witnesses give different targets, no single public output equals
+        both, so no uniformly exact public solver exists for that observation.
+      depends_on: [claim-hcp-target]
+      limits: Ambiguity of exact targets is not a hardness result.

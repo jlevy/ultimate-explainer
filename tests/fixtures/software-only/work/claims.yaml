@@ -1,0 +1,57 @@
+softschema:
+  contract: ultimate_explainer:ClaimRegister/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/claims.schema.yaml
+  envelope: claims
+  status: enforced
+claims:
+  items:
+    - id: claim-intended-case
+      statement: The guide says sort_records ignores case and accepts reverse.
+      attributed_to: original
+      scope: Intended behavior as documented in docs/guide.md.
+      evidence:
+        - source_id: src-guide
+          locator: repo/docs/guide.md#L5-L6
+          role: supports
+      evidence_status: source-reported
+      rung: observation
+    - id: claim-implemented-order
+      statement: >-
+        demo_sort.api.sort_records orders by Python's default comparison of the key
+        values, which is case-sensitive, and takes no reverse parameter.
+      attributed_to: explainer
+      scope: Implemented behavior of the exported function at fixture-0001.
+      evidence:
+        - source_id: src-api
+          locator: repo/src/demo_sort/api.py#L4-L6
+          role: supports
+      evidence_status: derived
+      rung: observation
+    - id: claim-observed-ties
+      statement: For the recorded input, equal keys keep their input order and "B" sorts before "a".
+      attributed_to: explainer
+      scope: Observed behavior for runs/sort-ties.py only.
+      evidence:
+        - source_id: run-sort-ties
+          locator: runs/sort-ties.out#L1
+          role: check
+      evidence_status: reproduced
+      rung: observation
+    - id: claim-guide-stale
+      statement: The guide's case-insensitive ordering and reverse parameter do not match the code.
+      attributed_to: explainer
+      scope: docs/guide.md against demo_sort.api at fixture-0001.
+      evidence:
+        - source_id: src-guide
+          locator: repo/docs/guide.md#L5-L6
+          role: supports
+        - source_id: src-api
+          locator: repo/src/demo_sort/api.py#L4-L6
+          role: supports
+        - source_id: run-sort-ties
+          locator: runs/sort-ties.out#L1
+          role: check
+      evidence_status: reproduced
+      rung: judgment
+      warrant: The signature lacks reverse, and the recorded run orders "B" before "a".
+      depends_on: [claim-intended-case, claim-implemented-order, claim-observed-ties]

@@ -85,7 +85,7 @@ versions it used.
 | Read a Repository | Git and the project’s own toolchain, including Lean and Lake, run only in an isolated environment you authorize |
 | Evidence and run records | [Softschema](https://github.com/jlevy/softschema) for structural validation |
 | Edit and Evaluate | [Practical Prose](https://github.com/jlevy/practical-prose) guidance and `pprose` |
-| Build Local Editions | [KPress](https://github.com/jlevy/kpress); its `pdf` extra with Playwright Chromium for PDF |
+| Build Local Editions | [KPress](https://github.com/jlevy/kpress) 0.3.13 through the packaged `assets/editions/build.py` (run with `uv`), and Chromium for PDF and browser checks |
 | Publish to GitHub Pages | Git and the GitHub CLI, with your authorization for the destination |
 
 A missing tool limits only the recipe that needs it.

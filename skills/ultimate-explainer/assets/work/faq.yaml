@@ -1,0 +1,27 @@
+# Public FAQ. Keep links to private clarifications in the working register.
+softschema:
+  contract: ultimate_explainer:Faq/v1
+  schema: schemas/faq.schema.yaml
+  envelope: faq
+  status: enforced
+faq:
+  title: Questions and Answers
+  checked_revision: draft-2
+  groups:
+    basics: Basics
+  entries:
+    - id: faq-ties
+      group: basics
+      question: Will records with equal keys stay in the order I gave them?
+      status: incomplete
+      answer: >-
+        In the current implementation, yes: it uses a stable sort.
+      outstanding: The API guide does not say whether this is guaranteed.
+      locators:
+        - target: explainer
+          locator: '#what-callers-can-rely-on'
+        - target: source
+          locator: src/sort.py#L31
+          source_id: src-sort-entry
+      claim_ids: [claim-observed-order, claim-api-order]
+      checked_revision: draft-2

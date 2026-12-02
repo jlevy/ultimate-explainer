@@ -1,0 +1,29 @@
+# Sources considered for the run, including ones not used.
+softschema:
+  contract: ultimate_explainer:SourceRegister/v1
+  schema: schemas/sources.schema.yaml
+  envelope: sources
+  status: enforced
+sources:
+  cutoff: '2026-11-30'
+  queries:
+    - stable sort tie order guarantee
+  items:
+    - id: src-sort-entry
+      title: demo-sort sort_records entry point
+      kind: repository
+      url: https://example.com/demo-sort/blob/0123456789abcdef0123456789abcdef01234567/src/sort.py#L10-L42
+      revision: 0123456789abcdef0123456789abcdef01234567
+      extraction_status: native
+      reading_status: read
+      locators: [src/sort.py#L10-L42]
+      relevance: Implements the ordering the guide explains.
+    - id: doc-api-contract
+      title: demo-sort API guide
+      kind: documentation
+      url: https://example.com/demo-sort/docs/api.md
+      accessed: '2026-11-30'
+      extraction_status: native
+      reading_status: read
+      locators: ['§Ordering']
+      relevance: States the public contract, which is silent on ties.

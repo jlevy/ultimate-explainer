@@ -1,0 +1,52 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:Crosswalk/v1
+description: >-
+  Correspondences between claims and other representations, each with two pinned ends,
+  a relation and direction, coverage, explicitness, and the basis for the match.
+  Module imports are distinct from declaration-level proof dependence.
+type: object
+additionalProperties: false
+required: [links]
+properties:
+  links:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, claim_id, from, to, relation, direction, basis, explicitness, coverage, status]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        claim_id: { $ref: '#/$defs/id' }
+        from: { $ref: '#/$defs/end' }
+        to: { $ref: '#/$defs/end' }
+        relation:
+          enum: [formalizes, partially-formalizes, implements, delegates-to, illustrates, reproduces, tests, imports, proof-depends-on, corresponds-to]
+        direction: { enum: [forward, backward, both] }
+        assumptions: { $ref: '#/$defs/texts' }
+        scope_difference: { $ref: '#/$defs/text', description: Stronger hypotheses, weaker conclusions, or other gaps between the ends. }
+        basis: { $ref: '#/$defs/text' }
+        explicitness: { enum: [explicit, inferred] }
+        coverage: { enum: [full, partial, missing] }
+        status: { enum: [checked, source-inspected, unchecked, blocked] }
+        check_ids: { $ref: '#/$defs/ids' }
+$defs:
+  text: { type: string, minLength: 1 }
+  id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/id" }
+  texts:
+    type: array
+    items: { $ref: "#/$defs/text" }
+  end:
+    type: object
+    additionalProperties: false
+    required: [kind, locator, level]
+    properties:
+      kind: { enum: [prose-claim, source-passage, code, lean-declaration, lean-module, test, data, experiment] }
+      locator: { $ref: '#/$defs/text' }
+      revision: { $ref: '#/$defs/text' }
+      source_id: { $ref: '#/$defs/id' }
+      level: { enum: [informal, specification, interface, implementation, formal-statement, proof, observation] }

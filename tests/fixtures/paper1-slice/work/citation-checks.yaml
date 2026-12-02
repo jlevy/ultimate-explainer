@@ -1,0 +1,33 @@
+softschema:
+  contract: ultimate_explainer:CitationChecks/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/citation-checks.schema.yaml
+  envelope: citation_checks
+  status: enforced
+citation_checks:
+  items:
+    - id: chk-hcp-target
+      citing_artifact: explainer.md
+      citing_revision: fixture-1
+      citing_locator: '#motivation-and-main-result'
+      purpose: evidence
+      claim_id: claim-hcp-target
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/02-harmonic-cochain-problem.tex#L28-L37
+      source_id: src-p1-hcp
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: Lines 34-36 state uniqueness for the operative witness and possible disagreement across witnesses.
+      method: self-review
+    - id: chk-hodge-lean
+      citing_artifact: explainer.md
+      citing_revision: fixture-1
+      citing_locator: '#checking-the-claims-against-lean'
+      purpose: evidence
+      claim_id: claim-hodge-decomposition
+      target_kind: lean-declaration
+      target_locator: HomotopicalEncryption.Palomar.PaperOne.Hodge_Decomposition_Theorem
+      source_id: src-p1-lean-readme
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: partial
+      reason: The guide maps the proposition to this declaration; its statement and axioms were not inspected or replayed.
+      method: self-review

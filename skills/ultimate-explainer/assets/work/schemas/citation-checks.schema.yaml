@@ -1,0 +1,42 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:CitationChecks/v1
+description: >-
+  One independently reviewable check per claim-to-evidence link or navigation target.
+  A resolving URL establishes reachability only.
+type: object
+additionalProperties: false
+required: [items]
+properties:
+  items:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, citing_artifact, citing_revision, citing_locator, purpose, target_kind, target_locator, verdict, reason, method]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        citing_artifact: { $ref: '#/$defs/text' }
+        citing_revision: { $ref: '#/$defs/text' }
+        citing_locator: { $ref: '#/$defs/text' }
+        purpose: { enum: [evidence, navigation] }
+        claim_id: { $ref: '#/$defs/id' }
+        target_kind: { enum: [source-passage, code, lean-declaration, data, test, internal-anchor, external-url] }
+        target_locator: { $ref: '#/$defs/text' }
+        source_id: { $ref: '#/$defs/id' }
+        source_revision: { $ref: '#/$defs/text' }
+        verdict: { enum: [supported, partial, unsupported, unverified, reaches, misses] }
+        reason: { $ref: '#/$defs/text' }
+        evidence_consulted: { $ref: '#/$defs/text' }
+        method: { enum: [resolver, structural, tool-run, fast-model, strong-model, human, self-review] }
+        batch: { $ref: '#/$defs/text', description: Optional batch label; verdicts stay per check. }
+$defs:
+  text: { type: string, minLength: 1 }
+  id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/id" }
+  texts:
+    type: array
+    items: { $ref: "#/$defs/text" }

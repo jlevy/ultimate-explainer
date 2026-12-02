@@ -1,0 +1,48 @@
+softschema:
+  contract: ultimate_explainer:Crosswalk/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/crosswalk.schema.yaml
+  envelope: crosswalk
+  status: enforced
+crosswalk:
+  links:
+    - id: xw-hodge
+      claim_id: claim-hodge-decomposition
+      from:
+        kind: source-passage
+        locator: papers/paper1/sections/02-primitives.tex#L73-L97
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: src-p1-primitives
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: HomotopicalEncryption.Palomar.PaperOne.Hodge_Decomposition_Theorem
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: src-p1-lean-readme
+        level: formal-statement
+      relation: formalizes
+      direction: both
+      basis: The formalization guide maps prop:hodge-decomposition to this declaration (P1-S01).
+      explicitness: explicit
+      coverage: partial
+      scope_difference: Statement hypotheses not yet compared with the manuscript's.
+      status: unchecked
+      check_ids: [chk-hodge-lean]
+    - id: xw-ambiguity
+      claim_id: claim-public-ambiguity
+      from:
+        kind: prose-claim
+        locator: explainer.md#motivation-and-main-result
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: HomotopicalEncryption.HCPBridge.operativeTargets_ne_of_kernelSeparation
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: src-p1-lean-readme
+        level: formal-statement
+      relation: partially-formalizes
+      direction: forward
+      basis: The guide lists this conditional separation under P1-S05.
+      explicitness: inferred
+      coverage: partial
+      scope_difference: The Lean result assumes kernel separation; the prose claim is informal.
+      status: unchecked

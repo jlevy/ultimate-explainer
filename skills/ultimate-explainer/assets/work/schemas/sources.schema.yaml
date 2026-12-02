@@ -1,0 +1,55 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:SourceRegister/v1
+description: >-
+  Sources and research candidates the run considered, with identity, revision, access,
+  and relevance. Include sources considered but not used.
+type: object
+additionalProperties: false
+required: [items]
+properties:
+  cutoff: { $ref: '#/$defs/text', description: Search cutoff date or scope. }
+  queries: { $ref: '#/$defs/texts', description: Recorded search queries or selection rationale. }
+  items:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, title, kind, extraction_status, reading_status]
+      anyOf:
+        - required: [url]
+        - required: [local_path]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        title: { $ref: '#/$defs/text' }
+        kind: { enum: [paper, repository, lean-project, dataset, documentation, web, book, standard, other] }
+        url: { $ref: '#/$defs/text' }
+        local_path: { $ref: '#/$defs/text' }
+        revision: { $ref: '#/$defs/text', description: Commit, version, or edition. }
+        accessed: { $ref: '#/$defs/text', description: Access date when there is no revision. }
+        checksum: { $ref: '#/$defs/text' }
+        extraction_status: { enum: [native, extracted, ocr, partial, unavailable, not-needed] }
+        reading_status: { enum: [read, skimmed, cited-only, not-read, inaccessible] }
+        locators: { $ref: '#/$defs/texts' }
+        relevance: { $ref: '#/$defs/text' }
+        reason: { $ref: '#/$defs/text', description: Why the source was included or excluded. }
+        relationships:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [relation, source_id]
+            properties:
+              relation: { enum: [inherits, extends, contrasts, cites, superseded-by, same-work] }
+              source_id: { $ref: '#/$defs/id' }
+              note: { $ref: '#/$defs/text' }
+$defs:
+  text: { type: string, minLength: 1 }
+  id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/id" }
+  texts:
+    type: array
+    items: { $ref: "#/$defs/text" }

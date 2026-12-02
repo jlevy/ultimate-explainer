@@ -1,0 +1,7 @@
+$ lake build
+info: demo: no previous manifest, creating one from scratch
+info: toolchain not updated; already up-to-date
+✔ [2/6] Built Demo.Basic (205ms)
+✔ [4/6] Built Demo (162ms)
+Build completed successfully (6 jobs).
+exit 0

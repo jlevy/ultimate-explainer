@@ -1,0 +1,49 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:ReviewFindings/v1
+description: >-
+  Located review findings with consequence, evidence, proposed repair, disposition,
+  retest result, and the actual review method.
+type: object
+additionalProperties: false
+required: [items]
+properties:
+  snapshot: { $ref: '#/$defs/text', description: Draft revision the passes reviewed. }
+  items:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, pass, affected, revision, locator, issue, consequence, severity, evidence, disposition, method]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        pass: { enum: [technical, structure, newcomer, correctness, presentation, citation-audit, edit, reader-task] }
+        affected: { $ref: '#/$defs/ids', minItems: 1 }
+        revision: { $ref: '#/$defs/text' }
+        locator: { $ref: '#/$defs/text' }
+        issue: { $ref: '#/$defs/text' }
+        consequence: { $ref: '#/$defs/text' }
+        severity: { enum: [critical, major, minor, note] }
+        evidence: { $ref: '#/$defs/text' }
+        proposed_repair: { $ref: '#/$defs/text' }
+        disposition: { enum: [open, fixed, accepted-limit, rejected, deferred, sent-to-author] }
+        retest:
+          type: object
+          additionalProperties: false
+          required: [result, revision]
+          properties:
+            result: { enum: [pass, fail, not-run] }
+            revision: { $ref: '#/$defs/text' }
+            note: { $ref: '#/$defs/text' }
+        method: { enum: [self-review, fresh-context-model, strong-model, independent-agent, human, external-expert] }
+        reviewer_first_judgment: { $ref: '#/$defs/text', description: Recorded before seeing the writer's verdict. }
+$defs:
+  text: { type: string, minLength: 1 }
+  id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/id" }
+  texts:
+    type: array
+    items: { $ref: "#/$defs/text" }

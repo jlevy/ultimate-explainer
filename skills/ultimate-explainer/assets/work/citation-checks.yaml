@@ -1,0 +1,31 @@
+# One reviewable check per claim-to-evidence link or navigation target.
+softschema:
+  contract: ultimate_explainer:CitationChecks/v1
+  schema: schemas/citation-checks.schema.yaml
+  envelope: citation_checks
+  status: enforced
+citation_checks:
+  items:
+    - id: chk-observed-order
+      citing_artifact: explainer.md
+      citing_revision: draft-2
+      citing_locator: '#what-the-example-shows'
+      purpose: evidence
+      claim_id: claim-observed-order
+      target_kind: code
+      target_locator: src/sort.py#L10-L42
+      source_id: src-sort-entry
+      source_revision: 0123456789abcdef0123456789abcdef01234567
+      verdict: supported
+      reason: Line 31 returns sorted(records, key=key), which is stable for equal keys.
+      method: strong-model
+    - id: chk-glossary-link
+      citing_artifact: explainer.md
+      citing_revision: draft-2
+      citing_locator: '#what-the-example-shows'
+      purpose: navigation
+      target_kind: internal-anchor
+      target_locator: glossary.md#stable-sort
+      verdict: reaches
+      reason: The anchor exists in the built glossary.
+      method: resolver

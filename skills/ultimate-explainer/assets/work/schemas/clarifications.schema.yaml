@@ -1,0 +1,45 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:ClarificationRegister/v1
+description: >-
+  Private working register of questions that could change the explanation. Never
+  published; only separately approved reader notes reach public views.
+type: object
+additionalProperties: false
+required: [items]
+properties:
+  items:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, kind, state, snapshot, affects, evidence_checked, question, consequence, blocks]
+      properties:
+        id: { $ref: '#/$defs/text' }
+        kind: { enum: [clarification-needed, review-needed, research-needed, check-blocked] }
+        state: { enum: [open, resolved, deferred] }
+        snapshot: { $ref: '#/$defs/text' }
+        affects: { $ref: '#/$defs/ids', minItems: 1 }
+        evidence_checked: { $ref: '#/$defs/ids' }
+        question: { $ref: '#/$defs/text' }
+        consequence: { $ref: '#/$defs/text' }
+        blocks: { $ref: '#/$defs/ids' }
+        request_ref: { $ref: '#/$defs/text' }
+        resolution:
+          type: object
+          additionalProperties: false
+          required: [summary, evidence_refs, checked_snapshot]
+          properties:
+            summary: { $ref: '#/$defs/text' }
+            evidence_refs: { $ref: '#/$defs/ids', minItems: 1 }
+            checked_snapshot: { $ref: '#/$defs/text' }
+        revisit_when: { $ref: '#/$defs/text' }
+        reader_note: { $ref: '#/$defs/text' }
+        reader_note_approved: { type: boolean }
+        quotes: { type: array, items: { $ref: '#/$defs/text' } }
+$defs:
+  text: { type: string, minLength: 1 }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: '#/$defs/text' }

@@ -1,0 +1,44 @@
+softschema:
+  contract: ultimate_explainer:SourceRegister/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/sources.schema.yaml
+  envelope: sources
+  status: enforced
+sources:
+  items:
+    - id: src-api
+      title: demo_sort.api
+      kind: repository
+      local_path: repo/src/demo_sort/api.py
+      revision: fixture-0001
+      extraction_status: native
+      reading_status: read
+    - id: src-legacy
+      title: demo_sort.legacy (not exported)
+      kind: repository
+      local_path: repo/src/demo_sort/legacy.py
+      revision: fixture-0001
+      extraction_status: native
+      reading_status: read
+      reason: Same function name as the public API; mapped so readers do not confuse them.
+    - id: src-guide
+      title: demo-sort Guide
+      kind: documentation
+      local_path: repo/docs/guide.md
+      revision: fixture-0001
+      extraction_status: native
+      reading_status: read
+    - id: src-tests
+      title: Project tests
+      kind: repository
+      local_path: repo/tests/test_api.py
+      revision: fixture-0001
+      extraction_status: native
+      reading_status: read
+    - id: run-sort-ties
+      title: Recorded run of runs/sort-ties.py
+      kind: other
+      local_path: runs/sort-ties.out
+      revision: fixture-0001
+      extraction_status: native
+      reading_status: read
+      reason: Observed behavior for one representative input, run in an isolated test environment.

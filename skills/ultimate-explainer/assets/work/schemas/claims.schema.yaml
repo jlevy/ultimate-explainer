@@ -1,0 +1,50 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:ClaimRegister/v1
+description: >-
+  Claims with exact scope, attribution, evidence, evidence status, and inference rung.
+  Evidence status and rung are independent axes.
+type: object
+additionalProperties: false
+required: [items]
+properties:
+  items:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, statement, attributed_to, scope, evidence, evidence_status, rung]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        statement: { $ref: '#/$defs/text' }
+        attributed_to: { enum: [original, explainer, cited-source] }
+        scope: { $ref: '#/$defs/text' }
+        assumptions: { $ref: '#/$defs/texts' }
+        evidence:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source_id, locator, role]
+            properties:
+              source_id: { $ref: '#/$defs/id' }
+              locator: { $ref: '#/$defs/text' }
+              role: { enum: [supports, partially-supports, contradicts, context, check, assumption] }
+              note: { $ref: '#/$defs/text' }
+        evidence_status:
+          enum: [source-reported, derived, reproduced, formally-checked, unresolved]
+        rung: { enum: [observation, judgment, interpretation, implication] }
+        warrant: { $ref: '#/$defs/text', description: Reason for an upward rung step. }
+        depends_on: { $ref: '#/$defs/ids', description: Claims this inference builds on. }
+        limits: { $ref: '#/$defs/text' }
+        remaining_check: { $ref: '#/$defs/text' }
+$defs:
+  text: { type: string, minLength: 1 }
+  id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/id" }
+  texts:
+    type: array
+    items: { $ref: "#/$defs/text" }

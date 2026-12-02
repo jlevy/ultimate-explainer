@@ -1,0 +1,68 @@
+softschema:
+  contract: ultimate_explainer:Crosswalk/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/crosswalk.schema.yaml
+  envelope: crosswalk
+  status: enforced
+crosswalk:
+  links:
+    - id: xw-le-square
+      claim_id: claim-le-square
+      from:
+        kind: prose-claim
+        locator: explainer.md#what-is-proved
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: project/Extra/Hidden.lean::Extra.le_square_succ
+        revision: fixture-lean-1
+        source_id: lean-extra-hidden
+        level: formal-statement
+      relation: partially-formalizes
+      direction: forward
+      basis: The declaration's name and module suggest the claim; its statement is n ≤ n * n + 1.
+      explicitness: inferred
+      coverage: partial
+      scope_difference: The checked conclusion is weaker than the prose, and it depends on sorryAx.
+      status: checked
+      check_ids: [chk-axioms-le-square]
+    - id: xw-hidden-imports-basic
+      claim_id: claim-le-square
+      from:
+        kind: lean-module
+        locator: Extra.Hidden
+        revision: fixture-lean-1
+        source_id: lean-extra-hidden
+        level: proof
+      to:
+        kind: lean-module
+        locator: Demo.Basic
+        revision: fixture-lean-1
+        source_id: lean-demo-basic
+        level: proof
+      relation: imports
+      direction: forward
+      basis: Line 1 of Extra/Hidden.lean.
+      explicitness: explicit
+      coverage: full
+      status: source-inspected
+    - id: xw-le-square-uses-helper
+      claim_id: claim-le-square
+      from:
+        kind: lean-declaration
+        locator: Extra.le_square_succ
+        revision: fixture-lean-1
+        source_id: lean-extra-hidden
+        level: proof
+      to:
+        kind: lean-declaration
+        locator: Extra.helper
+        revision: fixture-lean-1
+        source_id: lean-extra-hidden
+        level: proof
+      relation: proof-depends-on
+      direction: forward
+      basis: The proof term applies helper n, and the axiom report shows the inherited sorryAx.
+      explicitness: explicit
+      coverage: full
+      status: checked
+      check_ids: [chk-axioms-le-square]

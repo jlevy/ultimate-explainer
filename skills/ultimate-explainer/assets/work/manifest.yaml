@@ -1,0 +1,38 @@
+# Run and edition manifest: inputs, artifacts, and checks share one ID space.
+softschema:
+  contract: ultimate_explainer:RunManifest/v1
+  schema: schemas/manifest.schema.yaml
+  envelope: manifest
+  status: enforced
+manifest:
+  edition:
+    slug: demo-sort-ordering
+    version: '0.1'
+    source_revision: 0123456789abcdef0123456789abcdef01234567
+  skill:
+    revision: ultimate-explainer v0.1.0
+    guidance:
+      - name: practical-prose
+        revision: ec876e5
+  reader_brief: A Python developer new to the library.
+  recipes:
+    - { id: prepare-sources, status: done }
+    - { id: write-the-explainer, status: done }
+    - { id: build-a-glossary, status: done }
+    - { id: build-an-faq, status: done }
+    - { id: build-local-editions, status: selected }
+  inputs:
+    - { id: in-source, kind: source, ref: src/sort.py, revision: '0123456', fingerprint: 0123456789abcdef0123456789abcdef01234567 }
+    - { id: in-guidance, kind: guidance, ref: practical-prose, fingerprint: ec876e5 }
+    - { id: in-glossary, kind: record, ref: work/glossary.yaml, fingerprint: sha256-placeholder-glossary }
+  artifacts:
+    - { id: art-explainer, path: demo-sort-ordering.md, kind: view, public: true, depends_on: [in-source, in-guidance] }
+    - { id: art-glossary, path: glossary.md, kind: view, public: true, depends_on: [in-glossary] }
+    - { id: art-faq, path: faq.md, kind: view, public: true, depends_on: [art-explainer] }
+    - { id: art-html, path: index.html, kind: edition-html, public: true, depends_on: [art-explainer, art-glossary, art-faq] }
+  checks:
+    - { id: chk-records, name: cross-record checks, status: passed, depends_on: [in-glossary], method: cross-record }
+    - { id: chk-links, name: edition links and anchors, status: passed, depends_on: [art-html], method: deterministic }
+  publication:
+    mode: local
+  faq_enabled: true
