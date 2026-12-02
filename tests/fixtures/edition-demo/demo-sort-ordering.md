@@ -9,9 +9,7 @@ title: How demo-sort Orders Records
 For records with equal keys, the current implementation keeps their input order, because
 it is a [stable sort](glossary.md#stable-sort).[^impl]
 
-![Two records with equal keys keep their order.](figures/ties.svg)
-
-*Figure 1. Records `b(1)` and `b(3)` share a key and keep their input order.*
+![Two records with equal keys keep their order.](figures/ties.svg "Figure 1. Records b(1) and b(3) share a key and keep their input order.")
 
 ## What Callers Can Rely On
 
