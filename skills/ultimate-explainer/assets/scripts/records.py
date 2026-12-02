@@ -554,14 +554,17 @@ def promote(
     """
     Replace the edition with staging only when every recorded check passed.
 
-    The private-data scan always runs here, right before the copy, against the run's
-    clarification register in each `work` directory (and in each `public` records
-    directory that holds one) and for `sentinels`. Promotion needs a register: a missing
-    `work`, or a working directory without one, is an error, never "nothing is private".
-    Only `no_register=True`, which the operator's --no-register flag sets, declares that
-    the run keeps none. `exempt` lets a caller that can vouch for files the scan cannot
-    read, such as check.py for KPress's fonts, clear them from the not-run list. Output
-    the scan could not read blocks promotion, and its warnings are passed on.
+    Staging is first copied beside the edition, following links, and every check below
+    reads that copy, never staging, so the published bytes are exactly the bytes checked;
+    a write to staging during or after the copy cannot reach the edition unscanned. The
+    private-data scan runs against the run's clarification register in each `work`
+    directory (and in each `public` records directory that holds one) and for
+    `sentinels`. Promotion needs a register: a missing `work`, or a working directory
+    without one, is an error, never "nothing is private". Only `no_register=True`, which
+    the operator's --no-register flag sets, declares that the run keeps none. `exempt`
+    lets a caller that can vouch for files the scan cannot read, such as check.py for
+    KPress's fonts, clear them from the not-run list. Output the scan could not read
+    blocks promotion, and its warnings are passed on.
 
     An empty `checks` list passes here, for a caller that ran its own checks;
     `cmd_promote`, which has only the manifest as evidence, requires checks.
@@ -587,15 +590,21 @@ def promote(
     if bad:
         res.error(f"checks not passed: {', '.join(bad)}")
     res.errors.extend(check_manifest(manifest))
+    if res.errors:
+        res.error(f"kept the last complete edition at {edition}")
+        return res
+    incoming = copy_beside(staging, edition, res)
+    if incoming is None:
+        return res
     for a in manifest.get("artifacts") or []:
         if a.get("public"):
             rel = Path(str(a["path"]))
             if rel.is_absolute() or ".." in rel.parts:
                 res.error(f"artifact {a['id']}: public path must be relative to the edition root")
-            elif not (staging / rel).exists():
+            elif not (incoming / rel).exists():
                 res.error(f"artifact {a['id']}: {rel} is missing from staging")
     leak = scan_private(
-        staging,
+        incoming,
         work,
         sentinels or [],
         public=public,
@@ -606,7 +615,7 @@ def promote(
         promoting=True,
     )
     if exempt is not None:
-        exempt(staging, leak)
+        exempt(incoming, leak)
     res.errors.extend(leak.errors)
     res.warnings.extend(leak.warnings)
     res.not_run.extend(leak.not_run)
@@ -617,10 +626,12 @@ def promote(
     if res.not_run:
         res.error("some output could not be scanned for private text (see not run)")
     if res.errors:
+        shutil.rmtree(incoming, ignore_errors=True)
         res.error(f"kept the last complete edition at {edition}")
         return res
-    placed, kept = swap_in(staging, edition, res)
+    placed, kept = swap_in(incoming, edition, res)
     if placed:
+        shutil.rmtree(staging, ignore_errors=True)
         prior = f"prior edition kept at {kept}" if kept else "there was no prior edition to keep"
         print(f"promoted {staging} -> {edition}; {prior}")
     return res
@@ -635,38 +646,44 @@ def swap_folders(edition: Path) -> tuple[Path, Path, Path]:
     )
 
 
-def swap_in(staging: Path, edition: Path, res: Result) -> tuple[bool, Path | None]:
-    """
-    Replace `edition` with a copy of `staging` and keep the replaced edition as
-    `<edition>.previous`. Return whether the new edition is in place and where the
-    replaced edition was kept, or None when there was none.
+def replace_folder(src: Path, dest: Path) -> None:
+    if dest.exists():
+        shutil.rmtree(dest)
+    src.rename(dest)
 
-    Staging is first copied beside the edition, so every rename stays on one filesystem
-    even when staging is elsewhere. If the final rename fails, the replaced edition is
-    put back, so the edition path keeps the last complete edition.
+
+def copy_beside(staging: Path, edition: Path, res: Result) -> Path | None:
+    """
+    Copy staging to `.<edition>.incoming` beside the edition and return the copy, or
+    None when it fails. Links are followed, so the copy holds plain files, and every
+    later rename stays on one filesystem even when staging is elsewhere. An interrupted
+    earlier swap is finished first.
     """
     incoming, outgoing, previous = swap_folders(edition)
-
-    def replace(src: Path, dest: Path) -> None:
-        if dest.exists():
-            shutil.rmtree(dest)
-        src.rename(dest)
-
     try:
         if outgoing.exists() and edition.exists():  # An interrupted swap ended here.
-            replace(outgoing, previous)
+            replace_folder(outgoing, previous)
         elif outgoing.exists():  # An interrupted swap set the last edition aside here.
             outgoing.rename(edition)
         if incoming.exists():
             shutil.rmtree(incoming)
-        # Copy what each link points to, as the scan read it: a link copied as a link
-        # could resolve to other, unscanned files beside the edition.
         shutil.copytree(staging, incoming, symlinks=False)
     except OSError as e:
         shutil.rmtree(incoming, ignore_errors=True)
         res.error(f"could not copy {staging} beside {edition}: {e}")
         res.error(f"kept the last complete edition at {edition}")
-        return False, None
+        return None
+    return incoming
+
+
+def swap_in(incoming: Path, edition: Path, res: Result) -> tuple[bool, Path | None]:
+    """
+    Replace `edition` with the checked copy `incoming` and keep the replaced edition as
+    `<edition>.previous`. Return whether the new edition is in place and where the
+    replaced edition was kept, or None when there was none. If the final rename fails,
+    the replaced edition is put back, so the edition path keeps the last complete edition.
+    """
+    _, outgoing, previous = swap_folders(edition)
     had_edition = edition.exists()
     try:
         if had_edition:
@@ -685,12 +702,11 @@ def swap_in(staging: Path, edition: Path, res: Result) -> tuple[bool, Path | Non
     kept: Path | None = None
     if had_edition:
         try:
-            replace(outgoing, previous)
+            replace_folder(outgoing, previous)
             kept = previous
         except OSError as e:
             res.warnings.append(f"the replaced edition stays at {outgoing}: {e}")
             kept = outgoing
-    shutil.rmtree(staging, ignore_errors=True)
     return True, kept
 
 

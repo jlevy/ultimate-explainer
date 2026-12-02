@@ -1539,6 +1539,53 @@ def test_a_link_to_the_register_is_the_register(work: Path, tmp_path: Path) -> N
     assert any("notes.md: the private register is in the output" in e for e in found), found
 
 
+def test_promotion_scans_the_copy_it_publishes(
+    work: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Promotion scanned staging and then copied it, so a file written to staging in
+    between was published unscanned (N3)."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    copytree = shutil.copytree
+
+    def late_write_then_copy(src: Any, dst: Any, *args: Any, **kwargs: Any) -> Any:
+        (Path(src) / "late.md").write_text(f"{QUESTION}\n", encoding="utf-8")
+        return copytree(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "copytree", late_write_then_copy)
+    res = records.promote(staging, edition, manifest(work), work, public=[work])
+    assert any(e.startswith("late.md: contains private text") for e in res.errors), res.errors
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+    assert not (edition / "late.md").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["edition", "staging", "work"]
+
+
+def test_published_bytes_are_the_scanned_bytes(
+    work: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A write to staging after the copy never reaches the edition (N3)."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    scanned: dict[str, str | None] = {}
+    output_text, copytree = records.output_text, shutil.copytree
+
+    def recorded(path: Path) -> tuple[str | None, str]:
+        text, why = output_text(path)
+        scanned[path.name] = text
+        return text, why
+
+    def copy_then_write(src: Any, dst: Any, *args: Any, **kwargs: Any) -> Any:
+        copied = copytree(src, dst, *args, **kwargs)
+        (Path(src) / "faq.md").write_text(f"{QUESTION}\n", encoding="utf-8")
+        return copied
+
+    monkeypatch.setattr(records, "output_text", recorded)
+    monkeypatch.setattr(shutil, "copytree", copy_then_write)
+    res = records.promote(staging, edition, manifest(work), work, public=[work])
+    assert res.errors == [], res.errors
+    assert edition_files(edition) == scanned
+
+
 def test_interrupted_swap_is_recovered(work: Path, tmp_path: Path) -> None:
     """A swap stopped after setting the edition aside leaves it at .edition.outgoing."""
     aside = make_edition(tmp_path, ".edition.outgoing", "v1")
