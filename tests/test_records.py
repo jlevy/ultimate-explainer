@@ -700,7 +700,11 @@ def test_items_keyed_by_id_are_an_error_and_stay_private(work: Path, tmp_path: P
     edit_register(work, ("  items:\n    - id: Q-007\n", "  items:\n    Q-007:\n"))
     out = make_edition(tmp_path, "out", "public")
     (out / "faq.md").write_text(f"{QUESTION}\n", encoding="utf-8")
-    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+    # Field names are not private text, so reading the mapping adds no needle for them.
+    (out / "index.html").write_text("<p>Its state, kind, and question.</p>", encoding="utf-8")
+    found = leaks(out, work)
+    assert any(e.startswith("faq.md: contains private text") for e in found), found
+    assert not any(e.startswith("index.html:") for e in found), found
     found = register_errors(work, out)
     assert any("items must be a list" in e for e in found), found
 
@@ -710,7 +714,10 @@ def test_misspelled_register_key_is_an_error_and_stays_private(work: Path, tmp_p
     edit_register(work, ("  items:\n", "  item:\n"))
     out = make_edition(tmp_path, "out", "public")
     (out / "faq.md").write_text(f"{QUESTION}\n", encoding="utf-8")
-    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+    (out / "index.html").write_text("<p>Its state, kind, and question.</p>", encoding="utf-8")
+    found = leaks(out, work)
+    assert any(e.startswith("faq.md: contains private text") for e in found), found
+    assert not any(e.startswith("index.html:") for e in found), found
     found = register_errors(work, out)
     assert any("unknown key 'item'" in e for e in found), found
     assert any("no items list" in e for e in found), found

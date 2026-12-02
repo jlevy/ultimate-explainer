@@ -81,6 +81,8 @@ ITEM_FIELDS = {
     "reader_note_approved",
 }
 RESOLUTION_FIELDS = {"summary", "evidence_refs", "checked_snapshot"}
+# Names of register fields and sections, which are structure rather than private text.
+REGISTER_KEYS = ITEM_FIELDS | RESOLUTION_FIELDS | {"items", "clarifications"}
 
 # Recipe IDs and gates a clarification may block besides record IDs.
 GATE_IDS = {
@@ -857,9 +859,16 @@ class Haystack:
 
 
 def scalar_strings(value: Any) -> list[str]:
-    """Every string, number, or date in `value`, at any depth, and every mapping key."""
+    """
+    Every string, number, or date in `value`, at any depth, and every mapping key other
+    than a register field name, such as an ID used as a key.
+    """
     if isinstance(value, dict):
-        return [s for k, v in value.items() for s in [str(k), *scalar_strings(v)]]
+        return [
+            s
+            for k, v in value.items()
+            for s in [*([] if k in REGISTER_KEYS else [str(k)]), *scalar_strings(v)]
+        ]
     if isinstance(value, list):
         return [s for v in value for s in scalar_strings(v)]
     if value is None or isinstance(value, bool):
@@ -986,12 +995,17 @@ def register_text(path: Path, public: PublicRecords, res: Result) -> list[Privat
         if k != "items":
             problem(f"unknown key {k!r} under {envelope!r}")
             add(*scalar_strings(v))
-    items = payload.get("items")
+    items: Any = payload.get("items")
     if "items" not in payload:
         problem("no items list")
     elif not isinstance(items, list):
         problem("items must be a list of mappings, each with an id")
-        add(*scalar_strings(items))
+        if isinstance(items, dict) and all(isinstance(v, dict) for v in items.values()):
+            # Items keyed by ID: read each as an item, so its text is looked for as text.
+            items = [{**v, "id": v.get("id", k)} for k, v in items.items()]
+            add(*(str(k) for k in payload["items"]), always=True)
+        else:
+            add(*scalar_strings(items))
     entries = [q for q in items if isinstance(q, dict)] if isinstance(items, list) else []
     private_ids = {str(q["id"]) for q in entries if q.get("id") is not None}
     known = public.ids - private_ids
