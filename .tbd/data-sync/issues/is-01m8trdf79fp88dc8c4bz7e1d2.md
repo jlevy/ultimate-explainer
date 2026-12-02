@@ -5,15 +5,17 @@ title: "Private-data scan is optional and fails open: --promote without --work p
 kind: bug
 status: in_progress
 priority: 1
-version: 2
+version: 4
 delegate: claude-code@vm
 labels: []
-dependencies: []
+dependencies:
+  - type: blocks
+    target: is-01m8ttbq5a7sq639kmsh5gfsy1
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
 created_at: 2026-12-02T06:52:32.360Z
-updated_at: 2026-12-02T06:59:48.755Z
+updated_at: 2026-12-02T07:26:33.587Z
 started_at: 2026-12-02T06:59:48.755Z
 ---
 Disposition audit of layers 1-3, finding E1 (blocker). Verified in code at head 769885e:
@@ -25,3 +27,7 @@ Disposition audit of layers 1-3, finding E1 (blocker). Verified in code at head 
 Reproduced in a scratch probe: a mistyped --work path promotes an edition containing the private register's question, exit 0, '0 warnings'.
 
 This is the worst failure mode the skill has: private clarification text in a public edition, reported as clean. Fix: default the scan to the edition config's records directory instead of making it opt-in, and treat 'no needles found' as not_run, which already blocks promotion in check.py. Spans layer 2 (records.py) and layer 3 (check.py); layers 2 and 3 should not merge until this is fixed.
+
+## Notes
+
+Records half DONE on claude/ue-contracts 8ad7dbf: scan_private fails closed per the 7-point contract and promote() always scans. Independently verified with real exit codes: leak in .html and .jsonl caught (exit 1), mistyped --work is an error (exit 1), missing output is an error (exit 1), clean control passes (exit 0). check.py half in progress with the layer-3 writer. See ue-[new] for the woff2/renderer-asset consequence.

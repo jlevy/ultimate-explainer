@@ -5,7 +5,7 @@ title: "records.py promote: empty checks pass, not_run does not block, and a cro
 kind: bug
 status: in_progress
 priority: 2
-version: 2
+version: 3
 delegate: claude-code@vm
 labels: []
 dependencies: []
@@ -13,7 +13,7 @@ parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
 created_at: 2026-12-02T06:52:32.980Z
-updated_at: 2026-12-02T06:59:49.399Z
+updated_at: 2026-12-02T07:26:32.912Z
 started_at: 2026-12-02T06:59:49.398Z
 ---
 Disposition audit, finding E4 (records.py:506-537). Three defects in the standalone promote, which build.py:16 tells users to run:
@@ -23,3 +23,7 @@ Disposition audit, finding E4 (records.py:506-537). Three defects in the standal
 3. The edition is renamed to .previous BEFORE staging is moved into place. If staging is on another filesystem, the second rename fails with [Errno 18] EXDEV and the edition path is left EMPTY - directly contradicting the 'kept the last complete edition' guarantee that test_failed_rebuild_keeps_last_edition is meant to protect.
 
 Fix: require a non-empty check list, block on not_run in promote itself (not only in check.py), and stage into a sibling of the edition path so the swap is a same-filesystem rename, or copy-then-swap with rollback on failure.
+
+## Notes
+
+Fixed on claude/ue-contracts, pushed as fast-forward b37b665..8ad7dbf (PR #2), each fix with a seeded test that failed before it. Coordinator re-ran all four CI gates on the pushed head (check_bundle 7/0, reviewed-copy 20/0, lint clean, pytest 176 passed 2 skipped) and independently probed the scan. Close on merge of #2.
