@@ -1,6 +1,7 @@
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
+#   "kpress[pdf]==0.3.13",
 #   "ruamel.yaml==0.19.1",
 #   "markdown-it-py==4.3.0",
 #   "pypdf==7.1.0",
@@ -24,7 +25,10 @@ origin or local file.
 
 The private-data scan from `../scripts/records.py` always runs, against the working
 records in `--work`, else in the config's `records` directory, else, for an edition
-with no records, for the `--sentinel` strings alone.
+with no records, for the `--sentinel` strings alone. A file under `_kpress/` that the
+scan cannot read as text, such as a font, is exempt only when its bytes match a file the
+installed KPress ships and that KPress is the release `build.json` records and editions
+pin; anything else stays not run.
 
 Browser checks (`--browser`) serve the bundle under `base_path` without a server and
 check each view at phone and wide widths in light and dark themes, with and without
@@ -41,6 +45,8 @@ extractor) also blocks promotion.
 from __future__ import annotations
 
 import argparse
+import base64
+import functools
 import hashlib
 import json
 import mimetypes
@@ -48,6 +54,7 @@ import re
 import sys
 from collections import Counter
 from html.parser import HTMLParser
+from importlib import metadata
 from pathlib import Path
 from typing import Any, override
 from urllib.parse import quote, unquote, urlsplit
@@ -63,6 +70,10 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 import records  # noqa: E402
 
 ORIGIN = "http://edition-check.invalid"
+# The KPress release editions render with; build.py's script header pins the same.
+KPRESS_PIN = "0.3.13"
+# Where build.py writes KPress's browser assets.
+RENDERER = "_kpress"
 WIDTHS = (360, 1280)
 PRIVATE_PDF_LINK = re.compile(r"^(file:|https?://(localhost|127\.0\.0\.1|[^/]*\.invalid)(/|:|$))")
 MD_URL = re.compile(r"\]\((https?://[^)\s]+)\)")
@@ -149,6 +160,112 @@ def records_dir(cfg: dict[str, Any]) -> Path | None:
     return cfg["_root"] / cfg["records"] if cfg.get("records") else None
 
 
+def installed_kpress_version() -> str | None:
+    """The version of the installed KPress distribution, or None when there is none."""
+    try:
+        return metadata.version("kpress")
+    except metadata.PackageNotFoundError:
+        return None
+
+
+@functools.cache
+def kpress_shipped_digests() -> frozenset[str]:
+    """SHA-256 digests of every file the installed KPress distribution ships.
+
+    The files are those the distribution's RECORD lists, and each counts only while its
+    bytes still match the digest RECORD gives, so a file added to or changed in the
+    installed package matches nothing. Computed once per run.
+    """
+    try:
+        shipped = metadata.distribution("kpress").files or []
+    except metadata.PackageNotFoundError:
+        return frozenset()
+    found: set[str] = set()
+    for f in shipped:
+        if f.hash is None or f.hash.mode != "sha256":
+            continue
+        try:
+            digest = hashlib.sha256(f.read_binary()).digest()
+        except OSError:
+            continue
+        if base64.urlsafe_b64encode(digest).rstrip(b"=").decode() == f.hash.value:
+            found.add(digest.hex())
+    return frozenset(found)
+
+
+def recorded_kpress_version(out: Path) -> str | None:
+    """The KPress version the output's build.json records, or None."""
+    try:
+        value = json.loads((out / "build.json").read_text(encoding="utf-8")).get("kpress")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, str) else None
+
+
+def through_link(path: Path, root: Path) -> bool:
+    """Whether `path`, or any directory between `root` and it, is a symbolic link."""
+    return any(p.is_symlink() for p in (path, *path.parents) if p.is_relative_to(root))
+
+
+def file_digest(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def exempt_renderer_assets(out: Path, scan: records.Result) -> None:
+    """Clear from `scan.not_run` the KPress assets the installed package ships unchanged.
+
+    The scan reports every file it cannot read as text as not run, and every KPress
+    edition ships binary fonts under `_kpress/`. Such a file leaves the not-run list
+    only when it is a regular file reached through no link, its bytes match a file the
+    installed KPress distribution ships, and that KPress is the version `build.json`
+    records and KPRESS_PIN names. The reference is the installed package, never the
+    output, so nothing a build writes can excuse itself. Every other entry stays, with
+    the reason it was not exempted. Text files under `_kpress/` are scanned like any
+    other file and never reach this list.
+    """
+    root = out / RENDERER
+    unreadable: dict[str, Path] = {}
+    for path in sorted(root.rglob("*")):
+        text, why = records.output_text(path)
+        entry = f"{path.relative_to(out)}: {why}"
+        if text is None and entry in scan.not_run:
+            unreadable[entry] = path
+    if not unreadable:
+        return
+    installed, recorded = installed_kpress_version(), recorded_kpress_version(out)
+    if installed is None:
+        problem = "KPress is not installed here"
+    elif not installed == recorded == KPRESS_PIN:
+        problem = (
+            f"installed KPress is {installed}, build.json records {recorded or 'none'},"
+            f" and editions pin {KPRESS_PIN}"
+        )
+    else:
+        problem = ""
+    shipped = kpress_shipped_digests() if not problem else frozenset()
+    kept: dict[str, str] = {}
+    for entry, path in unreadable.items():
+        if problem:
+            kept[entry] = problem
+        elif through_link(path, root):
+            kept[entry] = "it is reached through a link"
+        elif file_digest(path) not in shipped:
+            kept[entry] = f"no file KPress {installed} ships has these bytes"
+    scan.not_run = [
+        f"{n}; not exempted: {kept[n]}" if n in kept else n
+        for n in scan.not_run
+        if n in kept or n not in unreadable
+    ]
+    if exempt := len(unreadable) - len(kept):
+        scan.warnings.append(
+            f"{exempt} files under {RENDERER}/ the scan cannot read as text match files"
+            f" KPress {installed} ships, byte for byte, so they were not scanned"
+        )
+
+
 def private_scan(
     cfg: dict[str, Any], out: Path, work: Path | None, sentinels: list[str]
 ) -> records.Result:
@@ -156,10 +273,13 @@ def private_scan(
 
     `work` None means a sentinel-only scan. A `work` that does not exist is an error,
     and anything the scan could not read is reported as not run, so a mistyped path or
-    a missing tool can never pass as a clean scan. A PDF the config selects counts as
-    not run whenever its text cannot be extracted here, whatever the scan reported.
+    a missing tool can never pass as a clean scan. The only exception is a KPress asset
+    the installed package ships unchanged (see exempt_renderer_assets). A PDF the config
+    selects counts as not run whenever its text cannot be extracted here, whatever the
+    scan reported.
     """
     scan = records.scan_private(out, work, sentinels)
+    exempt_renderer_assets(out, scan)
     for v in enabled_views(cfg):
         pdf = f"{v['stem']}.pdf"
         if v.get("pdf") and (out / pdf).is_file() and records.pdf_text(out / pdf) is None:
@@ -514,10 +634,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     # Every check above ran in this call, the private-data scan included, and none
     # failed or was left unrun; promotion does not rely on statuses recorded elsewhere.
+    # records.promote gets no working directory: its own scan would repeat the one above
+    # without the KPress asset exemption, so it checks only that the register is absent.
     manifest = (
         records.load_payload(args.manifest) if args.manifest else {"checks": [], "artifacts": []}
     )
-    return records.promote(args.out, args.promote, manifest, work).report("promote")
+    return records.promote(args.out, args.promote, manifest, None).report("promote")
 
 
 if __name__ == "__main__":

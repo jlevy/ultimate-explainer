@@ -8,6 +8,8 @@ Playwright Chromium and skip when neither is available.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -654,3 +656,201 @@ def test_sentinel_only_scan_runs_without_any_records(
     assert code == 1
     assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
     assert "contains private text 'ACME-1234'" in capsys.readouterr().out
+
+
+# ---- KPress's renderer assets and the private-data scan ----
+
+SENTINEL = "PRIVATE-SENTINEL"
+FONT = "_kpress/fonts/pt-serif-latin-400-normal.woff2"
+
+
+def kpress_fonts(out: Path) -> list[str]:
+    return sorted(p.relative_to(out).as_posix() for p in out.glob("_kpress/**/*.woff2"))
+
+
+def rerecord(out: Path) -> None:
+    """Rewrite build.json's digests for the output as it now stands.
+
+    A seeded defect then reaches the private-data scan with build.json vouching for it,
+    as if the build had written it, so the static checks pass and only the scan can
+    block it.
+    """
+    path = out / "build.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["files"] = {
+        p.relative_to(out).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(out.rglob("*"))
+        if p.is_file() and p.name != "build.json"
+    }
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+
+
+def scan(cfg: Path, out: Path) -> Any:
+    loaded = check.load_config(cfg)
+    return check.private_scan(loaded, out, check.records_dir(loaded), [SENTINEL])
+
+
+def promotable(tmp_path: Path, cfg_path: Callable[..., Path]) -> tuple[Path, Path, Path]:
+    """A small real edition that passes every check, its config's records holding a
+    clarification register, scanned for the sentinel too. Each seeded defect starts here.
+    """
+    cfg, out, edition = small_edition(
+        tmp_path, cfg_path, "Records with equal keys keep their input order."
+    )
+    assert kpress_fonts(out), "the edition should ship KPress's binary fonts"
+    clean = scan(cfg, out)
+    assert (clean.errors, clean.not_run) == ([], [])
+    return cfg, out, edition
+
+
+def refused(cfg: Path, out: Path, edition: Path, capsys: pytest.CaptureFixture[str]) -> str:
+    """Check with promotion, assert the prior edition stayed, and return the report."""
+    code = check.main([str(cfg), str(out), "--sentinel", SENTINEL, "--promote", str(edition)])
+    printed = capsys.readouterr().out
+    assert code == 1, printed
+    assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
+    return printed
+
+
+@needs_chromium
+def test_demo_edition_with_a_register_promotes(
+    built: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The whole demo, scanned for its clarification register and a sentinel, passes and
+    replaces the prior edition: the binary fonts KPress ships are exempt from the scan.
+    """
+    if shutil.which("pdftotext") is None:
+        pytest.skip("pdftotext is not installed, so the PDF private-data scan cannot run")
+    out = copy(built, tmp_path)
+    fonts = kpress_fonts(out)
+    assert fonts
+    edition = tmp_path / "edition"
+    edition.mkdir()
+    (edition / "index.html").write_text("prior", encoding="utf-8")
+    args = [str(DEMO / "edition.yaml"), str(out), "--work", str(WORK), "--sentinel", SENTINEL]
+    code = check.main([*args, "--promote", str(edition)])
+    printed = capsys.readouterr().out
+    assert code == 0, printed
+    assert "∅ not run" not in printed
+    assert f"{len(fonts)} files under _kpress/ the scan cannot read as text" in printed
+    assert (edition / "index.html").read_text(encoding="utf-8") != "prior"
+    assert all((edition / f).is_file() for f in [*fonts, "glossary.html", "faq.html"])
+    assert (tmp_path / "edition.previous" / "index.html").read_text(encoding="utf-8") == "prior"
+
+
+def test_small_edition_with_a_register_promotes(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, out, edition = promotable(tmp_path, cfg_path)
+    code = check.main([str(cfg), str(out), "--sentinel", SENTINEL, "--promote", str(edition)])
+    printed = capsys.readouterr().out
+    assert code == 0, printed
+    assert (edition / FONT).is_file()
+    assert (tmp_path / "edition.previous" / "index.html").read_text(encoding="utf-8") == "prior"
+
+
+def test_altered_font_stays_not_run_and_blocks_promotion(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, out, edition = promotable(tmp_path, cfg_path)
+    font = out / FONT
+    data = bytearray(font.read_bytes())
+    data[len(data) // 2] ^= 0xFF
+    font.write_bytes(bytes(data))
+    rerecord(out)
+    assert static_errors(cfg, out) == []
+    not_run = scan(cfg, out).not_run
+    assert not_run == [
+        f"{FONT}: not UTF-8 text; not exempted:"
+        f" no file KPress {check.KPRESS_PIN} ships has these bytes"
+    ]
+    printed = refused(cfg, out, edition, capsys)
+    assert f"∅ not run: {FONT}: not UTF-8 text" in printed
+    assert ": 0 errors," in printed
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [
+        ("foreign", f"no file KPress {check.KPRESS_PIN} ships has these bytes"),
+        ("link", "it is reached through a link"),
+    ],
+)
+def test_file_kpress_does_not_ship_stays_not_run(
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    capsys: pytest.CaptureFixture[str],
+    kind: str,
+    reason: str,
+) -> None:
+    cfg, out, edition = promotable(tmp_path, cfg_path)
+    extra = out / "_kpress" / "fonts" / "extra.woff2"
+    if kind == "foreign":
+        extra.write_bytes(b"wOF2" + bytes(range(256)))
+    else:
+        # Bytes KPress does ship, but reached through a link the edition would publish.
+        extra.symlink_to(Path(FONT).name)
+    rerecord(out)
+    assert static_errors(cfg, out) == []
+    not_run = scan(cfg, out).not_run
+    assert not_run == [f"_kpress/fonts/extra.woff2: not UTF-8 text; not exempted: {reason}"]
+    assert ": 0 errors," in refused(cfg, out, edition, capsys)
+
+
+@pytest.mark.parametrize(
+    ("mismatch", "reason"),
+    [
+        ("recorded", "installed KPress is 0.3.13, build.json records 0.3.12"),
+        ("installed", "installed KPress is 0.3.14, build.json records 0.3.13"),
+        ("unpinned", "build.json records 0.3.14, and editions pin 0.3.13"),
+        ("not-installed", "KPress is not installed here"),
+    ],
+)
+def test_kpress_version_mismatch_keeps_fonts_not_run(
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    mismatch: str,
+    reason: str,
+) -> None:
+    cfg, out, edition = promotable(tmp_path, cfg_path)
+    installed = {"installed": "0.3.14", "unpinned": "0.3.14", "not-installed": None}
+    if mismatch in installed:
+        monkeypatch.setattr(check, "installed_kpress_version", lambda: installed[mismatch])
+    if mismatch in {"recorded", "unpinned"}:
+        record = json.loads((out / "build.json").read_text(encoding="utf-8"))
+        record["kpress"] = "0.3.12" if mismatch == "recorded" else "0.3.14"
+        (out / "build.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+    assert static_errors(cfg, out) == []
+    not_run = scan(cfg, out).not_run
+    assert sorted(n.split(": ")[0] for n in not_run) == kpress_fonts(out), not_run
+    assert all(reason in n for n in not_run), not_run
+    assert ": 0 errors," in refused(cfg, out, edition, capsys)
+
+
+@pytest.mark.parametrize("target", ["_kpress/licenses/source.txt", "_kpress/fonts/notes.woff2"])
+def test_private_text_in_a_kpress_text_file_is_an_error(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str], target: str
+) -> None:
+    """The exemption never covers text: a text file under _kpress/ is scanned, whatever
+    its name, and private text in it is an error."""
+    cfg, out, edition = promotable(tmp_path, cfg_path)
+    path = out / target
+    before = path.read_text(encoding="utf-8") if path.exists() else ""
+    path.write_text(f"{before}{PRIVATE_QUESTION}\n", encoding="utf-8")
+    rerecord(out)
+    assert static_errors(cfg, out) == []
+    found = scan(cfg, out)
+    assert found.not_run == []
+    leak = f"{target}: contains private text 'Is preserving input order"
+    assert found.errors and all(e.startswith(leak) for e in found.errors), found.errors
+    assert leak in refused(cfg, out, edition, capsys)
+
+
+def test_kpress_pin_matches_the_script_headers() -> None:
+    """check.py exempts only the KPress release build.py renders with."""
+    spec = f'"kpress[pdf]=={check.KPRESS_PIN}"'
+    for script in (EDITIONS / "build.py", EDITIONS / "check.py"):
+        header = script.read_text(encoding="utf-8").split("# ///", 2)[1]
+        assert spec in header, script.name
