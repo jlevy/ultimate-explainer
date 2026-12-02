@@ -5,7 +5,7 @@ title: "Ultimate Explainer skill v0.1.0: bring-up, contracts, editions, pilots, 
 kind: epic
 status: open
 priority: 1
-version: 30
+version: 40
 labels: []
 dependencies: []
 child_order_hints:
@@ -38,7 +38,17 @@ child_order_hints:
   - is-01m8tvy4b7k1cv6nsvjk4mv6bg
   - is-01m8tvy4pchc7jz1dm4njjkwz7
   - is-01m8tw0wb3pw2ztc5bff22r2gy
+  - is-01m8txec1yg7r48gw6xetckanw
+  - is-01m8txeccfy7d51yp6xt0fg6q8
+  - is-01m8txecqjdqa6ccn8ech6hrxh
+  - is-01m8txed3n2cq1fged8hvxns10
+  - is-01m8txedeh7q9my9cfp5rc63kz
+  - is-01m8txedrjsk57ytmv8583h2b3
+  - is-01m8txee4hc6qn2v43prcq9w6h
+  - is-01m8txeefcq1ykd2jbw6tamvvt
+  - is-01m8txeetvhaz94nv16mb4eakn
+  - is-01m8txef59pzec8x345hdq1kea
 created_at: 2026-12-02T02:07:04.904Z
-updated_at: 2026-12-02T07:55:34.114Z
+updated_at: 2026-12-02T08:20:27.945Z
 ---
 Implement the portable ultimate-explainer skill end to end per the Thinking handoff (jlevy/thinking@d64afb04 docs/project/specs/active/handoff-2026-12-01-ultimate-explainer-skill.md) and pinned plan (jlevy/thinking@72f1747). Deliver as a formal gh stack of PRs on main.
