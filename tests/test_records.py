@@ -454,8 +454,8 @@ def test_scan_without_work_looks_for_sentinels_only(tmp_path: Path) -> None:
 
 def test_scan_with_a_missing_work_directory_is_an_error(tmp_path: Path) -> None:
     out = make_edition(tmp_path, "out", "public")
-    res = records.scan_private(out, tmp_path / "wokr", [SENTINEL])
-    assert any("wokr: working directory is missing" in e for e in res.errors), res.errors
+    res = records.scan_private(out, tmp_path / "mistyped-work", [SENTINEL])
+    assert any("mistyped-work: working directory is missing" in e for e in res.errors), res.errors
 
 
 def test_scan_of_missing_output_is_an_error(work: Path, tmp_path: Path) -> None:
