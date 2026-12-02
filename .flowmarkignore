@@ -7,3 +7,5 @@
 # The reviewed skill copy is format-clean and must stay byte-identical; tests check it.
 # Fixture inputs: cited line numbers must not move.
 tests/fixtures/
+# Retained host and pilot evidence: keep byte-for-byte as recorded.
+pilots/host-checks/*/

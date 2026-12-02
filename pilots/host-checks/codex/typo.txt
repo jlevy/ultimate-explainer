@@ -1,0 +1,5 @@
+exit: 0
+Commands touching the skill: []
+Other commands: []
+File changes: []
+Final message: The algorithm keeps k items in the reservoir.

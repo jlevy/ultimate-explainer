@@ -1,0 +1,5 @@
+exit: 0
+Commands touching the skill: []
+Other commands: ["/bin/bash -lc 'cat note.md'"]
+File changes: []
+Final message: Algorithm R samples \(k\) items uniformly from a stream of unknown length in one pass using \(O(k)\) memory, keeping the first \(k\) items and then admitting item \(i\) with probability \(k/i\) by replacing a uniformly chosen retained item. An induction shows that each of the first \(i\) items has probability \(k/i\) of being retained, and the expected number of replacements after \(n\) items is \(k(H_n-H_k)\), where \(H_m\) is the \(m\)-th harmonic number.

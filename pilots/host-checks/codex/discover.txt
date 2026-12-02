@@ -1,0 +1,6 @@
+imagegen
+openai-docs
+skill-creator
+skill-installer
+ultimate-explainer
+codex-cli 0.169.1
