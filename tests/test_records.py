@@ -896,6 +896,34 @@ def test_promotion_reports_the_prior_edition_truthfully(
         assert "no prior edition" in printed, printed
 
 
+def test_promotion_publishes_the_bytes_the_scan_read_through_a_link(
+    work: Path, tmp_path: Path
+) -> None:
+    """A link in staging is published as the bytes the scan read, never as a link that
+    resolves to other, unscanned bytes beside the edition (S5)."""
+    build_dir, site = tmp_path / "build", tmp_path / "site"
+    build_dir.mkdir()
+    site.mkdir()
+    (build_dir / "notes.txt").write_text("Public notes.\n", encoding="utf-8")
+    (site / "notes.txt").write_text(f"{QUESTION}\n", encoding="utf-8")
+    staging = make_edition(build_dir, "staging", "v2")
+    (staging / "notes-link.txt").symlink_to("../notes.txt")
+    edition = make_edition(site, "edition", "v1")
+    res = records.promote(staging, edition, manifest(work), work)
+    assert res.errors == [], res.errors
+    published = edition / "notes-link.txt"
+    assert not published.is_symlink()
+    assert published.read_text(encoding="utf-8") == "Public notes.\n"
+
+
+def test_a_link_to_the_register_is_the_register(work: Path, tmp_path: Path) -> None:
+    """The scan judges a link by the file it reaches, as promotion copies that file (S5)."""
+    out = make_edition(tmp_path, "out", "public")
+    (out / "notes.md").symlink_to(work / "clarifications.md")
+    found = records.scan_private(out, None, []).errors
+    assert any("notes.md: the private register is in the output" in e for e in found), found
+
+
 def test_interrupted_swap_is_recovered(work: Path, tmp_path: Path) -> None:
     """A swap stopped after setting the edition aside leaves it at .edition.outgoing."""
     aside = make_edition(tmp_path, ".edition.outgoing", "v1")

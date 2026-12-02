@@ -613,7 +613,9 @@ def swap_in(staging: Path, edition: Path, res: Result) -> tuple[bool, Path | Non
             outgoing.rename(edition)
         if incoming.exists():
             shutil.rmtree(incoming)
-        shutil.copytree(staging, incoming, symlinks=True)
+        # Copy what each link points to, as the scan read it: a link copied as a link
+        # could resolve to other, unscanned files beside the edition.
+        shutil.copytree(staging, incoming, symlinks=False)
     except OSError as e:
         shutil.rmtree(incoming, ignore_errors=True)
         res.error(f"could not copy {staging} beside {edition}: {e}")
@@ -885,7 +887,8 @@ def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Resul
             res.not_run.append(f"private string {needle!r} has no text to scan for")
     for path in output_entries(output, res):
         rel = path.relative_to(output)
-        if path.name == REGISTER:
+        # Judge a link by the file it reaches, since promotion copies that file.
+        if REGISTER in {path.name, path.resolve().name}:
             res.error(f"{rel}: the private register is in the output")
         if not needles:
             continue
