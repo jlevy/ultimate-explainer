@@ -171,12 +171,17 @@ With `--browser` it serves the bundle under `base_path` and checks phone and wid
 layouts in both themes, with and without scripts, with reduced motion; a no-script deep
 link to each view’s last heading must land, once scrolling stops, with the heading
 displayed, in view, and uncovered.
+If it misses at first and lands only when the link is followed again on the settled
+page, the check passes with a warning, so a misplaced first landing stays visible.
 
 The private-data scan always runs, against the run’s register in `--work` if given, else
 in the config’s `records` directory, and for the `--sentinel` strings.
-The config’s `records` directory holds the public records, whose IDs, revisions, and
-text the register may name or quote; a register there is scanned too, so with `--work`
-naming another register, both are scanned.
+The config’s `records` directory holds the public records, whose identifiers the
+register may name; a register there is scanned too, so with `--work` naming another
+register, both are scanned.
+A quote the register declares may come from those records or from an authored view
+source; the FAQ, the glossary, and approved data files are output to scan, never a
+source of public text.
 When the records live in a public repository, keep the register outside it and pass it
 with `--work`:
 
@@ -184,10 +189,13 @@ with `--work`:
 uv run editions/check.py edition.yaml out/staging --work private/ --browser --promote out/edition
 ```
 
-With `--promote`, a missing register is an error unless `--no-register` declares that
-the run keeps none, and promotion scans again right before the copy.
-Without `--promote`, a missing register is a warning, and the command exits 3 when
-nothing failed but something was not run.
+Without a register, promotion is an error and a check without `--promote` is not run
+(exit 3). Only a run that never kept a register declares `register: none` in
+`edition.yaml`, and the declaration is refused when a register, by name or by its
+contract header, sits under or beside the config’s folder or the records folder.
+With `--promote`, the command copies the output beside the edition, scans that copy and
+checks its `build.json` digests, and renames it into place, so the published bytes are
+exactly the bytes checked.
 KPress’s fonts under `_kpress/` cannot be read as text, so such a file is exempt only
 when its bytes match a file the installed KPress ships and that KPress is the release
 `build.json` records.
