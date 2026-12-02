@@ -81,6 +81,9 @@ CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", re.DOTALL)
 ESCAPE_RE = re.compile(r"\\([!-/:-@\[-`{-~])")
 FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+# A YAML block scalar header: `|` (literal) or `>` (folded), then an optional
+# indentation digit and chomping indicator in either order, then an optional comment.
+BLOCK_SCALAR_RE = re.compile(r"^([|>])([1-9]?)([+-]?)([1-9]?)\s*(?:#.*)?$")
 
 
 @dataclass
@@ -101,28 +104,100 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def fold_lines(lines: list[str]) -> str:
+    """
+    Join lines as YAML folding does: a line break between two lines becomes a space, and
+    each empty line becomes a newline. Breaks next to more-indented lines are kept.
+    Trailing empty lines are dropped.
+    """
+    out: list[str] = []
+    blank = 0
+    prev_more = False
+    for line in lines:
+        if not line:
+            blank += 1
+            continue
+        more = line[0] in " \t"
+        if out:
+            joint = blank + (1 if more or prev_more else 0)
+            out.append("\n" * joint if joint else " ")
+        else:
+            out.append("\n" * blank)
+        out.append(line)
+        blank = 0
+        prev_more = more
+    return "".join(out)
+
+
+def block_scalar(header: re.Match[str], lines: list[str]) -> str:
+    """The value of a top-level YAML `|` or `>` block scalar with the given content lines."""
+    style, digit, chomp = header.group(1), header.group(2) or header.group(4), header.group(3)
+    if digit:
+        indent = int(digit)
+    else:
+        first = next((ln for ln in lines if ln.strip()), "")
+        indent = len(first) - len(first.lstrip(" "))
+    content: list[str] = []
+    for ln in lines:
+        if not ln.strip():
+            content.append("")
+        elif ln[:indent].strip():
+            # Less indented than the content (invalid YAML): keep its text anyway.
+            content.append(ln.lstrip())
+        else:
+            content.append(ln[indent:])
+    end = len(content)
+    while end and not content[end - 1]:
+        end -= 1
+    if not end:
+        return ""
+    text = "\n".join(content[:end]) if style == "|" else fold_lines(content[:end])
+    if chomp == "-":
+        return text
+    if chomp == "+":
+        return text + "\n" * (1 + len(content) - end)
+    return text + "\n"
+
+
 def parse_frontmatter(text: str) -> tuple[dict[str, str], str] | None:
     """
-    Parse the simple `key: value` frontmatter used by `SKILL.md`.
+    Parse the top-level `key: value` frontmatter used by `SKILL.md`.
 
-    Only flat scalar keys are needed for the required fields; nested values are kept as
-    raw text so unknown-key checks still work without a YAML dependency.
+    Scalars are read as YAML reads them, closely enough for the length limits: `|` and
+    `>` block scalars are literal or folded, and plain or quoted values may continue on
+    indented lines. A key with nested content (a mapping or list) gets an empty value,
+    so unknown-key checks still work without a YAML dependency.
     """
     if not text.startswith("---\n"):
         return None
     end = text.find("\n---\n", 4)
     if end < 0:
         return None
-    block = text[4:end]
+    lines = text[4:end].splitlines()
     body = text[end + 5 :]
     fields: dict[str, str] = {}
-    for line in block.splitlines():
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
         if not line.strip() or line.startswith((" ", "\t", "#")):
             continue
         key, sep, value = line.partition(":")
         if not sep:
             return None
-        fields[key.strip()] = value.strip().strip("'\"")
+        # Blank and indented lines that follow belong to this key.
+        start = i
+        while i < len(lines) and (not lines[i].strip() or lines[i].startswith((" ", "\t"))):
+            i += 1
+        value = value.strip()
+        header = BLOCK_SCALAR_RE.match(value)
+        if header:
+            fields[key.strip()] = block_scalar(header, lines[start:i])
+        elif value:
+            continued = [value, *(ln.strip() for ln in lines[start:i])]
+            fields[key.strip()] = fold_lines(continued).strip("'\"")
+        else:
+            fields[key.strip()] = ""
     return fields, body
 
 

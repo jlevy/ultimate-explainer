@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -274,3 +276,96 @@ def test_accepts_percent_encoded_link_to_existing_file(copied_bundle: Path) -> N
     )
     found = errors(copied_bundle)
     assert not [e for e in found if e.startswith(("links: ", "reachability: "))]
+
+
+def set_description(bundle: Path, yaml: str) -> None:
+    """Replace the one-line `description:` in SKILL.md with the given YAML."""
+    skill = bundle / "SKILL.md"
+    text = skill.read_text(encoding="utf-8")
+    new, count = re.subn(r"^description: .*\n", lambda _: yaml, text, count=1, flags=re.M)
+    assert count == 1
+    skill.write_text(new, encoding="utf-8")
+
+
+def frontmatter_errors(bundle: Path) -> list[str]:
+    return [e for e in errors(bundle) if e.startswith("frontmatter: ")]
+
+
+LONG_WORDS = " ".join(["word"] * 220)  # 1099 characters
+LONG_LINES = textwrap.fill(LONG_WORDS, 70, initial_indent="  ", subsequent_indent="  ")
+
+
+@pytest.mark.parametrize(
+    ("header", "length"),
+    [(">", 1100), ("|", 1100), (">-", 1099), ("|+", 1100)],
+    ids=["folded", "literal", "folded-strip", "literal-keep"],
+)
+def test_rejects_overlong_block_scalar_description(
+    copied_bundle: Path, header: str, length: int
+) -> None:
+    set_description(copied_bundle, f"description: {header}\n{LONG_LINES}\n")
+    assert frontmatter_errors(copied_bundle) == [
+        f"frontmatter: `description` has {length} characters (max 1024)"
+    ]
+
+
+def test_rejects_overlong_multiline_plain_description(copied_bundle: Path) -> None:
+    lines = textwrap.fill(LONG_WORDS, 70, subsequent_indent="  ")
+    set_description(copied_bundle, f"description: {lines}\n")
+    assert frontmatter_errors(copied_bundle) == [
+        "frontmatter: `description` has 1099 characters (max 1024)"
+    ]
+
+
+def test_accepts_block_scalar_description_within_limit(copied_bundle: Path) -> None:
+    skill = copied_bundle / "SKILL.md"
+    parsed = check_bundle.parse_frontmatter(skill.read_text(encoding="utf-8"))
+    assert parsed is not None
+    description = parsed[0]["description"]
+    folded = textwrap.fill(
+        description,
+        70,
+        initial_indent="  ",
+        subsequent_indent="  ",
+        break_on_hyphens=False,
+    )
+    set_description(copied_bundle, f"description: >-\n{folded}\n")
+    assert frontmatter_errors(copied_bundle) == []
+    parsed = check_bundle.parse_frontmatter(skill.read_text(encoding="utf-8"))
+    assert parsed is not None
+    assert parsed[0]["description"] == description
+
+
+@pytest.mark.parametrize(
+    ("yaml", "value"),
+    [
+        ("description: >\n  one\n  two\n\n  three\n", "one two\nthree\n"),
+        ("description: >-\n  one\n  two\n", "one two"),
+        ("description: > # folded\n  one\n    more\n  two\n", "one\n  more\ntwo\n"),
+        ("description: |\n  one\n  two\n", "one\ntwo\n"),
+        ("description: |-\n  one\n    two\n", "one\n  two"),
+        ("description: |+\n  one\n\n", "one\n\n"),
+        ("description: |2-\n    one\n  two\n", "  one\ntwo"),
+        ("description: plain text\n  continued here\n", "plain text continued here"),
+        ("description: 'quoted'\n", "quoted"),
+    ],
+    ids=[
+        "folded",
+        "folded-strip",
+        "folded-more-indented",
+        "literal",
+        "literal-strip",
+        "literal-keep",
+        "literal-indent-indicator",
+        "plain-continued",
+        "quoted",
+    ],
+)
+def test_frontmatter_scalar_values(yaml: str, value: str) -> None:
+    parsed = check_bundle.parse_frontmatter(
+        f"---\nname: x\n{yaml}metadata:\n  key: value\n---\nBody\n"
+    )
+    assert parsed is not None
+    fields, body = parsed
+    assert fields == {"name": "x", "description": value, "metadata": ""}
+    assert body == "Body\n"
