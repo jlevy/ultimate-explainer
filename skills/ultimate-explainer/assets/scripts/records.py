@@ -548,6 +548,7 @@ def promote(
     public_texts: Sequence[Path] = (),
     published: Sequence[Path] = (),
     no_register: bool = False,
+    near: Sequence[Path] = (),
     exempt: Callable[[Path, Result], None] | None = None,
 ) -> Result:
     """
@@ -601,6 +602,7 @@ def promote(
         public_texts=public_texts,
         published=published,
         no_register=no_register,
+        near=near,
         promoting=True,
     )
     if exempt is not None:
@@ -694,11 +696,9 @@ def swap_in(staging: Path, edition: Path, res: Result) -> tuple[bool, Path | Non
 
 def cmd_promote(args: argparse.Namespace) -> int:
     if args.work is None and not args.no_register:
-        # A missing flag must not read as "nothing is private": say where the register is,
-        # or declare that the run keeps none.
+        # A missing flag must not read as "nothing is private": say where the register is.
         print(
-            "✘ promote needs --work DIR, the working directory that holds the run's"
-            f" {REGISTER}, or --no-register to declare that the run keeps none",
+            f"✘ promote needs --work DIR, the working directory that holds the run's {REGISTER}",
             file=sys.stderr,
         )
         return 2
@@ -718,6 +718,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
         public=[args.records] if args.records else [],
         public_texts=args.public_text or [],
         no_register=args.no_register,
+        near=[args.manifest.parent],
     )
     return res.report("promote")
 
@@ -1244,21 +1245,73 @@ def as_dirs(value: Path | Sequence[Path] | None) -> list[Path]:
     return [value] if isinstance(value, Path) else list(value)
 
 
+# The Softschema header that marks a file as a clarification register, whatever its
+# name: a top-level `softschema:` mapping that declares the register's contract. A schema
+# file declares the contract under `x-softschema:` and is not a register.
+_REGISTER_HEADER_RE = re.compile(
+    r"(?m)^softschema:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+contract:[ \t]*['\"]?"
+    r"ultimate_explainer:ClarificationRegister/"
+)
+# Folders a search for registers never enters: tool state, not run records.
+_SKIPPED_FOLDERS = {"node_modules", "__pycache__", ".git", ".venv", "venv"}
+
+
+def registers_near(roots: Iterable[Path]) -> list[Path]:
+    """
+    Every clarification register under each root or beside it: a file named
+    clarifications.md, or a Markdown or YAML file whose header declares the
+    ClarificationRegister contract. Beside means under the root's parent, three levels
+    deep.
+    """
+    found: dict[Path, Path] = {}
+
+    def search(top: Path, depth: int | None) -> None:
+        for folder, dirs, files in os.walk(top):
+            level = len(Path(folder).relative_to(top).parts)
+            dirs[:] = [
+                d for d in dirs if d not in _SKIPPED_FOLDERS and (depth is None or level < depth)
+            ]
+            for name in files:
+                path = Path(folder) / name
+                if name != REGISTER and path.suffix.lower() not in {".md", ".yaml", ".yml"}:
+                    continue
+                try:
+                    with path.open("rb") as f:
+                        head = f.read(64 * 1024).decode("utf-8", "replace")
+                except OSError:
+                    continue
+                if name == REGISTER or _REGISTER_HEADER_RE.search(head):
+                    found.setdefault(path.resolve(), path)
+
+    for root in roots:
+        if root.is_dir():
+            search(root, None)
+            search(root.resolve().parent, 3)
+    return sorted(found.values())
+
+
 def locate_registers(
-    res: Result, work: list[Path], public: list[Path], *, no_register: bool, promoting: bool
+    res: Result,
+    work: list[Path],
+    public: list[Path],
+    *,
+    no_register: bool,
+    promoting: bool,
+    near: Sequence[Path] = (),
 ) -> list[Path]:
     """
     The clarification registers that belong to this run, failing closed.
 
     Each `work` directory must exist and hold a register. Without one it is an error when
     promoting, since a mistyped path or a missing flag must never pass as "nothing is
-    private", and a warning otherwise. A register in a `public` records directory is
-    scanned too, so a register beside the public records is never missed. Promotion with
-    no register at all is an error. `no_register` is the operator's declaration that the
-    run keeps no register; any register found contradicts it.
+    private", and not run otherwise, so a scan never passes without one. A register in a
+    `public` records directory is scanned too, so a register beside the public records is
+    never missed. `no_register` is the operator's declaration that the run keeps no
+    register; a register under or beside any folder involved, the `near` folders
+    included, contradicts it.
     """
     found: dict[Path, Path] = {}
-    report = res.error if promoting else res.warnings.append
+    report = res.error if promoting else res.not_run.append
     for d in work:
         if not d.is_dir():
             res.error(f"{d}: working directory is missing")
@@ -1266,8 +1319,8 @@ def locate_registers(
             found.setdefault((d / REGISTER).resolve(), d / REGISTER)
         elif not no_register:
             report(
-                f"{d}: no {REGISTER} here; pass the directory that holds the run's register,"
-                " or --no-register if the run keeps none"
+                f"{d}: no {REGISTER} here; pass --work with the directory that holds the"
+                " run's register"
             )
     for d in public:
         if not d.is_dir():
@@ -1275,6 +1328,8 @@ def locate_registers(
         elif (d / REGISTER).is_file():
             found.setdefault((d / REGISTER).resolve(), d / REGISTER)
     if no_register:
+        for path in registers_near([*work, *public, *near]):
+            found.setdefault(path.resolve(), path)
         for path in found.values():
             res.error(f"--no-register declares that the run keeps no register, but {path} is one")
         res.warnings.append(
@@ -1283,8 +1338,8 @@ def locate_registers(
         return []
     if not found and not work:
         report(
-            "no register located: pass --work with the directory that holds the run's"
-            f" {REGISTER}, or --no-register if the run keeps none"
+            f"no register located: pass --work with the directory that holds the run's"
+            f" {REGISTER}, kept outside any public repository"
         )
     return list(found.values())
 
@@ -1395,6 +1450,7 @@ def scan_private(
     public_texts: Sequence[Path] = (),
     published: Sequence[Path] = (),
     no_register: bool = False,
+    near: Sequence[Path] = (),
     promoting: bool = False,
 ) -> Scan:
     """
@@ -1406,7 +1462,7 @@ def scan_private(
     from; `published` lists record files the edition publishes (see public_records).
 
     With `promoting`, the run's register must be located or `no_register` declared;
-    otherwise a missing register is a warning. Every file is read as UTF-8 text, and
+    otherwise a missing register is not run, so the scan cannot pass. Every file is read as UTF-8 text, and
     PDFs through pdftotext. A file that cannot be read, or a folder that cannot be
     listed, is reported as not run, never skipped. When there is nothing private to
     look for, file contents are not read.
@@ -1416,7 +1472,12 @@ def scan_private(
         res.error(f"{output}: output to scan is missing")
         return res
     registers = locate_registers(
-        res, as_dirs(work), list(public), no_register=no_register, promoting=promoting
+        res,
+        as_dirs(work),
+        list(public),
+        no_register=no_register,
+        promoting=promoting,
+        near=near,
     )
     known = public_records(
         [d for d in public if d.is_dir()], res, published=published, texts=public_texts
@@ -1483,7 +1544,8 @@ def add_scan_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--no-register",
         action="store_true",
-        help="declare that the run keeps no clarification register",
+        help="declare that the run kept no clarification register at all; refused when one"
+        " is found under or beside the folders involved",
     )
     p.add_argument("--sentinel", action="append", help="extra private string; repeatable")
 

@@ -452,7 +452,8 @@ def test_scan_without_work_looks_for_sentinels_only(tmp_path: Path) -> None:
     assert [e for e in res.errors if "contains private text" in e] == [
         f"faq.md: contains private text {SENTINEL!r}"
     ]
-    assert res.not_run == []
+    # The sentinel is still looked for, but with no register the scan is not a pass (N2).
+    assert [n for n in res.not_run if n.startswith("no register located")], res.not_run
 
 
 def test_scan_with_a_missing_work_directory_is_an_error(tmp_path: Path) -> None:
@@ -478,9 +479,54 @@ def test_work_without_a_register_is_never_a_clean_promotion_scan(
     (work / "clarifications.md").unlink()
     out = make_edition(tmp_path, "out", "public")
     res = records.scan_private(out, work, [])
-    assert any("no clarifications.md here" in w for w in res.warnings), res.warnings
+    assert any("no clarifications.md here" in n for n in res.not_run), res.not_run
     strict = records.scan_private(out, work, [], promoting=True)
     assert any("no clarifications.md here" in e for e in strict.errors), strict.errors
+
+
+@pytest.mark.parametrize("work_arg", ["none", "empty-folder"])
+def test_scan_without_a_register_is_not_run(tmp_path: Path, work_arg: str) -> None:
+    """Outside promotion, a scan that located no register printed a passing summary and
+    exited 0; it is now not run, exit 3 (N2)."""
+    out = make_edition(tmp_path, "out", "public")
+    cli = [sys.executable, str(SCRIPT), "scan-private", str(out)]
+    if work_arg == "empty-folder":
+        (tmp_path / "empty").mkdir()
+        cli += ["--work", str(tmp_path / "empty")]
+    done = subprocess.run(cli, capture_output=True, text=True, check=False)
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert "∅ not run:" in done.stdout, done.stdout
+    assert "no register located" in done.stdout or "no clarifications.md here" in done.stdout
+
+
+def test_missing_register_message_does_not_suggest_no_register(tmp_path: Path) -> None:
+    """The error pointed operators at --no-register; it now says where the register
+    belongs, and only the documentation describes the declaration (N2)."""
+    out = make_edition(tmp_path, "out", "public")
+    found = records.scan_private(out, None, [], promoting=True).errors
+    message = next(e for e in found if e.startswith("no register located"))
+    assert "--work" in message and "--no-register" not in message, message
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    done = promote_cli(staging, edition, tmp_path / "manifest.yaml")
+    assert done.returncode == 2 and "--no-register" not in done.stderr, done.stderr
+
+
+@pytest.mark.parametrize("decoy", ["named", "header"])
+def test_no_register_is_refused_beside_a_register(work: Path, tmp_path: Path, decoy: str) -> None:
+    """--no-register passed while the register sat in a folder beside the public records
+    published it (N2, case Z)."""
+    private = private_register(work, tmp_path)
+    if decoy == "header":
+        (private / "clarifications.md").rename(private / "open-questions.md")
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = leaky_staging(tmp_path)
+    done = promote_cli(
+        staging, edition, work / "manifest.yaml", "--records", str(work), "--no-register"
+    )
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "--no-register declares" in done.stdout, done.stdout
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
 
 
 def test_register_with_nothing_to_scan_for_is_not_run(work: Path, tmp_path: Path) -> None:
@@ -534,7 +580,7 @@ def test_standalone_promote_needs_work_or_no_register(work: Path, tmp_path: Path
     edition = make_edition(tmp_path, "edition", "v1")
     done = promote_cli(leaky_staging(tmp_path), edition, work / "manifest.yaml", cwd=tmp_path)
     assert done.returncode == 2, done.stdout + done.stderr
-    assert "--work" in done.stderr and "--no-register" in done.stderr, done.stderr
+    assert "--work" in done.stderr, done.stderr
     assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
 
 
@@ -569,6 +615,9 @@ def test_in_process_promote_needs_a_register_or_a_declaration(work: Path, tmp_pa
 
 
 def test_promote_with_no_register_declared(work: Path, tmp_path: Path) -> None:
+    """A run that kept no register declares it; no register may lie under or beside the
+    folders involved, so the template's register is removed first."""
+    (work / "clarifications.md").unlink()
     edition = make_edition(tmp_path, "edition", "v1")
     staging = make_edition(tmp_path, "staging", "v2")
     done = promote_cli(staging, edition, work / "manifest.yaml", "--no-register")
@@ -1272,7 +1321,10 @@ def test_binary_files_need_no_scan_when_nothing_is_private(tmp_path: Path) -> No
     out = make_edition(tmp_path, "out", "public")
     (out / "figure.png").write_bytes(PNG)
     res = records.scan_private(out, None, [])
-    assert res.errors == [] and res.not_run == []
+    # Nothing private to look for, so the image is not read; the missing register is
+    # what is not run (N2).
+    assert res.errors == []
+    assert [n.split(":")[0] for n in res.not_run] == ["no register located"], res.not_run
 
 
 def minimal_pdf(text: str) -> bytes:
