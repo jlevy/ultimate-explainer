@@ -1,0 +1,25 @@
+# Edition config for build.py and check.py. Paths are relative to this file.
+slug: paper-slug                      # lowercase-hyphenated; the explainer file stem
+title: How the Paper Solves Its Problem
+edition: '0.1'                        # bump for substantive revisions only
+source_revision: 0123456789abcdef     # the original's commit, version, or edition
+published: December 2, 2026           # plain publication date
+published_url: null                   # set to the live edition URL to keep cross-view links in PDFs
+base_path: /                          # project base path for staging, such as /repo/paper-slug/
+noindex: false                        # true for an unlisted edition (still public)
+records: work                         # working records for generated views and data
+faq_enabled: true                     # false omits the FAQ tab, page, Markdown, and data
+credits_html: >-
+  <p>Paper by <a href="https://example.com/author">The Author</a>. Explainer written by
+  the named models with human oversight by the named person.</p>
+views:
+  - { id: explainer, label: Explainer, source: paper-slug.md, pdf: true }
+  - { id: review, label: Review, source: paper-slug-review.md }
+  - { id: glossary, label: Glossary, kind: glossary, from_records: true, source: glossary.md }
+  - { id: faq, label: FAQ, kind: faq, from_records: true, source: faq.md }
+  - { id: crosswalk, label: Crosswalk, source: paper-slug-crosswalk.md }
+static: [figures]
+data:
+  - path: work/glossary.yaml
+    approved: true                    # only approved, reader-safe records are published
+    description: Cited glossary records

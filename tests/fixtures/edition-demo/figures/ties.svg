@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" role="img" aria-label="b(1) then b(3), in input order">
+  <rect x="10" y="15" width="60" height="30" fill="none" stroke="currentColor"/>
+  <text x="40" y="35" text-anchor="middle" font-size="14">b(1)</text>
+  <rect x="90" y="15" width="60" height="30" fill="none" stroke="currentColor"/>
+  <text x="120" y="35" text-anchor="middle" font-size="14">b(3)</text>
+  <text x="200" y="35" text-anchor="middle" font-size="12">input order</text>
+</svg>

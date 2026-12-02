@@ -1,0 +1,271 @@
+"""
+Local edition build and checks with KPress: tabbed views, Markdown, PDF, data, FAQ
+opt-out, private-data absence, and staging at a project base path.
+
+PDF and browser tests need Chromium. They use `UE_CHROMIUM` or the preinstalled
+Playwright Chromium and skip when neither is available.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from ruamel.yaml import YAML
+
+REPO = Path(__file__).resolve().parents[1]
+EDITIONS = REPO / "skills" / "ultimate-explainer" / "assets" / "editions"
+DEMO = REPO / "tests" / "fixtures" / "edition-demo"
+WORK = REPO / "skills" / "ultimate-explainer" / "assets" / "work"
+sys.path.insert(0, str(EDITIONS))
+
+import build  # noqa: E402
+import check  # noqa: E402
+
+sys.path.insert(0, str(EDITIONS.parent / "scripts"))
+import records  # noqa: E402
+
+CHROMIUM = os.environ.get("UE_CHROMIUM") or next(
+    (p for p in ("/opt/pw-browsers/chromium",) if Path(p).exists()), None
+)
+needs_chromium = pytest.mark.skipif(
+    CHROMIUM is None, reason="no Chromium for PDF and browser checks"
+)
+
+yaml = YAML()
+
+
+def config(tmp_path: Path, **changes: Any) -> Path:
+    """A copy of the demo edition config with changes, beside the demo's sources."""
+    doc = yaml.load((DEMO / "edition.yaml").read_text(encoding="utf-8"))
+    doc.update(changes)
+    path = DEMO / f".test-{tmp_path.name}.yaml"
+    with path.open("w", encoding="utf-8") as f:
+        yaml.dump(doc, f)
+    return path
+
+
+@pytest.fixture
+def cfg_path(tmp_path: Path) -> Iterator[Callable[..., Path]]:
+    paths: list[Path] = []
+
+    def make(**changes: Any) -> Path:
+        p = config(tmp_path, **changes)
+        paths.append(p)
+        return p
+
+    yield make
+    for p in paths:
+        p.unlink(missing_ok=True)
+
+
+def static_errors(cfg: Path, out: Path) -> list[str]:
+    return check.check_static(check.load_config(cfg), out).errors
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    out = tmp_path_factory.mktemp("edition") / "out"
+    build.build(DEMO / "edition.yaml", out, pdf=CHROMIUM is not None, chromium=CHROMIUM)
+    return out
+
+
+def test_build_produces_every_view_and_format(built: Path) -> None:
+    for name in (
+        "index.html",
+        "demo-sort-ordering.html",
+        "demo-sort-ordering.md",
+        "demo-sort-ordering-review.html",
+        "glossary.html",
+        "glossary.md",
+        "faq.html",
+        "faq.md",
+        "data/index.md",
+        "data/glossary.yaml",
+        "figures/ties.svg",
+        "build.json",
+        "_kpress/licenses/source.txt",
+    ):
+        assert (built / name).is_file(), name
+
+
+def test_static_checks_pass(built: Path) -> None:
+    cfg = DEMO / "edition.yaml"
+    if CHROMIUM is None:
+        pytest.skip("PDF not built without Chromium")
+    assert static_errors(cfg, built) == []
+
+
+def test_private_register_does_not_leak(built: Path) -> None:
+    assert records.scan_private(built, WORK, ["PRIVATE-SENTINEL"]).errors == []
+
+
+def test_generated_glossary_and_faq_keep_stable_anchors(built: Path) -> None:
+    glossary = (built / "glossary.html").read_text(encoding="utf-8")
+    faq = (built / "faq.html").read_text(encoding="utf-8")
+    assert '<a id="stable-sort">' in glossary and '<a id="sort-key">' in glossary
+    assert '<a id="faq-ties">' in faq
+    assert "<strong>Incomplete.</strong>" in faq
+    assert "<strong>stable sort (or order-preserving sort)</strong>" in glossary
+
+
+def test_same_definition_in_glossary_markdown_and_records(built: Path) -> None:
+    md = (built / "glossary.md").read_text(encoding="utf-8")
+    assert (
+        "A **stable sort (or order-preserving sort)** keeps records with equal keys in their input order."
+        in md
+    )
+
+
+def test_links_to_a_disabled_faq_are_refused(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+    cfg = cfg_path(faq_enabled=False)
+    explainer = (DEMO / "demo-sort-ordering.md").read_text(encoding="utf-8")
+    assert "faq.md#faq-ties" in explainer
+    with pytest.raises(build.BuildError, match="disabled view faq.md"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def make_opt_out(tmp_path: Path, cfg_path: Callable[..., Path]) -> tuple[Path, Path]:
+    src = DEMO / "optout-demo.md"
+    src.write_text(
+        "# Opt-Out Demo\n\n## Ties\n\nSee the [glossary](glossary.md#stable-sort).\n",
+        encoding="utf-8",
+    )
+    base_views = [
+        v
+        for v in yaml.load((DEMO / "edition.yaml").read_text(encoding="utf-8"))["views"]
+        if v["id"] not in {"explainer", "review"}
+    ]
+    cfg = cfg_path(
+        faq_enabled=False,
+        slug=src.stem.lower(),
+        views=[{"id": "explainer", "label": "Explainer", "source": src.name}, *base_views],
+    )
+    out = tmp_path / "out"
+    try:
+        build.build(cfg, out, pdf=False, chromium=None)
+    finally:
+        src.unlink()
+    return cfg, out
+
+
+def test_faq_opt_out_build_has_no_faq(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+    cfg, out = make_opt_out(tmp_path, cfg_path)
+    assert not (out / "faq.html").exists() and not (out / "faq.md").exists()
+    assert "faq.html" not in (out / "glossary.html").read_text(encoding="utf-8")
+    assert static_errors(cfg, out) == []
+    (out / "faq.html").write_text("<p>stale</p>", encoding="utf-8")
+    assert any(
+        "faq.html exists although its view is disabled" in e for e in static_errors(cfg, out)
+    )
+
+
+def copy(built: Path, tmp_path: Path) -> Path:
+    out = tmp_path / "out"
+    shutil.copytree(built, out)
+    return out
+
+
+def test_broken_anchor_is_reported(built: Path, tmp_path: Path) -> None:
+    out = copy(built, tmp_path)
+    page = out / "demo-sort-ordering.html"
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(
+            "glossary.html#stable-sort", "glossary.html#unstable"
+        ),
+        encoding="utf-8",
+    )
+    assert any(
+        "glossary.html#unstable points to a missing anchor" in e
+        for e in static_errors(DEMO / "edition.yaml", out)
+    )
+
+
+def test_root_absolute_url_is_reported(built: Path, tmp_path: Path) -> None:
+    out = copy(built, tmp_path)
+    page = out / "glossary.html"
+    page.write_text(
+        page.read_text(encoding="utf-8").replace('href="edition.css"', 'href="/edition.css"'),
+        encoding="utf-8",
+    )
+    assert any(
+        "root-absolute URL /edition.css" in e for e in static_errors(DEMO / "edition.yaml", out)
+    )
+
+
+def test_missing_markdown_and_tampered_file_are_reported(built: Path, tmp_path: Path) -> None:
+    out = copy(built, tmp_path)
+    (out / "demo-sort-ordering-review.md").unlink()
+    (out / "edition.css").write_text("/* changed */", encoding="utf-8")
+    found = static_errors(DEMO / "edition.yaml", out)
+    assert any("demo-sort-ordering-review.md is missing" in e for e in found)
+    assert any("digest does not match edition.css" in e for e in found)
+
+
+def test_unapproved_data_is_refused(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+    cfg = cfg_path(data=[{"path": "../../../skills/ultimate-explainer/assets/work/claims.yaml"}])
+    with pytest.raises(build.BuildError, match="not approved"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def test_private_register_cannot_be_published(
+    tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    cfg = cfg_path(
+        data=[
+            {
+                "path": "../../../skills/ultimate-explainer/assets/work/clarifications.md",
+                "approved": True,
+            }
+        ]
+    )
+    with pytest.raises(build.BuildError, match="private"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+@needs_chromium
+def test_pdf_has_clickable_external_links_and_no_private_origin(built: Path) -> None:
+    assert check.check_pdf(built / "demo-sort-ordering.pdf", built / "demo-sort-ordering.md") == []
+
+
+@needs_chromium
+def test_pdf_missing_annotation_is_reported(built: Path, tmp_path: Path) -> None:
+    md = tmp_path / "with-extra.md"
+    md.write_text(
+        (built / "demo-sort-ordering.md").read_text(encoding="utf-8")
+        + "\n[More](https://example.org/not-in-pdf)\n",
+        encoding="utf-8",
+    )
+    problems = check.check_pdf(built / "demo-sort-ordering.pdf", md)
+    assert problems == [
+        "demo-sort-ordering.pdf: no clickable link annotation for https://example.org/not-in-pdf"
+    ]
+
+
+@needs_chromium
+def test_browser_checks_at_project_base_path(built: Path, cfg_path: Callable[..., Path]) -> None:
+    cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
+    res = check.check_browser(cfg, built, CHROMIUM, None)
+    assert res.errors == []
+
+
+@needs_chromium
+def test_browser_catches_request_outside_base_path(
+    built: Path, tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    out = copy(built, tmp_path)
+    page = out / "demo-sort-ordering-review.html"
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(
+            "</article>", '<img src="/logo.svg" alt="logo"></article>', 1
+        ),
+        encoding="utf-8",
+    )
+    cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
+    res = check.check_browser(cfg, out, CHROMIUM, None)
+    assert any("request outside the base path: /logo.svg" in e for e in res.errors)

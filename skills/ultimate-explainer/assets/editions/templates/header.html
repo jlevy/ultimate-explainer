@@ -1,0 +1,20 @@
+<div class="edition-header">
+  <nav class="edition-tabs" aria-label="Reading views">
+    {%- for view in views %}
+    {%- if view.id == current.id %}
+    <a href="{{ view.html }}" aria-current="page">{{ view.label }}</a>
+    {%- else %}
+    <a href="{{ view.html }}">{{ view.label }}</a>
+    {%- endif %}
+    {%- endfor %}
+  </nav>
+  <nav class="edition-formats" aria-label="Formats">
+    {%- if pdf %}
+    <a href="{{ pdf }}">PDF</a>
+    {%- endif %}
+    <a href="{{ current.markdown }}">Markdown</a>
+    {%- if data_index %}
+    <a href="{{ data_index }}">Data</a>
+    {%- endif %}
+  </nav>
+</div>

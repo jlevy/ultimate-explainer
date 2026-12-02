@@ -1,0 +1,342 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#   "ruamel.yaml==0.19.1",
+#   "markdown-it-py==4.3.0",
+#   "pypdf==7.1.0",
+#   "playwright==1.65.2",
+# ]
+# ///
+"""
+Check a built edition before promotion.
+
+    uv run check.py edition.yaml out/staging --work work/
+    uv run check.py edition.yaml out/staging --work work/ --browser --chromium /path/to/chrome
+
+Static checks: every enabled view has HTML and Markdown, tabs mark exactly the current
+view, relative links and fragments resolve, no root-absolute URLs break a project base
+path, a disabled FAQ leaves no page, tab, Markdown, or data file, `noindex` is present
+when configured, build digests match, PDFs have pages, an outline, and a link
+annotation for every external URL in their Markdown, and no PDF link points at a
+private origin or local file. With `--work`, the private-data scan from
+`../scripts/records.py` runs too.
+
+Browser checks (`--browser`) serve the bundle under `base_path` without a server and
+check each view at phone and wide widths in light and dark themes, with and without
+scripts: no horizontal overflow, visible tabs, no failed requests or console errors,
+and readable content and working anchors with scripts disabled.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import mimetypes
+import re
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any, override
+from urllib.parse import unquote, urlsplit
+
+from ruamel.yaml import YAML
+
+HERE = Path(__file__).resolve().parent
+# Importing the sibling script must not write bytecode into an installed skill.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE.parent / "scripts"))
+import records  # noqa: E402
+
+ORIGIN = "http://edition-check.invalid"
+WIDTHS = (360, 1280)
+PRIVATE_PDF_LINK = re.compile(r"^(file:|https?://(localhost|127\.0\.0\.1|[^/]*\.invalid)(/|:|$))")
+MD_URL = re.compile(r"\]\((https?://[^)\s]+)\)")
+
+_yaml = YAML(typ="safe")
+
+
+class Page(HTMLParser):
+    """Collect ids, links, resource references, and nav state from one HTML page."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids: set[str] = set()
+        self.refs: list[str] = []
+        self.tabs: list[tuple[str, bool]] = []
+        self.formats: list[str] = []
+        self.robots: list[str] = []
+        self._nav: str | None = None
+
+    @override
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        a = {k: v or "" for k, v in attrs}
+        if "id" in a:
+            self.ids.add(a["id"])
+        if tag == "a" and "name" in a:
+            self.ids.add(a["name"])
+        if tag == "nav" and "edition-tabs" in a.get("class", ""):
+            self._nav = "tabs"
+        elif tag == "nav" and "edition-formats" in a.get("class", ""):
+            self._nav = "formats"
+        if tag == "meta" and a.get("name") == "robots":
+            self.robots.append(a.get("content", ""))
+        for attr in ("href", "src"):
+            if attr in a and tag in {"a", "link", "img", "script", "source"}:
+                self.refs.append(a[attr])
+        if tag == "a" and self._nav == "tabs":
+            self.tabs.append((a.get("href", ""), a.get("aria-current") == "page"))
+        elif tag == "a" and self._nav == "formats":
+            self.formats.append(a.get("href", ""))
+
+    @override
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "nav":
+            self._nav = None
+
+
+def parse(path: Path) -> Page:
+    p = Page()
+    p.feed(path.read_text(encoding="utf-8"))
+    return p
+
+
+def load_config(path: Path) -> dict[str, Any]:
+    cfg = _yaml.load(path.read_text(encoding="utf-8"))
+    cfg["_root"] = path.parent
+    return cfg
+
+
+def enabled_views(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    faq = cfg.get("faq_enabled", True)
+    views = []
+    for v in cfg["views"]:
+        if v.get("kind") == "faq" and not faq:
+            continue
+        stem = Path(v.get("source") or f"{cfg['slug']}-{v['id']}.md").stem
+        views.append({**v, "stem": stem})
+    return views
+
+
+def disabled_stems(cfg: dict[str, Any]) -> set[str]:
+    on = {v["stem"] for v in enabled_views(cfg)}
+    return {Path(v.get("source") or f"{cfg['slug']}-{v['id']}.md").stem for v in cfg["views"]} - on
+
+
+def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
+    res = records.Result()
+    views = enabled_views(cfg)
+    pages = {f"{v['stem']}.html" for v in views}
+    parsed: dict[str, Page] = {}
+    for v in views:
+        for ext in ("html", "md"):
+            if not (out / f"{v['stem']}.{ext}").is_file():
+                res.error(f"{v['stem']}.{ext} is missing")
+    for html in sorted(out.rglob("*.html")):
+        parsed[html.relative_to(out).as_posix()] = parse(html)
+
+    for name in sorted(pages & parsed.keys()):
+        page = parsed[name]
+        hrefs = [h for h, _ in page.tabs]
+        current = [h for h, cur in page.tabs if cur]
+        if set(hrefs) != pages:
+            res.error(
+                f"{name}: tabs {sorted(hrefs)} do not match the enabled views {sorted(pages)}"
+            )
+        if current != [name]:
+            res.error(
+                f"{name}: exactly one tab must be current and it must be this page (found {current})"
+            )
+        md = name.removesuffix(".html") + ".md"
+        if md not in page.formats:
+            res.error(f"{name}: the Markdown format link should point to {md}")
+        if cfg.get("noindex") and "noindex" not in " ".join(page.robots):
+            res.error(f"{name}: missing robots noindex")
+
+    for name, page in parsed.items():
+        base = (out / name).parent
+        for ref in page.refs:
+            if re.match(r"^[a-z][a-z0-9+.-]*:", ref) or ref.startswith("//"):
+                continue
+            if ref.startswith("/"):
+                res.error(f"{name}: root-absolute URL {ref} breaks under a project base path")
+                continue
+            path_part, _, frag = ref.partition("#")
+            target = (base / unquote(path_part)).resolve() if path_part else (out / name).resolve()
+            if not target.is_relative_to(out.resolve()):
+                res.error(f"{name}: {ref} leaves the edition")
+            elif not target.exists():
+                res.error(f"{name}: {ref} points to a missing file")
+            elif frag and target.suffix == ".html":
+                key = target.relative_to(out.resolve()).as_posix()
+                if key in parsed and unquote(frag) not in parsed[key].ids:
+                    res.error(f"{name}: {ref} points to a missing anchor")
+
+    for stem in disabled_stems(cfg):
+        for leftover in (f"{stem}.html", f"{stem}.md", f"data/{stem}.yaml"):
+            if (out / leftover).exists():
+                res.error(f"{leftover} exists although its view is disabled")
+        for name, page in parsed.items():
+            if any(r.split("#")[0] in {f"{stem}.html", f"{stem}.md"} for r in page.refs):
+                res.error(f"{name}: links to the disabled view {stem}")
+    if not cfg.get("faq_enabled", True) and (out / "data" / "faq.yaml").exists():
+        res.error("data/faq.yaml is published although the FAQ is disabled")
+
+    build = out / "build.json"
+    if build.is_file():
+        record = json.loads(build.read_text(encoding="utf-8"))
+        for rel, digest in record["files"].items():
+            p = out / rel
+            if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != digest:
+                res.error(f"build.json digest does not match {rel}")
+    else:
+        res.error("build.json is missing")
+
+    for v in views:
+        if v.get("pdf"):
+            res.errors.extend(check_pdf(out / f"{v['stem']}.pdf", out / f"{v['stem']}.md"))
+    return res
+
+
+def check_pdf(pdf: Path, markdown: Path) -> list[str]:
+    from pypdf import PdfReader
+
+    if not pdf.is_file():
+        return [f"{pdf.name} is missing"]
+    reader = PdfReader(pdf)
+    problems: list[str] = []
+    if not reader.pages:
+        problems.append(f"{pdf.name} has no pages")
+    if not reader.outline:
+        problems.append(f"{pdf.name} has no outline")
+    uris: set[str] = set()
+    for page in reader.pages:
+        for annot in page.get("/Annots") or []:
+            action = annot.get_object().get("/A") or {}
+            if "/URI" in action:
+                uris.add(str(action["/URI"]))
+    for uri in sorted(uris):
+        if PRIVATE_PDF_LINK.match(uri):
+            problems.append(f"{pdf.name}: link {uri} points at a private origin or local file")
+    if markdown.is_file():
+        for url in sorted(set(MD_URL.findall(markdown.read_text(encoding="utf-8")))):
+            if url not in uris:
+                problems.append(f"{pdf.name}: no clickable link annotation for {url}")
+    return problems
+
+
+def check_browser(
+    cfg: dict[str, Any], out: Path, chromium: str | None, shots: Path | None
+) -> records.Result:
+    from playwright.sync_api import sync_playwright
+
+    res = records.Result()
+    base = "/" + str(cfg.get("base_path", "/")).strip("/") + "/"
+    base = "/" if base == "//" else base
+    root = out.resolve()
+    failures: list[str] = []
+
+    def serve(route: Any) -> None:
+        url = urlsplit(route.request.url)
+        path = unquote(url.path)
+        if f"{url.scheme}://{url.netloc}" != ORIGIN:
+            failures.append(f"external request {route.request.url}")
+            route.abort()
+            return
+        if not path.startswith(base):
+            failures.append(f"request outside the base path: {path}")
+            route.fulfill(status=404)
+            return
+        target = (root / path[len(base) :]).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            failures.append(f"missing file: {path}")
+            route.fulfill(status=404)
+            return
+        route.fulfill(
+            path=target, content_type=mimetypes.guess_type(target)[0] or "application/octet-stream"
+        )
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=chromium) if chromium else pw.chromium.launch()
+        try:
+            for v in enabled_views(cfg):
+                name = f"{v['stem']}.html"
+                for width in WIDTHS:
+                    for scheme in ("light", "dark"):
+                        for scripts in (True, False):
+                            ctx = browser.new_context(
+                                viewport={"width": width, "height": 900},
+                                color_scheme=scheme,
+                                java_script_enabled=scripts,
+                            )
+                            page = ctx.new_page()
+                            errors: list[str] = []
+                            page.on(
+                                "console",
+                                lambda m, errs=errors: (
+                                    errs.append(m.text) if m.type == "error" else None
+                                ),
+                            )
+                            page.on("pageerror", lambda e, errs=errors: errs.append(str(e)))
+                            page.route("**/*", serve)
+                            label = f"{name} {width}px {scheme}{'' if scripts else ' no-script'}"
+                            page.goto(f"{ORIGIN}{base}{name}", wait_until="load")
+                            # Let KPress finish its 0.3s drawer transition on narrow viewports.
+                            page.wait_for_timeout(500)
+                            state = page.evaluate(
+                                """() => {
+                                  const tabs = document.querySelector('.edition-tabs');
+                                  const rect = tabs ? tabs.getBoundingClientRect() : null;
+                                  const article = document.querySelector('article');
+                                  return {
+                                    overflow: document.scrollingElement.scrollWidth - window.innerWidth,
+                                    tabsVisible: !!rect && rect.width > 0 && rect.right <= window.innerWidth + 1,
+                                    text: article ? article.innerText.trim().length : 0,
+                                  };
+                                }"""
+                            )
+                            if state["overflow"] > 1:
+                                res.error(f"{label}: horizontal overflow of {state['overflow']}px")
+                            if not state["tabsVisible"]:
+                                res.error(f"{label}: view tabs are not fully visible")
+                            if state["text"] < 20:
+                                res.error(f"{label}: article text is not readable")
+                            for e in errors:
+                                res.error(f"{label}: console error {e}")
+                            if shots is not None and scripts:
+                                shots.mkdir(parents=True, exist_ok=True)
+                                page.screenshot(path=shots / f"{v['stem']}-{width}-{scheme}.png")
+                            ctx.close()
+        finally:
+            browser.close()
+    for f in sorted(set(failures)):
+        res.error(f"browser: {f}")
+    return res
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("config", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--work", type=Path, help="working records, for the private-data scan")
+    parser.add_argument("--sentinel", action="append", help="extra private string; repeatable")
+    parser.add_argument(
+        "--browser", action="store_true", help="also run layout and no-script checks"
+    )
+    parser.add_argument("--chromium", help="Chromium executable for browser checks")
+    parser.add_argument("--screenshots", type=Path, help="write screenshots here")
+    args = parser.parse_args(argv)
+    cfg = load_config(args.config)
+    res = check_static(cfg, args.out)
+    if args.work:
+        scan = records.scan_private(args.out, args.work, args.sentinel or [])
+        res.errors.extend(scan.errors)
+        res.not_run.extend(scan.not_run)
+    if args.browser:
+        b = check_browser(cfg, args.out, args.chromium, args.screenshots)
+        res.errors.extend(b.errors)
+    return res.report(f"edition checks for {args.out}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

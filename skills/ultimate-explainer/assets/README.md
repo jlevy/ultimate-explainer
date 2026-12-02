@@ -140,6 +140,29 @@ The replaced edition is kept as `<edition>.previous`:
 uv run scripts/records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/ --records work/
 ```
 
+## Build and Check Local Editions
+
+[`editions/build.py`](editions/build.py) renders each view with KPress 0.3.13 into a
+fresh directory: one HTML page per view in a shared tabbed shell, the authored Markdown,
+a PDF for views marked `pdf: true`, approved data downloads with an index, and
+`build.json` with file digests.
+It generates the Glossary and FAQ views from `glossary.yaml` and `faq.yaml` with stable
+`<a id>` anchors, so a reworded heading keeps its links.
+Copy [`editions/edition.example.yaml`](editions/edition.example.yaml) to start a config.
+
+```bash
+uv run editions/build.py edition.yaml --out out/staging --pdf
+uv run editions/check.py edition.yaml out/staging --work work/ --browser
+uv run scripts/records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/
+```
+
+PDF printing and browser checks need Chromium; pass `--chromium PATH` to use an
+installed browser. [`editions/check.py`](editions/check.py) checks tabs, links and
+anchors, root-absolute URLs that would break a project base path, FAQ opt-out,
+`noindex`, digests, PDF outline and link annotations, and private data.
+With `--browser` it serves the bundle under `base_path` and checks phone and wide
+layouts in both themes, with and without scripts.
+
 <!-- This document follows common-doc-guidelines.md.
 See github.com/jlevy/practical-prose and review guidelines before editing.
 -->

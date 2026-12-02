@@ -239,8 +239,19 @@ The
 [Squares publication profile](../skills/ultimate-explainer/references/publication-profile.md)
 is one option for technical papers; a host project can use its own design system.
 
-The edition checks cover deep links and PDF link annotations, phone and wide layouts,
-both themes, script-free fallbacks, and the absence of private data.
+The packaged
+[`editions/build.py`](../skills/ultimate-explainer/assets/editions/build.py) implements
+this with KPress 0.3.13’s typed `render_page` API, keeping generated markup in Jinja
+templates and styling in one stylesheet of public `--kpress-*` tokens.
+It generates the Glossary and FAQ views from their records with stable `<a id>` anchors.
+Before printing, it rewrites links to other views to the published edition, or unwraps
+them when none is configured, so a PDF never carries a private origin or local path.
+
+[`editions/check.py`](../skills/ultimate-explainer/assets/editions/check.py) covers deep
+links, root-absolute URLs that would break a project base path, PDF outline and link
+annotations, build digests, and the absence of private data.
+With `--browser` it serves the bundle under the configured base path and checks phone
+and wide layouts, both themes, and script-free reading.
 When the FAQ is disabled, its tab, Markdown output, and public records are omitted.
 Each optional renderer feature must add zero bytes and zero requests to pages that do
 not use it.
@@ -315,6 +326,7 @@ guide, and a Lean-only Lake project whose recorded `#print axioms` output came f
 | Checker behavior, including rejection of a partial bundle with a missing reference | [tests/test_bundle.py](../tests/test_bundle.py) |
 | Contracts and cross-record rules on every template and fixture, with one seeded defect per rule, transitive invalidation, failed-rebuild recovery, and private-data sentinels | [tests/test_records.py](../tests/test_records.py) |
 | Paper 1 locators, labels, and equation fidelity; software intended, implemented, and observed behavior; Lean replay and revision | [tests/test_fixtures.py](../tests/test_fixtures.py) |
+| Edition build, tabs, anchors, FAQ opt-out, refused private or unapproved data, PDF annotations, and staging at a project base path | [tests/test_editions.py](../tests/test_editions.py) |
 | Python lint, types, spelling, and Markdown format | `make lint-check` |
 
 Release evidence keeps four kinds of result separate: deterministic tool and fixture

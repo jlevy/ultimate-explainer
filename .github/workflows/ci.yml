@@ -12,12 +12,14 @@ env:
   # Use only the checked-in resolution policy (uv.toml) and the 14-day cool-off.
   UV_CONFIG_FILE: uv.toml
   UV_EXCLUDE_NEWER: "14 days"
+  # PDF and browser tests use the runner image's Chrome rather than a CDN download.
+  UE_CHROMIUM: /usr/bin/google-chrome
 
 jobs:
   check:
     strategy:
       matrix:
-        python-version: ["3.11", "3.13"]
+        python-version: ["3.12", "3.13"]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
