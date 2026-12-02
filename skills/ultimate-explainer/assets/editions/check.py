@@ -374,6 +374,11 @@ def check_browser(
                             )
                             page = ctx.new_page()
                             errors: list[str] = []
+                            # Record console errors (not warnings or logs) and uncaught
+                            # exceptions. The `errs=errors` default binds this iteration's
+                            # list when the listener is made; a closure would look up
+                            # `errors` when an event fires, after the loop may have moved
+                            # on to the next context's list (ruff B023).
                             page.on(
                                 "console",
                                 lambda m, errs=errors: (
