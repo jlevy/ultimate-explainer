@@ -5,7 +5,7 @@ title: "Pilot 3: homotopical-encryption explainer as live test of the skill, upd
 kind: feature
 status: in_progress
 priority: 2
-version: 26
+version: 28
 delegate: claude-code@vm
 labels: []
 dependencies: []
@@ -34,10 +34,12 @@ child_order_hints:
   - is-01m8ttqzxn6686c70x8bz1p52j
   - is-01m8ttr0730kjg4nbc11pkaszb
   - is-01m8ttr0fxxt4990jf20kt7yqj
+  - is-01m8tv83ht6v7zdjahdbq6n3jc
+  - is-01m8tv83vm3g42m0cmdws1jy5k
 hold: null
 hold_until: null
 created_at: 2026-12-02T06:36:49.706Z
-updated_at: 2026-12-02T07:33:14.877Z
+updated_at: 2026-12-02T07:42:02.612Z
 started_at: 2026-12-02T06:59:50.975Z
 ---
 Use the existing homotopical-encryption exploration in jlevy/thinking (explorations/homotopical-encryption, with explainer, review, Lean crosswalk, glossary, figures, and KPress web editions) as a real adopter test of the ultimate-explainer skill while the skill is still being filled in. Run the skill's recipes against those sources, update the exploration's outputs from the skill rather than by hand, and feed every friction point back as a skill or contract fix. This is a live exercise, not a frozen fixture: the paper1-slice fixture under tests/fixtures stays the hermetic version. Record sources, commands, checks, limits, and edition IDs the way Layer 4 requires. Note: jlevy/thinking is attached read-only in the implementing session, so changes there need separate push authorization.
