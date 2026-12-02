@@ -140,6 +140,69 @@ The replaced edition is kept as `<edition>.previous`:
 uv run scripts/records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/ --records work/
 ```
 
+Promote a KPress edition with `editions/check.py --promote` instead (see below), which
+also takes `--manifest`. Only `check.py` can verify KPress’s binary fonts against the
+installed package, so the standalone command above refuses any edition that ships them
+whenever a register or sentinel is in scope.
+Use it for editions without renderer binaries.
+
+## Build and Check Local Editions
+
+[`editions/build.py`](editions/build.py) renders each view with KPress 0.3.13 into a
+fresh directory: one HTML page per view in a shared tabbed shell, the authored Markdown,
+a PDF for views marked `pdf: true`, approved data downloads with an index, and
+`build.json` with file digests.
+It generates the Glossary and FAQ views from `glossary.yaml` and `faq.yaml`, and each
+term or question heading carries its record ID as its `<h3 id>`, so a reworded heading
+keeps its links.
+Copy [`editions/edition.example.yaml`](editions/edition.example.yaml) to
+start a config.
+
+```bash
+uv run editions/build.py edition.yaml --out out/staging --pdf
+uv run editions/check.py edition.yaml out/staging --browser --promote out/edition
+```
+
+PDF printing and browser checks need Chromium; pass `--chromium PATH` to use an
+installed browser. [`editions/check.py`](editions/check.py) checks tabs, links and
+anchors, root-absolute URLs that would break a project base path, FAQ opt-out,
+`noindex`, digests, PDF outline and link annotations, and private data.
+With `--browser` it serves the bundle under `base_path` and checks phone and wide
+layouts in both themes, with and without scripts, with reduced motion; a no-script deep
+link to each view’s last heading must land, once scrolling stops, with the heading
+displayed, in view, and uncovered.
+If it misses at first and lands only when the link is followed again on the settled
+page, the check passes with a warning, so a misplaced first landing stays visible.
+
+The private-data scan always runs, against the run’s register in `--work` if given, else
+in the config’s `records` directory, and for the `--sentinel` strings.
+The config’s `records` directory holds the public records, whose identifiers the
+register may name; a register there is scanned too, so with `--work` naming another
+register, both are scanned.
+A quote the register declares may come from those records or from an authored view
+source; the FAQ, the glossary, and approved data files are output to scan, never a
+source of public text.
+When the records live in a public repository, keep the register outside it and pass it
+with `--work`:
+
+```bash
+uv run editions/check.py edition.yaml out/staging --work private/ --browser --promote out/edition
+```
+
+Without a register, promotion is an error and a check without `--promote` is not run
+(exit 3). Only a run that never kept a register declares `register: none` in
+`edition.yaml`, and the declaration is refused when a register, by name or by its
+contract header, sits under or beside the config’s folder or the records folder.
+With `--promote`, the command copies the output beside the edition, scans that copy and
+checks its `build.json` digests, and renames it into place, so the published bytes are
+exactly the bytes checked.
+KPress’s fonts under `_kpress/` cannot be read as text, so such a file is exempt only
+when its bytes match a file the installed KPress ships and that KPress is the release
+`build.json` records.
+The exemption fails closed: a changed or unknown file, or a missing or different KPress,
+leaves the file not run, which blocks promotion, and text files there are scanned like
+any other.
+
 <!-- This document follows common-doc-guidelines.md.
 See github.com/jlevy/practical-prose and review guidelines before editing.
 -->

@@ -3,6 +3,15 @@
 LICENSE
 SKILL.md
 assets/README.md
+assets/editions/build.py
+assets/editions/check.py
+assets/editions/edition.css
+assets/editions/edition.example.yaml
+assets/editions/print-links.js
+assets/editions/templates/footer.html
+assets/editions/templates/head.html
+assets/editions/templates/header.html
+assets/editions/templates/redirect.html
 assets/scripts/records.py
 assets/work/citation-checks.yaml
 assets/work/claims.yaml

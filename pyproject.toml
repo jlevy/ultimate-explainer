@@ -10,7 +10,7 @@ authors = [{ name = "Joshua Levy" }]
 readme = "README.md"
 # Code is MIT; the skill instructions and other prose are CC BY 4.0 (see LICENSE).
 license = "MIT"
-requires-python = ">=3.11,<4.0"
+requires-python = ">=3.12,<4.0"
 dependencies = []
 
 [project.urls]
@@ -28,6 +28,8 @@ dev = [
     "lefthook>=2.0.0",
     # First-party (github.com/jlevy), pinned exactly under the exemption in uv.toml.
     "softschema==0.11.0",
+    "kpress[pdf]==0.3.13",
+    "pypdf>=6.0",
     # Used directly by tests and the packaged records.py script.
     "ruamel-yaml>=0.18",
     "markdown-it-py>=3.0",
@@ -67,11 +69,11 @@ ignore = [
 ]
 
 [tool.basedpyright]
-include = ["tests", "devtools", "skills/ultimate-explainer/assets/scripts"]
+include = ["tests", "devtools", "skills/ultimate-explainer/assets/scripts", "skills/ultimate-explainer/assets/editions"]
 exclude = ["tests/fixtures"]
 # Maintainer scripts run standalone (python3 tests/check_bundle.py), so tests import
 # them by path rather than as a package.
-extraPaths = ["tests", "tests/tools", "skills/ultimate-explainer/assets/scripts"]
+extraPaths = ["tests", "tests/tools", "skills/ultimate-explainer/assets/scripts", "skills/ultimate-explainer/assets/editions"]
 reportImplicitRelativeImport = false
 reportIgnoreCommentWithoutRule = false
 reportUnnecessaryTypeIgnoreComment = false

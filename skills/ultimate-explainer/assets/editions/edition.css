@@ -1,0 +1,69 @@
+/*
+ * Reading-edition chrome for Ultimate Explainer views, after the Squares publication
+ * profile: ordinary links styled as tabs with the current view marked, a separate
+ * format row, square-cornered labels, and a narrower print measure.
+ * Uses only public --kpress-* tokens; adjust to the host design system.
+ */
+.edition-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.25rem;
+  font-family: var(--kpress-font-sans, system-ui, sans-serif);
+  font-size: 0.9rem;
+}
+.edition-tabs,
+.edition-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+.edition-tabs a,
+.edition-formats a {
+  padding: 0.15rem 0.1rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.edition-tabs a[aria-current="page"] {
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+.edition-formats a {
+  border: 1px solid currentColor;
+  border-radius: 0;
+  padding: 0.05rem 0.45rem;
+}
+.edition-status {
+  font-family: var(--kpress-font-sans, system-ui, sans-serif);
+  font-weight: 650;
+}
+.edition-credits {
+  margin-top: 3rem;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+@media print {
+  /* KPress 0.3.13 locks html and body to the viewport for its scrolling shell; without
+     this, Chromium prints only the first page of a standalone page. */
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+  }
+  .edition-header nav.edition-tabs,
+  .edition-formats {
+    display: none;
+  }
+  @page {
+    size: Letter;
+    margin: 0.9in 1.25in;
+  }
+  .kpress-prose h2 {
+    font-size: 16.2pt;
+  }
+}

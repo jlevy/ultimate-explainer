@@ -1,0 +1,7 @@
+<div class="edition-credits">
+  <p>{{ title }} · Edition {{ edition }} · Source revision <code>{{ source_revision_short }}</code>{% if published %} · {{ published }}{% endif %}</p>
+  {%- if credits_html %}
+  {{ credits_html }}
+  {%- endif %}
+  <p>Built with <a href="https://github.com/jlevy/kpress">KPress</a> {{ kpress_version }} and the <a href="https://github.com/jlevy/ultimate-explainer">Ultimate Explainer</a> skill, following <a href="https://github.com/jlevy/practical-prose">Practical Prose</a>.</p>
+</div>
