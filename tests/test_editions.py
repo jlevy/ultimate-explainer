@@ -264,6 +264,43 @@ def test_private_register_cannot_be_published(
         build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
 
 
+def test_private_register_cannot_be_published_under_another_name(
+    tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    cfg = cfg_path(
+        data=[
+            {
+                "path": "../../../skills/ultimate-explainer/assets/work/clarifications.md",
+                "approved": True,
+                "publish_as": "notes.md",
+            }
+        ]
+    )
+    with pytest.raises(build.BuildError, match="private"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def test_renamed_copy_of_the_private_register_cannot_be_published(
+    tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    notes = tmp_path / "notes.md"
+    shutil.copyfile(WORK / "clarifications.md", notes)
+    cfg = cfg_path(data=[{"path": str(notes), "approved": True}])
+    with pytest.raises(build.BuildError, match="private"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def test_static_folder_cannot_carry_the_private_register(
+    tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    extras = tmp_path / "extras"
+    extras.mkdir()
+    shutil.copyfile(WORK / "clarifications.md", extras / "open-questions.md")
+    cfg = cfg_path(static=["figures", str(extras)])
+    with pytest.raises(build.BuildError, match="private"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
 @needs_chromium
 def test_pdf_has_clickable_external_links_and_no_private_origin(built: Path) -> None:
     assert check.check_pdf(built / "demo-sort-ordering.pdf", built / "demo-sort-ordering.md") == []

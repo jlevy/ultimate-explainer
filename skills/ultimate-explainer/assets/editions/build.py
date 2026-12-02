@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import json
 import mimetypes
+import os
 import re
 import shutil
 import sys
@@ -418,6 +419,41 @@ def output_name(value: str, what: str) -> str:
     return name
 
 
+REGISTER_NAME = "clarifications.md"
+REGISTER_CONTRACT = re.compile(
+    r"(?m)^\s*contract:\s*['\"]?ultimate_explainer:ClarificationRegister/"
+)
+
+
+def is_private_register(src: Path) -> bool:
+    """Whether a source file is the private clarification register or a copy of it.
+
+    Judged by the source, never by the name it would be published under: the file
+    (after following links) is named clarifications.md, or its Softschema header
+    declares the register's contract. The header sits at the top, so only the start
+    of the file is read.
+    """
+    if src.resolve().name == REGISTER_NAME:
+        return True
+    with src.open("rb") as f:
+        head = f.read(64 * 1024).decode("utf-8", errors="replace")
+    return bool(REGISTER_CONTRACT.search(head))
+
+
+def refuse_private_register(src: Path, what: str) -> None:
+    # Follow linked folders, because copytree copies what they point to.
+    files = (
+        sorted(Path(d) / f for d, _, names in os.walk(src, followlinks=True) for f in names)
+        if src.is_dir()
+        else [src]
+    )
+    for path in files:
+        if is_private_register(path):
+            raise BuildError(
+                f"{what} {path} is the private clarifications register and cannot be published"
+            )
+
+
 def copy_static(cfg: dict[str, Any], out: Path) -> None:
     """Copy static files and folders by name into the edition root.
 
@@ -435,6 +471,7 @@ def copy_static(cfg: dict[str, Any], out: Path) -> None:
         if name.casefold() in taken:
             raise BuildError(f"static {rel!r} repeats the name {name}")
         taken.add(name.casefold())
+        refuse_private_register(src, "static")
         dest = out / name
         if src.is_dir():
             shutil.copytree(src, dest)
@@ -464,8 +501,7 @@ def copy_data(cfg: dict[str, Any], out: Path) -> None:
         if name.casefold() in taken:
             raise BuildError(f"data file {item['path']} repeats the name data/{name}")
         taken.add(name.casefold())
-        if name == "clarifications.md":
-            raise BuildError("the clarifications register is private and cannot be published")
+        refuse_private_register(root / item["path"], "data file")
         shutil.copyfile(root / item["path"], data / name)
         lines.append(f"| [{name}]({name}) | {item.get('description', '')} |")
     (data / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
