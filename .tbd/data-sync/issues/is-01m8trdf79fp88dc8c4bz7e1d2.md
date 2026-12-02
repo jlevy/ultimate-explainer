@@ -5,7 +5,7 @@ title: "Private-data scan is optional and fails open: --promote without --work p
 kind: bug
 status: in_progress
 priority: 1
-version: 5
+version: 6
 delegate: claude-code@vm
 labels: []
 dependencies:
@@ -15,7 +15,7 @@ parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
 created_at: 2026-12-02T06:52:32.360Z
-updated_at: 2026-12-02T07:26:40.220Z
+updated_at: 2026-12-02T07:51:30.076Z
 started_at: 2026-12-02T06:59:48.755Z
 ---
 Disposition audit of layers 1-3, finding E1 (blocker). Verified in code at head 769885e:
@@ -30,4 +30,4 @@ This is the worst failure mode the skill has: private clarification text in a pu
 
 ## Notes
 
-Records half DONE on claude/ue-contracts 8ad7dbf: scan_private fails closed per the 7-point contract and promote() always scans. Independently verified with real exit codes: leak in .html and .jsonl caught (exit 1), mistyped --work is an error (exit 1), missing output is an error (exit 1), clean control passes (exit 0). check.py half in progress with the layer-3 writer. Consequence tracked in ue-lfr0: a fail-closed scan marks renderer woff2 fonts not_run, which blocks promotion of every real edition.
+BOTH HALVES DONE. Records side: claude/ue-contracts 8ad7dbf (PR #2). check.py side: f5e4713 on claude/ue-editions (PR #4): the scan always runs, against --work, else the config's records dir, else sentinels only; sentinels are always passed; the misleading 'checks ran here' comment is corrected. Verified with real exit codes on both layers, and the strict xfails were removed once layer 2 merged into layer 3. Close on merge of #2 and #4.
