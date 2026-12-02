@@ -512,6 +512,15 @@ def test_missing_register_message_does_not_suggest_no_register(tmp_path: Path) -
     assert done.returncode == 2 and "--no-register" not in done.stderr, done.stderr
 
 
+def test_no_register_messages_name_the_declaration_used(work: Path, tmp_path: Path) -> None:
+    """A caller that takes the declaration from a config, as check.py does, names it."""
+    out = make_edition(tmp_path, "out", "public")
+    declared = "`register: none` in edition.yaml"
+    res = records.scan_private(out, work, [], no_register=True, declaration=declared)
+    assert any(e.startswith(f"{declared} declares") for e in res.errors), res.errors
+    assert not any("--no-register" in m for m in [*res.errors, *res.warnings]), res
+
+
 @pytest.mark.parametrize("decoy", ["named", "header"])
 def test_no_register_is_refused_beside_a_register(work: Path, tmp_path: Path, decoy: str) -> None:
     """--no-register passed while the register sat in a folder beside the public records

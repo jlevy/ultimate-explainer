@@ -553,6 +553,7 @@ def promote(
     published: Sequence[Path] = (),
     no_register: bool = False,
     near: Sequence[Path] = (),
+    declaration: str = "--no-register",
     exempt: Callable[[Path, tuple[str, ...]], Iterable[str] | None] | None = None,
     verify: Callable[[Path], Iterable[str]] | None = None,
 ) -> Result:
@@ -621,6 +622,7 @@ def promote(
         published=published,
         no_register=no_register,
         near=near,
+        declaration=declaration,
         promoting=True,
     )
     if exempt is not None:
@@ -1339,6 +1341,7 @@ def locate_registers(
     no_register: bool,
     promoting: bool,
     near: Sequence[Path] = (),
+    declaration: str = "--no-register",
 ) -> list[Path]:
     """
     The clarification registers that belong to this run, failing closed.
@@ -1348,8 +1351,8 @@ def locate_registers(
     private", and not run otherwise, so a scan never passes without one. A register in a
     `public` records directory is scanned too, so a register beside the public records is
     never missed. `no_register` is the operator's declaration that the run keeps no
-    register; a register under or beside any folder involved, the `near` folders
-    included, contradicts it.
+    register, named in messages as `declaration`; a register under or beside any folder
+    involved, the `near` folders included, contradicts it.
     """
     found: dict[Path, Path] = {}
     report = res.error if promoting else res.not_run.append
@@ -1372,9 +1375,9 @@ def locate_registers(
         for path in registers_near([*work, *public, *near]):
             found.setdefault(path.resolve(), path)
         for path in found.values():
-            res.error(f"--no-register declares that the run keeps no register, but {path} is one")
+            res.error(f"{declaration} declares that the run keeps no register, but {path} is one")
         res.warnings.append(
-            "no register: declared with --no-register, so only sentinels are scanned for"
+            f"no register: declared with {declaration}, so only sentinels are scanned for"
         )
         return []
     if not found and not work:
@@ -1492,6 +1495,7 @@ def scan_private(
     published: Sequence[Path] = (),
     no_register: bool = False,
     near: Sequence[Path] = (),
+    declaration: str = "--no-register",
     promoting: bool = False,
 ) -> Scan:
     """
@@ -1519,6 +1523,7 @@ def scan_private(
         no_register=no_register,
         promoting=promoting,
         near=near,
+        declaration=declaration,
     )
     known = public_records(
         [d for d in public if d.is_dir()], res, published=published, texts=public_texts
