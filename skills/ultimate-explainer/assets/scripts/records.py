@@ -16,7 +16,8 @@ after a change, and safe promotion of a rebuilt edition.
     uv run records.py invalidate work/manifest.yaml --changed src-paper
     uv run records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/
 
-Exit status: 0 when every check passes, 1 when a check fails, 2 for usage or input errors.
+Exit status: 0 when every check passes, 1 when a check fails, 2 for usage or input errors,
+and 3 when nothing failed but some output could not be checked (reported as not run).
 Judgment about whether evidence supports a claim stays with a reviewer.
 """
 
@@ -25,6 +26,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -113,9 +115,16 @@ class Result:
             print(f"⚠ {w}")
         for n in self.not_run:
             print(f"∅ not run: {n}")
-        status = "✔︎" if not self.errors else "✘"
-        print(f"{status} {label}: {len(self.errors)} errors, {len(self.warnings)} warnings")
-        return 0 if not self.errors else 1
+        status = "✘" if self.errors else "∅" if self.not_run else "✔︎"
+        summary = f"{len(self.errors)} errors, {len(self.warnings)} warnings"
+        if self.not_run:
+            summary += f", {len(self.not_run)} not run"
+        print(f"{status} {label}: {summary}")
+        return self.exit_code()
+
+    def exit_code(self) -> int:
+        """1 when a check failed, else 3 when something could not be checked, else 0."""
+        return 1 if self.errors else 3 if self.not_run else 0
 
 
 class InputError(Exception):
@@ -815,13 +824,33 @@ def output_text(path: Path) -> tuple[str | None, str]:
         return None, f"cannot be read ({e.strerror})"
 
 
+def output_entries(output: Path, res: Result) -> list[Path]:
+    """
+    Every file, link, and other non-folder entry under `output`, sorted.
+
+    Linked folders are listed but not entered, so output_text reports them. A folder
+    that cannot be listed is reported as not run, never skipped.
+    """
+    found: list[Path] = []
+
+    def unlisted(e: OSError) -> None:
+        where = Path(e.filename).relative_to(output) if e.filename else Path(".")
+        res.not_run.append(f"{where}: folder cannot be listed ({e.strerror})")
+
+    for top, dirs, files in os.walk(output, onerror=unlisted):
+        base = Path(top)
+        found += [base / d for d in dirs if (base / d).is_symlink()]
+        found += [base / f for f in files]
+    return sorted(found)
+
+
 def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Result:
     """
     Scan built output for private working text; see private_strings for what counts.
 
     Every file is read as UTF-8 text, and PDFs through pdftotext. A file that cannot
-    be read is reported as not run, never skipped. When there is nothing private to
-    look for, file contents are not read.
+    be read, or a folder that cannot be listed, is reported as not run, never skipped.
+    When there is nothing private to look for, file contents are not read.
     """
     res = Result()
     if not output.is_dir():
@@ -834,11 +863,11 @@ def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Resul
             needles.setdefault(key, needle)
         else:
             res.not_run.append(f"private string {needle!r} has no text to scan for")
-    for path in sorted(output.rglob("*")):
+    for path in output_entries(output, res):
         rel = path.relative_to(output)
         if path.name == REGISTER:
             res.error(f"{rel}: the private register is in the output")
-        if (path.is_dir() and not path.is_symlink()) or not needles:
+        if not needles:
             continue
         text, why = output_text(path)
         if text is None:

@@ -8,11 +8,13 @@ checker, and a seeded defect of each kind must be caught by the check that owns 
 from __future__ import annotations
 
 import errno
+import gzip
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -662,6 +664,45 @@ def test_unreadable_files_are_not_run(
     res = records.scan_private(out, work, [])
     for name in ("figure.png", "utf16.txt", "edition.pdf", "linked", "dangling.md"):
         assert any(n.startswith(f"{name}:") for n in res.not_run), (name, res.not_run)
+
+
+def run_unprivileged(cli: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a command so file permissions apply to it: as root, drop to an unprivileged user."""
+    extra: dict[str, Any] = {"user": 65534, "group": 65534} if os.geteuid() == 0 else {}
+    return subprocess.run(cli, capture_output=True, text=True, check=False, **extra)
+
+
+def test_scan_exits_3_when_output_is_not_run(work: Path, tmp_path: Path) -> None:
+    """Output the scan could not read is never reported as a clean pass (S6)."""
+    out = make_edition(tmp_path, "out", "public")
+    (out / "data.json.gz").write_bytes(gzip.compress(QUESTION.encode()))
+    cli = [sys.executable, str(SCRIPT), "scan-private", str(out), "--work", str(work)]
+    done = subprocess.run(cli, capture_output=True, text=True, check=False)
+    assert "∅ not run: data.json.gz: not UTF-8 text" in done.stdout, done.stdout
+    assert done.returncode == 3, done.stdout + done.stderr
+
+
+def test_unlistable_folder_is_not_run(work: Path) -> None:
+    """A folder the scan cannot list is reported, never skipped (S6)."""
+    root = Path(tempfile.mkdtemp())
+    locked = root / "out" / "locked"
+    try:
+        root.chmod(0o755)
+        shutil.copytree(work, root / "work")
+        out = make_edition(root, "out", "public")
+        locked.mkdir()
+        (locked / "notes.md").write_text(QUESTION, encoding="utf-8")
+        locked.chmod(0)
+        cli = [sys.executable, str(SCRIPT), "scan-private", str(out), "--work", str(root / "work")]
+        done = run_unprivileged(cli)
+        assert "∅ not run: locked: folder cannot be listed" in done.stdout, (
+            done.stdout + done.stderr
+        )
+        assert done.returncode == 3, done.stdout + done.stderr
+    finally:
+        if locked.exists():
+            locked.chmod(0o755)
+        shutil.rmtree(root)
 
 
 def test_binary_files_need_no_scan_when_nothing_is_private(tmp_path: Path) -> None:
