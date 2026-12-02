@@ -848,6 +848,54 @@ def test_overlapping_staging_and_edition_are_refused(
     assert edition_files(edition) == before
 
 
+def tree(root: Path) -> dict[str, str]:
+    """Every file under `root` with its text, keyed by relative path."""
+    return {
+        p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+@pytest.mark.parametrize(
+    "staging_at",
+    ["edition.previous", ".edition.incoming", ".edition.outgoing", "edition.previous/inner"],
+)
+def test_staging_in_a_folder_promotion_replaces_is_refused(
+    work: Path, tmp_path: Path, staging_at: str
+) -> None:
+    """Promoting edition.previous used to delete the edition it replaced (S9)."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    outer, _, inner = staging_at.partition("/")
+    staging = make_edition(tmp_path, outer, "v0")
+    if inner:
+        staging = make_edition(staging, inner, "v2")
+    before = tree(tmp_path)
+    res = records.promote(staging, edition, manifest(work), work)
+    assert any("promotion replaces" in e for e in res.errors), res.errors
+    assert tree(tmp_path) == before
+
+
+@pytest.mark.parametrize("prior", [True, False])
+def test_promotion_reports_the_prior_edition_truthfully(
+    work: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], prior: bool
+) -> None:
+    """A first promotion has no prior edition to keep (G-P7-6)."""
+    if prior:
+        make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    res = records.promote(staging, tmp_path / "edition", manifest(work), work)
+    assert res.errors == [], res.errors
+    printed = capsys.readouterr().out
+    previous = tmp_path / "edition.previous"
+    assert previous.exists() == prior
+    if prior:
+        assert f"prior edition kept at {previous}" in printed, printed
+    else:
+        assert "prior edition kept" not in printed, printed
+        assert "no prior edition" in printed, printed
+
+
 def test_interrupted_swap_is_recovered(work: Path, tmp_path: Path) -> None:
     """A swap stopped after setting the edition aside leaves it at .edition.outgoing."""
     aside = make_edition(tmp_path, ".edition.outgoing", "v1")

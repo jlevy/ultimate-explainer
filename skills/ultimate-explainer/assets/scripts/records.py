@@ -545,6 +545,15 @@ def promote(
     if src == dest or src.is_relative_to(dest) or dest.is_relative_to(src):
         res.error(f"{staging} and {edition} overlap; build into a separate staging directory")
         return res
+    # Promotion deletes and renames these folders, so staging inside one would be lost
+    # along with the edition it replaces.
+    for aside in swap_folders(edition):
+        if src.is_relative_to(aside.resolve()):
+            res.error(
+                f"{staging} is inside {aside.name}, which promotion replaces;"
+                " build into a separate staging directory"
+            )
+            return res
     bad = [c["id"] for c in manifest.get("checks") or [] if c.get("status") != "passed"]
     if bad:
         res.error(f"checks not passed: {', '.join(bad)}")
@@ -564,25 +573,33 @@ def promote(
     if res.errors:
         res.error(f"kept the last complete edition at {edition}")
         return res
-    if not swap_in(staging, edition, res):
-        return res
-    previous = edition.with_name(edition.name + ".previous")
-    print(f"promoted {staging} -> {edition}; prior edition kept at {previous}")
+    placed, kept = swap_in(staging, edition, res)
+    if placed:
+        prior = f"prior edition kept at {kept}" if kept else "there was no prior edition to keep"
+        print(f"promoted {staging} -> {edition}; {prior}")
     return res
 
 
-def swap_in(staging: Path, edition: Path, res: Result) -> bool:
+def swap_folders(edition: Path) -> tuple[Path, Path, Path]:
+    """The folders beside `edition` that promotion uses: incoming, outgoing, previous."""
+    return (
+        edition.with_name(f".{edition.name}.incoming"),
+        edition.with_name(f".{edition.name}.outgoing"),
+        edition.with_name(edition.name + ".previous"),
+    )
+
+
+def swap_in(staging: Path, edition: Path, res: Result) -> tuple[bool, Path | None]:
     """
     Replace `edition` with a copy of `staging` and keep the replaced edition as
-    `<edition>.previous`. Return whether the new edition is in place.
+    `<edition>.previous`. Return whether the new edition is in place and where the
+    replaced edition was kept, or None when there was none.
 
     Staging is first copied beside the edition, so every rename stays on one filesystem
     even when staging is elsewhere. If the final rename fails, the replaced edition is
     put back, so the edition path keeps the last complete edition.
     """
-    incoming = edition.with_name(f".{edition.name}.incoming")
-    outgoing = edition.with_name(f".{edition.name}.outgoing")
-    previous = edition.with_name(edition.name + ".previous")
+    incoming, outgoing, previous = swap_folders(edition)
 
     def replace(src: Path, dest: Path) -> None:
         if dest.exists():
@@ -601,7 +618,7 @@ def swap_in(staging: Path, edition: Path, res: Result) -> bool:
         shutil.rmtree(incoming, ignore_errors=True)
         res.error(f"could not copy {staging} beside {edition}: {e}")
         res.error(f"kept the last complete edition at {edition}")
-        return False
+        return False, None
     had_edition = edition.exists()
     try:
         if had_edition:
@@ -616,14 +633,17 @@ def swap_in(staging: Path, edition: Path, res: Result) -> bool:
         except OSError as restore:
             res.error(f"the last complete edition is at {outgoing}; restore failed: {restore}")
         shutil.rmtree(incoming, ignore_errors=True)
-        return False
+        return False, None
+    kept: Path | None = None
     if had_edition:
         try:
             replace(outgoing, previous)
+            kept = previous
         except OSError as e:
             res.warnings.append(f"the replaced edition stays at {outgoing}: {e}")
+            kept = outgoing
     shutil.rmtree(staging, ignore_errors=True)
-    return True
+    return True, kept
 
 
 def cmd_promote(args: argparse.Namespace) -> int:
