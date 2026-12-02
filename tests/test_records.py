@@ -384,6 +384,7 @@ def test_missing_public_artifact_blocks_promotion(work: Path, tmp_path: Path) ->
 # ---- Private data ----
 
 SENTINEL = "PRIVATE-SENTINEL-7f3a"
+QUESTION = "Is preserving input order for tied keys part of the public API?"
 
 
 def test_private_sentinel_in_output_is_caught(work: Path, tmp_path: Path) -> None:
@@ -613,8 +614,12 @@ def edit_register(work: Path, *pairs: tuple[str, str]) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def leaks(out: Path, work: Path) -> list[str]:
-    return [e for e in records.scan_private(out, work, []).errors if "contains private text" in e]
+def leaks(out: Path, work: Path, **kwargs: Any) -> list[str]:
+    """Leaks found with `work` as the register folder and, by default, as the public
+    records too, as check.py treats a config whose `records` hold the register."""
+    kwargs.setdefault("public", [work])
+    found = records.scan_private(out, work, [], **kwargs).errors
+    return [e for e in found if "contains private text" in e]
 
 
 def test_body_sentence_that_lost_its_markup_is_caught(work: Path, tmp_path: Path) -> None:
@@ -674,6 +679,7 @@ def test_snapshot_naming_a_published_revision_is_not_private(work: Path, tmp_pat
 
 
 def register_errors(work: Path, out: Path, **kwargs: Any) -> list[str]:
+    kwargs.setdefault("public", [work])
     return [
         e
         for e in records.scan_private(out, work, [], **kwargs).errors
@@ -961,17 +967,163 @@ def test_one_table_cell_is_caught(work: Path, tmp_path: Path) -> None:
     assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
 
 
-def test_register_quoting_the_public_records_is_not_a_leak(work: Path, tmp_path: Path) -> None:
-    """A register line that quotes a public record (here a claim's statement) is public
-    text, so publishing it is not a leak; the private line beside it still is."""
-    claim = "Callers can rely on stable ordering of tied keys."
+CLAIM = "Callers can rely on stable ordering of tied keys."
+
+
+def test_quoting_public_text_needs_a_declared_quote(work: Path, tmp_path: Path) -> None:
+    """A register line that quotes public text is looked for unless the register declares
+    the quote. This reverses the round-2 rule that text a record file holds is public:
+    record files are working files and never vouch for register text (N1)."""
     private = "The author disputes the claim quoted above."
-    edit_register(work, (BODY_END, BODY_END + f"\n> {claim}\n\n{private}\n"))
+    edit_register(work, (BODY_END, BODY_END + f"\n> {CLAIM}\n\n{private}\n"))
     out = make_edition(tmp_path, "out", "public")
-    (out / "index.html").write_text(f"<blockquote><p>{claim}</p></blockquote>", encoding="utf-8")
-    assert leaks(out, work) == []
+    (out / "index.html").write_text(f"<blockquote><p>{CLAIM}</p></blockquote>", encoding="utf-8")
+    assert any(e.startswith("index.html: contains private text") for e in leaks(out, work))
+    edit_register(work, ("      blocks:", f"      quotes: ['{CLAIM}']\n      blocks:"))
+    scan = records.scan_private(out, work, [], public=[work])
+    assert [e for e in scan.errors if "contains private text" in e] == [], scan.errors
+    assert any("not looked for, a declared quote" in w for w in scan.warnings), scan.warnings
     (out / "faq.md").write_text(f"{private}\n", encoding="utf-8")
     assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_register_with_declared_quotes_is_structurally_valid(work: Path) -> None:
+    edit_register(work, ("      blocks:", f"      quotes: ['{CLAIM}']\n      blocks:"))
+    assert softschema(work / "clarifications.md")["outcome"] == "valid"
+
+
+@pytest.mark.parametrize(
+    ("quote", "texts", "ok"),
+    [
+        (CLAIM, [], True),
+        ("Ties keep their input order in every release.", ["view"], True),
+        ("Ties keep their input order in every release.", [], False),
+        ("The API guide does not say whether this is guaranteed.", [], False),
+    ],
+    ids=["in-a-public-record", "in-a-view-source", "nowhere", "only-in-published-faq"],
+)
+def test_declared_quote_must_appear_in_public_source_text(
+    work: Path, tmp_path: Path, quote: str, texts: list[str], ok: bool
+) -> None:
+    """A declared quote must appear in a public record or a view source. The FAQ and
+    glossary records are published output, so they never vouch for one (N1)."""
+    view = tmp_path / "explainer.md"
+    view.write_text(f"# Explainer\n\n{quote}\n", encoding="utf-8")
+    edit_register(work, ("      blocks:", f"      quotes: ['{quote}']\n      blocks:"))
+    out = make_edition(tmp_path, "out", "public")
+    public_texts = [view] if texts else []
+    found = register_errors(work, out, public_texts=public_texts)
+    assert (not any("appears in no public source text" in e for e in found)) == ok, found
+
+
+@pytest.mark.parametrize(
+    ("record", "edit", "leak"),
+    [
+        (
+            "faq.yaml",
+            lambda d: d["faq"]["entries"][0].__setitem__("outstanding", QUESTION),
+            QUESTION,
+        ),
+        (
+            "findings.yaml",
+            lambda d: d["findings"]["items"][0].__setitem__(
+                "evidence", "Determines whether the guide can promise stable ordering."
+            ),
+            "Determines whether the guide can promise stable ordering.",
+        ),
+        (
+            "claims.yaml",
+            lambda d: d["claims"]["items"][0].__setitem__(
+                "scope", f"Pending the author: {QUESTION}"
+            ),
+            QUESTION,
+        ),
+        (
+            "sources.yaml",
+            lambda d: d["sources"]["items"][0].__setitem__(
+                "relevance", "Determines whether the guide can promise stable ordering."
+            ),
+            "Determines whether the guide can promise stable ordering.",
+        ),
+    ],
+    ids=["R1-faq-outstanding", "P1-finding-evidence", "P3-claim-scope", "P4-source-relevance"],
+)
+def test_record_files_never_vouch_for_register_text(
+    work: Path, tmp_path: Path, record: str, edit: Any, leak: str
+) -> None:
+    """A record that quotes the register made that text public, so it was published
+    (N1: R1, P1, P3, P4)."""
+    edit_yaml(work / record, edit)
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"As it stands: {leak}\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_records_beside_a_private_register_are_not_public(work: Path, tmp_path: Path) -> None:
+    """Records in the register's own folder, kept apart from the public records, vouched
+    for register text (N1: P2)."""
+    private = private_register(work, tmp_path)
+    shutil.copy(work / "findings.yaml", private / "findings.yaml")
+    edit_yaml(
+        private / "findings.yaml",
+        lambda d: d["findings"]["items"][0].__setitem__(
+            "evidence", "Determines whether the guide can promise stable ordering."
+        ),
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        "Determines whether the guide can promise stable ordering.\n", encoding="utf-8"
+    )
+    found = records.scan_private(out, private, [], public=[work]).errors
+    assert any(e.startswith("faq.md: contains private text") for e in found), found
+
+
+def test_a_public_identifier_is_not_looked_for_and_says_so(work: Path, tmp_path: Path) -> None:
+    """Only identifiers the public records hold, such as a source URL, go unscanned, and
+    each one is reported (N1)."""
+    url = "https://example.com/demo-sort/docs/api.md"
+    edit_register(work, ("      blocks:", f"      request_ref: {url}\n      blocks:"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"See {url}.\n", encoding="utf-8")
+    scan = records.scan_private(out, work, [], public=[work])
+    assert scan.errors == [], scan.errors
+    assert any("not looked for, a public identifier" in w and url in w for w in scan.warnings), (
+        scan.warnings
+    )
+    assert any(e.startswith("faq.md:") for e in leaks(out, work, public=[]))
+
+
+def test_snapshot_of_public_words_is_private(work: Path, tmp_path: Path) -> None:
+    """A snapshot was dropped word by word when each word appeared somewhere in the
+    records, so `API guide draft 2` was published (N4, case SN1)."""
+    edit_register(work, ("snapshot: source-demo-v1", "snapshot: API guide draft 2"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text("This explainer predates API guide draft 2.\n", encoding="utf-8")
+    assert any(
+        e.startswith("faq.md: contains private text 'API guide draft 2'") for e in leaks(out, work)
+    )
+
+
+def test_snapshot_held_by_a_public_snapshot_is_not_private(work: Path, tmp_path: Path) -> None:
+    """A compound snapshot, such as a repository, revision, file, and line range, is public
+    when a public record's own snapshot holds it with its revision (G-P7-2)."""
+    revision = "0123456789abcdef0123456789abcdef01234567"
+    edit_yaml(
+        work / "findings.yaml",
+        lambda d: d["findings"].__setitem__(
+            "snapshot", f"demo-sort {revision} (guide L12-L30 and its notes)"
+        ),
+    )
+    edit_register(
+        work, ("snapshot: source-demo-v1", f"snapshot: demo-sort {revision} guide L12-L30")
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        f"Checked at demo-sort {revision} guide L12-L30.\n", encoding="utf-8"
+    )
+    scan = records.scan_private(out, work, [], public=[work])
+    assert scan.errors == [], scan.errors
+    assert any("names only public identifiers" in w for w in scan.warnings), scan.warnings
 
 
 @pytest.mark.parametrize("kept_with_records", [True, False])
@@ -984,10 +1136,9 @@ def test_snapshot_naming_public_identifiers_is_not_private(
     snapshot = f"demo-sort {revision} src/sort.py#L10-L42"
     edit_register(work, ("snapshot: source-demo-v1", f"snapshot: {snapshot}"))
     register_dir = work if kept_with_records else private_register(work, tmp_path)
-    public = [] if kept_with_records else [work]
     out = make_edition(tmp_path, "out", "public")
     (out / "index.html").write_text(f"<footer>Source {snapshot}</footer>", encoding="utf-8")
-    assert records.scan_private(out, register_dir, [], public=public).errors == []
+    assert records.scan_private(out, register_dir, [], public=[work]).errors == []
 
 
 def test_register_header_is_not_private(work: Path, tmp_path: Path) -> None:
@@ -1035,7 +1186,6 @@ def test_sentinel_with_no_text_is_not_run(tmp_path: Path) -> None:
 
 # ---- Private-data scan: every published file is read or reported ----
 
-QUESTION = "Is preserving input order for tied keys part of the public API?"
 PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00"
 
 

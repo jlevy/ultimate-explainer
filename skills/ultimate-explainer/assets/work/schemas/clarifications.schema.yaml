@@ -36,6 +36,7 @@ properties:
         revisit_when: { $ref: '#/$defs/text' }
         reader_note: { $ref: '#/$defs/text' }
         reader_note_approved: { type: boolean }
+        quotes: { type: array, items: { $ref: '#/$defs/text' } }
 $defs:
   text: { type: string, minLength: 1 }
   ids:

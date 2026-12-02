@@ -79,6 +79,7 @@ ITEM_FIELDS = {
     "revisit_when",
     "reader_note",
     "reader_note_approved",
+    "quotes",
 }
 RESOLUTION_FIELDS = {"summary", "evidence_refs", "checked_snapshot"}
 # Names of register fields and sections, which are structure rather than private text.
@@ -544,6 +545,8 @@ def promote(
     sentinels: Sequence[str] | None = None,
     *,
     public: Sequence[Path] = (),
+    public_texts: Sequence[Path] = (),
+    published: Sequence[Path] = (),
     no_register: bool = False,
     exempt: Callable[[Path, Result], None] | None = None,
 ) -> Result:
@@ -591,7 +594,14 @@ def promote(
             elif not (staging / rel).exists():
                 res.error(f"artifact {a['id']}: {rel} is missing from staging")
     leak = scan_private(
-        staging, work, sentinels or [], public=public, no_register=no_register, promoting=True
+        staging,
+        work,
+        sentinels or [],
+        public=public,
+        public_texts=public_texts,
+        published=published,
+        no_register=no_register,
+        promoting=True,
     )
     if exempt is not None:
         exempt(staging, leak)
@@ -706,6 +716,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
         args.work,
         args.sentinel or [],
         public=[args.records] if args.records else [],
+        public_texts=args.public_text or [],
         no_register=args.no_register,
     )
     return res.report("promote")
@@ -795,7 +806,8 @@ class Private:
     """
     One piece of private text. A `whole` piece is looked for as itself, at any length, as
     well as by its sentences, cells, and lines; other text only by those. An `always`
-    piece is looked for even when the public records hold it, as IDs and sentinels are.
+    piece, such as an ID or a sentinel, is looked for even when it matches a public
+    identifier or a declared quote.
     """
 
     text: str
@@ -816,27 +828,37 @@ class Needle:
         return self.words.replace(" ", "")
 
 
-def needles_for(private: Private, public: PublicRecords) -> list[Needle]:
+def needles_for(
+    private: Private, public: PublicRecords, quotes: Sequence[str] = ()
+) -> tuple[list[Needle], list[tuple[str, str]]]:
     """
-    The forms of one piece of private text the scan looks for.
+    The forms of one piece of private text the scan looks for, and those it does not.
 
     A whole piece is looked for as itself and with its links reduced to their text, and
     every piece by each sentence, table cell, and line long enough to look for alone,
     and by each link target, autolink, URL, and email address in it. Markup and links
     are removed from needles only, never from scanned text, so a private URL inside a
-    link still matches. A form that the public records already hold, on word
-    boundaries, is public text, such as a quoted claim, revision, or URL, and is not
-    looked for unless the piece is `always` private.
+    link still matches. Only two kinds of form are not looked for, each returned with
+    its reason: a form that is exactly an identifier the public records hold, such as a
+    record ID, revision, URL, file locator, or source title, and a form inside a quote
+    the register declares. Prose in a record file never makes a form public.
     """
     text = private.text
     forms = [text, link_text(text)] if private.whole else []
     forms += [*fragments(text), *fragments(link_text(text)), *link_targets(text)]
     found: list[Needle] = []
+    skipped: list[tuple[str, str]] = []
     for form in dict.fromkeys(" ".join(f.split()) for f in forms):
         w = words(form)
-        if w and (private.always or not public.holds(w)):
+        if not w:
+            continue
+        if not private.always and public.identifier(w):
+            skipped.append((form, "a public identifier"))
+        elif not private.always and any(f" {w} " in f" {q} " for q in quotes):
+            skipped.append((form, "a declared quote"))
+        else:
             found.append(Needle(w, form, text))
-    return found
+    return found, skipped
 
 
 class Haystack:
@@ -876,59 +898,137 @@ def scalar_strings(value: Any) -> list[str]:
     return [str(value)]
 
 
+# Record fields whose values are identifiers rather than prose: IDs and references to
+# them, revisions, fingerprints, locators, paths, and URLs.
+_IDENTIFIER_KEY_RE = re.compile(
+    r"(?:^|_)(?:id|ids|revision|version|fingerprint|checksum|locators?|path|ref|url)$"
+)
+# Identifiers inside any record value: file paths, file names, SHAs, and line ranges.
+_PATH_RE = re.compile(r"[\w.~-]+(?:/[\w.~-]+)+")
+_FILE_RE = re.compile(
+    r"[\w.~-]+\.(?:md|markdown|py|tex|pdf|ya?ml|json|lean|txt|html?|ipynb|bib|csv|rst"
+    r"|toml|svg|png|jpe?g|rs|ts|js|go|java|c|h|cpp|sh)\b",
+    re.IGNORECASE,
+)
+_HEX_RE = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,}\b", re.IGNORECASE)
+_LINES_RE = re.compile(r"\bL\d+(?:-L\d+)?\b")
+_PUNCTUATION = ".,;:()[]{}'\""
+# Records an edition publishes as files: output to scan, never a source of public text.
+PUBLISHED_RECORDS = {"faq.yaml", "glossary.yaml"}
+
+
 @dataclass
 class PublicRecords:
-    """What the run's public records hold, which register text may name without leaking."""
+    """
+    What the run's public records declare public: the identifiers they hold, and their
+    text, which a quote the register declares must come from.
+    """
 
     ids: set[str] = field(default_factory=set)
-    revisions: set[str] = field(default_factory=set)
-    # The words of every value in the public records, one value per line.
-    corpus: str = " "
+    # The words of each whole identifier: record IDs, revisions and SHAs, URLs and their
+    # path segments (such as a repository or file name), file paths, line ranges, and
+    # identifier fields such as locators and snapshots.
+    names: set[str] = field(default_factory=set)
+    titles: set[str] = field(default_factory=set)
+    hexes: set[str] = field(default_factory=set)
+    snapshots: list[str] = field(default_factory=list)
+    # Public source text, as space-bounded words, for checking declared quotes.
+    texts: list[str] = field(default_factory=list)
 
-    def holds(self, words: str) -> bool:
-        """Whether a public record holds this run of words, on word boundaries."""
-        return bool(words) and f" {words} " in self.corpus
+    def identifier(self, w: str) -> bool:
+        """Whether these words are exactly one identifier the public records hold."""
+        return w in self.names or w in self.titles
 
-    def names(self, word: str) -> bool:
+    def holds_quote(self, w: str) -> bool:
+        """Whether public source text holds these words, on word boundaries."""
+        return bool(w) and any(f" {w} " in t for t in self.texts)
+
+    def names_run(self, run: list[str]) -> bool:
         """
-        Whether one word of a snapshot names something public: a record ID, a revision
-        or an abbreviation of one, or a word the public records hold.
+        Whether a run of a snapshot's words names one public identifier: exactly an
+        identifier (a source title does not count), an abbreviation of a revision or SHA,
+        or a run a public record's own snapshot holds together with a revision or a line
+        range, as in `repo <sha> explainer L490-L559`.
         """
-        word = word.strip(".,;:()[]{}'\"")
-        if not words(word) or word in self.ids or word in self.revisions:
+        w = words(" ".join(run))
+        if not w or w in self.names:
             return True
-        if re.fullmatch(r"[0-9a-fA-F]{7,}", word) and any(
-            r.casefold().startswith(word.casefold()) for r in self.revisions
-        ):
-            return True
-        return self.holds(words(word))
+        tokens = [t.strip(_PUNCTUATION) for t in run]
+        if len(run) == 1 and re.fullmatch(r"[0-9a-fA-F]{7,}", tokens[0]):
+            return any(h.startswith(tokens[0].casefold()) for h in self.hexes)
+        anchored = any(_HEX_RE.fullmatch(t) or _LINES_RE.search(t) for t in tokens)
+        return len(run) > 1 and anchored and any(f" {w} " in f" {s} " for s in self.snapshots)
+
+    def snapshot_public(self, value: str) -> bool:
+        """Whether a snapshot consists only of public identifiers, word for word."""
+        ws = value.split()
+        covered = [True] + [False] * len(ws)
+        for i in range(1, len(ws) + 1):
+            covered[i] = any(covered[j] and self.names_run(ws[j:i]) for j in range(i))
+        return covered[-1]
 
 
-def public_records(dirs: Iterable[Path], res: Result) -> PublicRecords:
+def public_records(
+    dirs: Iterable[Path],
+    res: Result,
+    *,
+    published: Iterable[Path] = (),
+    texts: Iterable[Path] = (),
+) -> PublicRecords:
     """
-    The record IDs, the revision and version strings, and the text of every record file,
-    other than a register, in `dirs`.
+    The identifiers and public text of the record files, other than a register, in the
+    public records directories `dirs`; never a working directory or the register's own
+    folder unless it is also declared public.
 
-    An edition prints these, so register text that names or quotes them is not a leak.
-    The directories are the run's public records, wherever the register is kept.
+    Record IDs come from every file. A file the edition publishes, such as faq.yaml,
+    glossary.yaml, or a file in `published`, is output to scan, so it contributes only
+    its record IDs. `texts` are other public source text, such as the edition's view
+    sources, that a declared quote may come from.
     """
     pub = PublicRecords()
     seen: set[Path] = set()
-    texts: list[str] = []
+    outputs = {p.resolve() for p in published}
 
-    def walk(value: Any) -> None:
+    def add_name(text: str) -> None:
+        if w := words(text):
+            pub.names.add(w)
+
+    def walk(value: Any, key: str, name: str, ids_only: bool) -> None:
         if isinstance(value, dict):
             for k, v in value.items():
-                if k == "id" and isinstance(v, str | int):
-                    pub.ids.add(str(v))
-                if ("revision" in str(k) or k == "version") and isinstance(v, str | int):
-                    pub.revisions.add(str(v))
-                walk(v)
+                walk(v, str(k), name, ids_only)
         elif isinstance(value, list):
             for v in value:
-                walk(v)
+                walk(v, key, name, ids_only)
         elif value is not None and not isinstance(value, bool):
-            texts.append(words(str(value)))
+            text = str(value)
+            if key == "id":
+                pub.ids.add(text)
+                add_name(text)
+            if ids_only:
+                return
+            pub.texts.append(f" {words(text)} ")
+            if _IDENTIFIER_KEY_RE.search(key) or key in SNAPSHOT_FIELDS:
+                add_name(text)
+            if key in SNAPSHOT_FIELDS:
+                pub.snapshots.append(words(text))
+            if "revision" in key or key == "version":
+                pub.hexes.add(text.casefold())
+            if key == "title" and name == "sources.yaml":
+                pub.titles.add(words(text))
+            for url in _URL_RE.findall(text):
+                add_name(url)
+                for part in re.split(r"[/#?&=]", url):
+                    add_name(part)
+            for path in _PATH_RE.findall(text):
+                add_name(path)
+                for part in path.split("/"):
+                    add_name(part)
+            for token in [*_FILE_RE.findall(text), *_LINES_RE.findall(text)]:
+                add_name(token)
+            for sha in _HEX_RE.findall(text):
+                pub.hexes.add(sha.casefold())
+                add_name(sha)
 
     for d in dirs:
         for name in [*RECORD_FILES, MANIFEST]:
@@ -936,32 +1036,43 @@ def public_records(dirs: Iterable[Path], res: Result) -> PublicRecords:
             if name == REGISTER or not path.is_file() or path.resolve() in seen:
                 continue
             seen.add(path.resolve())
+            ids_only = name in PUBLISHED_RECORDS or path.resolve() in outputs
             try:
-                walk(load_payload(path))
+                walk(load_payload(path), "", name, ids_only)
             except (InputError, OSError, UnicodeDecodeError, YAMLError) as e:
                 res.warnings.append(f"{path}: unreadable, so nothing in it counts as public: {e}")
-    pub.corpus = " " + " \n ".join(texts) + " "
+    for path in texts:
+        try:
+            pub.texts.extend(Haystack(path.read_text(encoding="utf-8")).bounded)
+        except (OSError, UnicodeDecodeError) as e:
+            res.warnings.append(f"{path}: unreadable public source text: {e}")
     return pub
 
 
 _YAML_COMMENT_RE = re.compile(r"(?:^|\s)#(.*)$", re.MULTILINE)
 
 
-def register_text(path: Path, public: PublicRecords, res: Result) -> list[Private]:
+def register_text(
+    path: Path, public: PublicRecords, res: Result
+) -> tuple[list[Private], list[str]]:
     """
-    The private text in a clarification register, after checking its structure.
+    The private text in a clarification register, after checking its structure, and the
+    words of each quote it declares.
 
     The structure decides what counts as public, so it is checked first and each problem
     is an error; anything a problem leaves in doubt stays private. A register must
     declare the ClarificationRegister contract and hold only an `items` list of mappings
     with IDs and known fields. Item IDs and every text field are private. `kind` and
     `state` are public only with a value the contract allows, an ID field only for
-    entries that name a public record (or, for `affects` and `blocks`, a gate), a
-    snapshot only when every word in it names something the public records hold, such as
-    a source and its revision, and a reader note only when `reader_note_approved` is the
-    boolean true. YAML comments, the title, and the Markdown body are private too.
+    entries that name a public record (or, for `affects` and `blocks`, a gate), and a
+    reader note only when `reader_note_approved` is the boolean true. A snapshot is
+    looked for as a whole unless every word in it belongs to a public identifier; each
+    word that does not is looked for too. Each declared quote must appear in public
+    source text, or it is an error and stays private. YAML comments, the title, and the
+    Markdown body are private too.
     """
     found: list[Private] = []
+    quotes: list[str] = []
 
     def add(*texts: str, whole: bool = True, always: bool = False) -> None:
         found.extend(Private(t, whole, always) for t in texts if t.strip())
@@ -1029,9 +1140,31 @@ def register_text(path: Path, public: PublicRecords, res: Result) -> list[Privat
         if isinstance(value, bool) or not isinstance(value, str | int):
             add(*scalar_strings(value))
             return
-        private = [w for w in str(value).split() if not public.names(w)]
-        if private:
-            add(str(value), *private, always=True)
+        text = str(value)
+        if public.snapshot_public(text):
+            res.warnings.append(
+                f"{path}: not looked for, a snapshot that names only public identifiers:"
+                f" {text[:60]!r}"
+            )
+            return
+        # The whole snapshot stays a needle; words that name nothing public add their own.
+        add(text, *(w for w in text.split() if not public.names_run([w])), always=True)
+
+    def declared_quotes(where: str, value: Any) -> None:
+        if not isinstance(value, list) or not all(isinstance(q, str) for q in value):
+            problem(f"{where} quotes must be a list of text")
+            add(*scalar_strings(value))
+            return
+        for quote in value:
+            if public.holds_quote(words(quote)):
+                quotes.append(words(quote))
+                continue
+            problem(
+                f"{where} quote {quote[:60]!r} appears in no public source text: the"
+                " public records (other than published files such as faq.yaml) or the"
+                " edition's view sources"
+            )
+            add(quote)
 
     def text_field(where: str, name: str, value: Any) -> None:
         if isinstance(value, bool) or isinstance(value, dict | list):
@@ -1065,6 +1198,8 @@ def register_text(path: Path, public: PublicRecords, res: Result) -> list[Privat
                 id_list(where, name, value)
             elif name in SNAPSHOT_FIELDS:
                 snapshot(value)
+            elif name == "quotes":
+                declared_quotes(where, value)
             elif name == "reader_note":
                 if approved is not True:
                     text_field(where, name, value)
@@ -1092,7 +1227,7 @@ def register_text(path: Path, public: PublicRecords, res: Result) -> list[Privat
     # anything shorter but sensitive in a record field or pass it as --sentinel.
     comments = [m[1] for m in _YAML_COMMENT_RE.finditer(front)]
     add(str(doc.get("title") or ""), *comments, body, whole=False)
-    return list(dict.fromkeys(found))
+    return list(dict.fromkeys(found)), quotes
 
 
 @dataclass
@@ -1160,21 +1295,30 @@ def private_needles(
     """
     Everything the scan looks for: each register's private text and the sentinels.
 
-    A register that yields nothing to look for, or cannot be read, means the scan cannot
-    show the output is clean, and so does a sentinel with no letters or digits.
+    Each form that is not looked for, a public identifier or a declared quote, is
+    reported as a warning. A register that yields nothing to look for, or cannot be read,
+    means the scan cannot show the output is clean, and so does a sentinel with no
+    letters or digits.
     """
     found: list[Needle] = []
     for sentinel in sentinels:
         if sentinel and not words(sentinel):
             res.not_run.append(f"private string {sentinel!r} has no text to scan for")
-        found += needles_for(Private(sentinel, always=True), public)
+        found += needles_for(Private(sentinel, always=True), public)[0]
     for path in registers:
         try:
-            pieces = register_text(path, public, res)
+            pieces, quotes = register_text(path, public, res)
         except (InputError, OSError, UnicodeDecodeError, YAMLError) as e:
             res.error(f"{path}: cannot read the register: {e}")
             continue
-        needles = [n for piece in pieces for n in needles_for(piece, public)]
+        needles: list[Needle] = []
+        skipped: dict[str, str] = {}
+        for piece in pieces:
+            looked_for, not_looked_for = needles_for(piece, public, quotes)
+            needles += looked_for
+            skipped.update(not_looked_for)
+        for form, why in skipped.items():
+            res.warnings.append(f"{path}: not looked for, {why}: {form[:60]!r}")
         if not needles:
             res.not_run.append(f"{path}: the register yields no private text to scan for")
         res.registers.append(path)
@@ -1248,12 +1392,18 @@ def scan_private(
     sentinels: Sequence[str],
     *,
     public: Sequence[Path] = (),
+    public_texts: Sequence[Path] = (),
+    published: Sequence[Path] = (),
     no_register: bool = False,
     promoting: bool = False,
 ) -> Scan:
     """
     Scan built output for private working text; see locate_registers for which registers
     count and private_needles for what is looked for.
+
+    `public` names the public records directories, whose identifiers the register may
+    name; `public_texts` and the public records are the text a declared quote may come
+    from; `published` lists record files the edition publishes (see public_records).
 
     With `promoting`, the run's register must be located or `no_register` declared;
     otherwise a missing register is a warning. Every file is read as UTF-8 text, and
@@ -1265,11 +1415,12 @@ def scan_private(
     if not output.is_dir():
         res.error(f"{output}: output to scan is missing")
         return res
-    dirs = [*as_dirs(work), *public]
     registers = locate_registers(
         res, as_dirs(work), list(public), no_register=no_register, promoting=promoting
     )
-    known = public_records([d for d in dirs if d.is_dir()], res)
+    known = public_records(
+        [d for d in public if d.is_dir()], res, published=published, texts=public_texts
+    )
     needles: dict[str, Needle] = {}
     for needle in private_needles(res, registers, known, sentinels):
         needles.setdefault(needle.words, needle)
@@ -1301,6 +1452,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         args.work,
         args.sentinel or [],
         public=[args.records] if args.records else [],
+        public_texts=args.public_text or [],
         no_register=args.no_register,
     )
     code = res.report(f"private-data scan of {args.output}")
@@ -1318,8 +1470,15 @@ def add_scan_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--records",
         type=Path,
-        help="public records directory, when the register is kept elsewhere; a register"
+        help="public records directory, whose identifiers the register may name; a register"
         " found here is scanned too",
+    )
+    p.add_argument(
+        "--public-text",
+        type=Path,
+        action="append",
+        help="public source text, such as a view source, that a declared quote may come"
+        " from; repeatable",
     )
     p.add_argument(
         "--no-register",
