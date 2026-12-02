@@ -714,12 +714,23 @@ def cmd_promote(args: argparse.Namespace) -> int:
 # ---- Private-data scan ----
 
 
+# Needles with at least this many letters and digits match anywhere in scanned text,
+# even across word breaks and tags; shorter ones, such as IDs, match whole words only.
+LONG_NEEDLE = 20
+
 _TAG_RE = re.compile(r"<[^>]*>")
 _JSON_UNICODE_RE = re.compile(r"\\u([0-9a-fA-F]{4})")
 _JSON_SPACE_RE = re.compile(r"\\[nrt]")
-_MD_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
-_MD_LINE_MARK_RE = re.compile(r"^[ \t>]*(?:[-+*]|\d+[.)]|#{1,6})[ \t]+", re.MULTILINE)
-_MD_MARKUP_RE = re.compile(r"[*_`~#>|\\]")
+# A Markdown link or image: its text, then its target and an optional title.
+_MD_LINK_RE = re.compile(r"!?\[([^\]]*)\]\(\s*<?([^)\s>]*)>?(?:\s+[^)]*)?\)")
+# An autolink or a bracketed address, such as <https://...> or <name@example.org>.
+_AUTOLINK_RE = re.compile(
+    r"<((?:[a-z][a-z0-9+.-]*:|www\.)[^<>\s]+|[^<>\s@]+@[^<>\s]+)>", re.IGNORECASE
+)
+_URL_RE = re.compile(r"(?:\b[a-z][a-z0-9+.-]*://|\bwww\.)[^\s<>()\[\]\"'`]+", re.IGNORECASE)
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Letters and digits, in any script.
+_WORD_RE = re.compile(r"[^\W_]+")
 _TYPOGRAPHY = str.maketrans(
     {
         **dict.fromkeys("\u2018\u2019\u201a\u201b\u2032", "'"),
@@ -730,35 +741,77 @@ _TYPOGRAPHY = str.maketrans(
 )
 
 
-def plain_text(text: str, *, tags: bool = False) -> str:
+def fold(text: str) -> str:
     """
-    Reduce text to its words and punctuation so private text matches however it renders.
-
-    Decodes HTML entities and JSON `\\uXXXX` escapes, folds Unicode compatibility forms,
-    typographic quotes and dashes, and invisible characters, removes HTML tags (unless
-    `tags`) and Markdown markup, collapses whitespace, and folds case. Needles and
-    scanned text both pass through it.
+    Decode HTML entities and JSON `\\uXXXX` escapes, fold Unicode compatibility forms
+    (NFKC), drop invisible characters such as soft hyphens, and fold case.
     """
     s = html.unescape(text)
     s = _JSON_UNICODE_RE.sub(lambda m: chr(int(m[1], 16)), s)
     s = _JSON_SPACE_RE.sub(" ", s)
-    s = unicodedata.normalize("NFKC", s).translate(_TYPOGRAPHY)
-    if not tags:
-        s = _TAG_RE.sub(" ", s)
-    s = _MD_LINK_RE.sub(r"\1", s)
-    s = _MD_LINE_MARK_RE.sub("", s)
-    s = _MD_MARKUP_RE.sub("", s)
-    return re.sub(r"\s+", " ", s).strip().casefold()
+    return unicodedata.normalize("NFKC", s).translate(_TYPOGRAPHY).casefold()
 
 
-def match_key(text: str, *, tags: bool = False) -> str:
+def words(text: str) -> str:
     """
-    The form needles and scanned text are compared in: plain text without spaces.
+    The letters and digits of `text`, folded, as space-separated words.
 
-    Dropping spaces keeps a match when markup removal adds or removes a space, as in
-    `<b>API</b>.` against `**API**.`.
+    Needles and scanned text are compared in this form, so punctuation, dashes, quotes,
+    markup characters, line breaks, and spacing never decide a match.
     """
-    return plain_text(text, tags=tags).replace(" ", "")
+    return " ".join(_WORD_RE.findall(fold(text)))
+
+
+def link_text(text: str) -> str:
+    """`text` without HTML tags or autolinks, and with each Markdown link reduced to its text."""
+    return _MD_LINK_RE.sub(r" \1 ", _AUTOLINK_RE.sub(" ", _TAG_RE.sub(" ", text)))
+
+
+def link_targets(text: str) -> list[str]:
+    """Every Markdown link target, autolink, URL, and email address in `text`."""
+    found = [m[2] for m in _MD_LINK_RE.finditer(text) if m[2]]
+    return found + _AUTOLINK_RE.findall(text) + _URL_RE.findall(text) + _EMAIL_RE.findall(text)
+
+
+@dataclass(frozen=True)
+class Needle:
+    """One form of a private string the scan looks for."""
+
+    words: str
+    text: str
+    source: str
+
+    @property
+    def key(self) -> str:
+        return self.words.replace(" ", "")
+
+
+def needles_for(text: str) -> list[Needle]:
+    """
+    The forms of one private string the scan looks for: the string itself, the string
+    with links reduced to their text, and each link target, autolink, URL, and email
+    address in it. Markup and links are removed from needles only, never from scanned
+    text, so a private URL inside a link still matches.
+    """
+    forms = dict.fromkeys(" ".join(f.split()) for f in [text, link_text(text), *link_targets(text)])
+    return [Needle(w, form, text) for form in forms if (w := words(form))]
+
+
+class Haystack:
+    """Scanned text in the forms needles are compared with."""
+
+    def __init__(self, text: str) -> None:
+        raw = fold(text)
+        # The raw form keeps tags, attributes, and link targets, so a leak in any of them
+        # shows; the second form also drops tags and link targets, so text a tag or link
+        # interrupts still matches.
+        self.bounded = [f" {' '.join(_WORD_RE.findall(v))} " for v in (raw, link_text(raw))]
+        self.squashed = [b.replace(" ", "") for b in self.bounded]
+
+    def holds(self, needle: Needle) -> bool:
+        if len(needle.key) >= LONG_NEEDLE:
+            return any(needle.key in s for s in self.squashed)
+        return any(f" {needle.words} " in b for b in self.bounded)
 
 
 def scalar_strings(value: Any) -> list[str]:
@@ -953,8 +1006,7 @@ def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str
     # --sentinel.
     lines = [str(doc.get("title") or ""), *(m[1] for m in _YAML_COMMENT_RE.finditer(front))]
     for line in [*lines, *body.splitlines()]:
-        words = plain_text(line)
-        if len(words) >= MIN_BODY_LINE and any(c.isalnum() for c in words):
+        if len(words(link_text(line))) >= MIN_BODY_LINE:
             found.append(line)
     return sorted({re.sub(r"\s+", " ", s).strip() for s in found if s.strip()})
 
@@ -1129,13 +1181,12 @@ def scan_private(
         res, as_dirs(work), list(public), no_register=no_register, promoting=promoting
     )
     known = public_records([d for d in dirs if d.is_dir()], res)
-    needles: dict[str, str] = {}
-    for needle in private_strings(res, registers, known, sentinels):
-        key = match_key(needle)
-        if key:
-            needles.setdefault(key, needle)
-        else:
-            res.not_run.append(f"private string {needle!r} has no text to scan for")
+    needles: dict[str, Needle] = {}
+    for private in private_strings(res, registers, known, sentinels):
+        if not words(private):
+            res.not_run.append(f"private string {private!r} has no text to scan for")
+        for needle in needles_for(private):
+            needles.setdefault(needle.words, needle)
     for path in output_entries(output, res):
         rel = path.relative_to(output)
         # Judge a link by the file it reaches, since promotion copies that file.
@@ -1143,15 +1194,18 @@ def scan_private(
             res.error(f"{rel}: the private register is in the output")
         if not needles:
             continue
+        # A file's path is published too, so it is scanned with its contents.
+        name = Haystack(rel.as_posix())
+        found = [n for n in needles.values() if name.holds(n)]
         text, why = output_text(path)
         if text is None:
             res.not_run.append(f"{rel}: {why}")
-            continue
-        # Match tag-stripped text, and raw text so a leak inside an attribute still shows.
-        flat, raw = match_key(text), match_key(text, tags=True)
-        for key, needle in needles.items():
-            if key in flat or key in raw:
-                res.error(f"{rel}: contains private text {needle[:60]!r}")
+        else:
+            hay = Haystack(text)
+            found += [n for n in needles.values() if hay.holds(n)]
+        # Report each private string once per file, by the first form that matched.
+        for needle in {n.source: n for n in reversed(found)}.values():
+            res.error(f"{rel}: contains private text {needle.text[:60]!r}")
     return res
 
 

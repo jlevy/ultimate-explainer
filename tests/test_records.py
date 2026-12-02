@@ -847,6 +847,72 @@ def test_rendered_leaks_are_caught(work: Path, tmp_path: Path) -> None:
         assert any(e.startswith(f"{name}:") for e in found), (name, found)
 
 
+# ---- Matching: letters and digits on both sides, links and addresses as needles (S3) ----
+
+BODY_END = "This register is private working material and never ships in an edition.\n"
+
+
+def test_email_in_angle_brackets_is_private(work: Path, tmp_path: Path) -> None:
+    """Needles dropped `<...>` spans, so an address in angle brackets was never looked
+    for (S3, case F)."""
+    edit_register(
+        work, ("      blocks:", "      request_ref: Jane Doe <jane.doe@uni.example>\n      blocks:")
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text("Write to jane.doe@uni.example.\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_private_url_in_a_markdown_link_is_private(work: Path, tmp_path: Path) -> None:
+    """Link targets were dropped from needles and scanned text alike (S3, case K)."""
+    url = "https://docs.example.com/d/SECRETTOKEN123/edit"
+    edit_register(
+        work, (BODY_END, BODY_END + f"Draft shared at [the working copy]({url}) for review.\n")
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"See [the latest draft]({url}).\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_sentinel_in_a_markdown_link_target_is_caught(tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text("See [the ticket](https://intra.example/ACME-1234).\n")
+    found = records.scan_private(out, None, ["ACME-1234"]).errors
+    assert any(e.startswith("faq.md: contains private text 'ACME-1234'") for e in found), found
+
+
+def test_dash_at_the_start_of_a_wrapped_line_still_matches(work: Path, tmp_path: Path) -> None:
+    """The scan dropped a line-start dash from scanned text as a list marker, so a
+    wrapped sentence no longer matched (S3, case D2)."""
+    line = "The author thinks the bound is loose — see the email from 3 May for the details."
+    edit_register(work, (BODY_END, BODY_END + line + "\n"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        "The author thinks the bound is loose\n— see the email from 3 May for the details.\n",
+        encoding="utf-8",
+    )
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_private_id_matches_whole_words_only(work: Path, tmp_path: Path) -> None:
+    """A short needle such as an ID must not match inside other words."""
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text("See FAQ-007, Q-0071, and XQ-007.\n", encoding="utf-8")
+    assert leaks(out, work) == []
+    (out / "faq.md").write_text("Tracked as (q-007).\n", encoding="utf-8")
+    assert any("faq.md: contains private text 'Q-007'" in e for e in leaks(out, work))
+
+
+def test_private_id_in_a_file_name_is_caught(work: Path, tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "figures").mkdir()
+    (out / "figures" / "Q-007-ties.svg").write_text("<svg></svg>\n", encoding="utf-8")
+    assert any(
+        e.startswith("figures/Q-007-ties.svg: contains private text 'Q-007'")
+        for e in leaks(out, work)
+    )
+
+
 def test_markup_does_not_make_a_short_line_private(work: Path, tmp_path: Path) -> None:
     """MIN_BODY_LINE counts text, so markup cannot lift a short line over it."""
     edit_register(
