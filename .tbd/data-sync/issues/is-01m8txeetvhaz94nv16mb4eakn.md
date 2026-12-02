@@ -3,18 +3,23 @@ type: is
 id: is-01m8txeetvhaz94nv16mb4eakn
 title: "S9: promoting edition.previous as a rollback deletes the edition it replaces"
 kind: bug
-status: in_progress
+status: closed
 priority: 3
-version: 3
+version: 4
 delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-02T08:20:27.611Z
-updated_at: 2026-12-02T09:17:23.764Z
+updated_at: 2026-12-02T18:20:29.392Z
 started_at: 2026-12-02T08:20:44.130Z
+closed_at: 2026-12-02T18:20:29.392Z
+close_reason: "Fixed in layer 2, merged to main as 6f4ff45 via #2. Seeded tests failed before the fix; confirmed by the round-4 security review and by coordinator probes with a valid register."
+resolution: null
+duplicate_of: null
 ---
 Security review S9 (records.py:574-616). 'records.py promote edition.previous edition ...' exits 0; the edition becomes the old version and edition.previous is gone, with a false 'prior edition kept' message. Fix: refuse a staging folder that is, or sits inside, .previous, .incoming or .outgoing. INFERRED: .previous sits beside the edition, so promoting into a published tree leaves the old edition published too.
 

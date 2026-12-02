@@ -3,18 +3,23 @@ type: is
 id: is-01m8trdfgkrejz76anh0gypps7
 title: Private-scan needles and file coverage let real leaks through
 kind: bug
-status: in_progress
+status: closed
 priority: 1
-version: 3
+version: 4
 delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-02T06:52:32.659Z
-updated_at: 2026-12-02T07:26:32.604Z
+updated_at: 2026-12-02T18:20:27.876Z
 started_at: 2026-12-02T06:59:49.063Z
+closed_at: 2026-12-02T18:20:27.876Z
+close_reason: "Fixed in layer 2, merged to main as 6f4ff45 via #2. Seeded tests failed before the fix; confirmed by the round-4 security review and by coordinator probes with a valid register."
+resolution: null
+duplicate_of: null
 ---
 Disposition audit, findings E2 and E3. Even when the scan runs, it misses leaks.
 
