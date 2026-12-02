@@ -3,7 +3,9 @@ Local edition build and checks with KPress: tabbed views, Markdown, PDF, data, F
 opt-out, private-data absence, and staging at a project base path.
 
 PDF and browser tests need Chromium. They use `UE_CHROMIUM` or the preinstalled
-Playwright Chromium and skip when neither is available.
+Playwright Chromium and skip when neither is available. Browser tests share one Chromium
+(the `check_browser` fixture), and a test that seeds one defect checks only the views,
+widths, and themes it asserts on; the demo is checked across the whole matrix once.
 """
 
 from __future__ import annotations
@@ -15,7 +17,8 @@ import os
 import re
 import shutil
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -40,8 +43,60 @@ CHROMIUM = os.environ.get("UE_CHROMIUM") or next(
 needs_chromium = pytest.mark.skipif(
     CHROMIUM is None, reason="no Chromium for PDF and browser checks"
 )
+# The single setting a test that seeds one defect checks: phone width, light theme, with
+# and without scripts. The no-script deep-link check runs in the light theme.
+ONE_SETTING: dict[str, Any] = {"widths": [360], "schemes": ["light"]}
 
 yaml = YAML()
+
+
+@pytest.fixture(scope="module")
+def check_browser() -> Iterator[Callable[..., records.Result]]:
+    """check.check_browser, run in one Chromium that this module's browser tests share.
+
+    Starting Playwright and launching Chromium costs about half a second per call.
+    Playwright's sync API allows one instance per thread, and printing a PDF starts
+    KPress's own on the test thread, so the shared browser lives on a worker thread and
+    every check runs there.
+    """
+    from playwright.sync_api import sync_playwright
+
+    run = check.check_browser  # the real one, should a test replace check.check_browser
+    worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="shared-chromium")
+
+    def start() -> tuple[Any, Any]:
+        pw = sync_playwright().start()
+        try:
+            return pw, pw.chromium.launch(executable_path=CHROMIUM)
+        except BaseException:
+            pw.stop()
+            raise
+
+    def stop(pw: Any, browser: Any) -> None:
+        try:
+            browser.close()
+        finally:
+            pw.stop()
+
+    try:
+        pw, browser = worker.submit(start).result()
+
+        def check_in_shared_browser(
+            cfg: dict[str, Any], out: Path, **narrow: Any
+        ) -> records.Result:
+            if not worker.submit(browser.is_connected).result():
+                pytest.fail(
+                    "the shared Chromium disconnected during an earlier browser test in"
+                    " this module; the first such failure shows why"
+                )
+            return worker.submit(run, cfg, out, None, None, browser=browser, **narrow).result()
+
+        try:
+            yield check_in_shared_browser
+        finally:
+            worker.submit(stop, pw, browser).result()
+    finally:
+        worker.shutdown()
 
 
 def absolute(value: str) -> str:
@@ -376,15 +431,21 @@ def test_pdf_missing_annotation_is_reported(built: Path, tmp_path: Path) -> None
 
 
 @needs_chromium
-def test_browser_checks_at_project_base_path(built: Path, cfg_path: Callable[..., Path]) -> None:
+def test_browser_checks_at_project_base_path(
+    built: Path, cfg_path: Callable[..., Path], check_browser: Callable[..., records.Result]
+) -> None:
+    # Every view, width, theme, and script setting, as the command line checks them.
     cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
-    res = check.check_browser(cfg, built, CHROMIUM, None)
+    res = check_browser(cfg, built)
     assert res.errors == []
 
 
 @needs_chromium
 def test_browser_catches_request_outside_base_path(
-    built: Path, tmp_path: Path, cfg_path: Callable[..., Path]
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
 ) -> None:
     out = copy(built, tmp_path)
     page = out / "demo-sort-ordering-review.html"
@@ -395,13 +456,19 @@ def test_browser_catches_request_outside_base_path(
         encoding="utf-8",
     )
     cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
-    res = check.check_browser(cfg, out, CHROMIUM, None)
-    assert any("request outside the base path: /logo.svg" in e for e in res.errors)
+    res = check_browser(cfg, out, views=["review"], **ONE_SETTING)
+    assert (
+        "browser: request outside the base path: /logo.svg (requested by"
+        " demo-sort-ordering-review.html at 360px light, 360px light no-script)"
+    ) in res.errors, res.errors
 
 
 @needs_chromium
 def test_browser_catches_an_anchor_that_fails_without_scripts(
-    built: Path, tmp_path: Path, cfg_path: Callable[..., Path]
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
 ) -> None:
     out = copy(built, tmp_path)
     page = out / "glossary.html"
@@ -412,11 +479,12 @@ def test_browser_catches_an_anchor_that_fails_without_scripts(
         ),
         encoding="utf-8",
     )
-    res = check.check_browser(check.load_config(cfg_path()), out, CHROMIUM, None)
-    assert any(
-        e.startswith("glossary.html#stable-sort 360px no-script: the target") for e in res.errors
-    ), res.errors
-    assert not any("demo-sort-ordering" in e for e in res.errors), res.errors
+    # The explainer, checked beside it, must stay clean: only the glossary is blamed.
+    cfg = check.load_config(cfg_path())
+    res = check_browser(cfg, out, views=["explainer", "glossary"], **ONE_SETTING)
+    assert res.errors == [
+        "glossary.html#stable-sort 360px light no-script: the target is not displayed"
+    ]
 
 
 def test_publish_as_must_be_a_plain_file_name(
@@ -502,7 +570,10 @@ def test_two_outputs_cannot_share_a_name(tmp_path: Path, cfg_path: Callable[...,
 
 @needs_chromium
 def test_browser_catches_a_covered_deep_link_target(
-    built: Path, tmp_path: Path, cfg_path: Callable[..., Path]
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
 ) -> None:
     """Following the link again after the page settles never excuses a target that stays
     covered."""
@@ -515,11 +586,12 @@ def test_browser_catches_a_covered_deep_link_target(
         ),
         encoding="utf-8",
     )
-    res = check.check_browser(check.load_config(cfg_path()), out, CHROMIUM, None)
-    assert any(
-        e.startswith("glossary.html#stable-sort 360px no-script: the target is covered")
-        for e in res.errors
-    ), res.errors
+    res = check_browser(check.load_config(cfg_path()), out, views=["glossary"], **ONE_SETTING)
+    # The overlay is the body's ::after box, so the browser reports the body as on top.
+    assert res.errors == [
+        "glossary.html#stable-sort 360px light no-script: the target is covered by body.kpress-frame"
+    ]
+    assert res.warnings == []
 
 
 @needs_chromium
@@ -535,15 +607,163 @@ def test_a_first_landing_that_misses_is_a_warning(
     monkeypatch.setattr(
         check, "follow_deep_link", lambda *_args: ("is out of view (top at 999px)", None)
     )
+    # The command runs end to end and launches its own Chromium from --chromium. It must
+    # ask for the whole matrix; the test then narrows it to the page the warning is about.
+    real = check.check_browser
+    asked: list[tuple[Any, ...]] = []
+
+    def narrowed(
+        cfg: dict[str, Any], out: Path, chromium: str | None, shots: Path | None, **narrowing: Any
+    ) -> records.Result:
+        asked.append((chromium, shots, narrowing))
+        return real(cfg, out, chromium, shots, views=["glossary"], **ONE_SETTING)
+
+    monkeypatch.setattr(check, "check_browser", narrowed)
     out = copy(built, tmp_path)
     args = [str(DEMO / "edition.yaml"), str(out), "--work", str(WORK)]
     code = check.main([*args, "--browser", "--chromium", str(CHROMIUM)])
     printed = capsys.readouterr().out
+    assert asked == [(str(CHROMIUM), None, {})], (
+        f"check.py called check_browser with {asked}; it must call it once, unnarrowed"
+    )
     assert code == 0, printed
+    warnings = [line for line in printed.splitlines() if line.startswith("⚠ glossary.html#")]
+    assert warnings == [
+        "⚠ glossary.html#stable-sort 360px light no-script: the first landing is out of view"
+        " (top at 999px); the target landed when the link was followed again"
+    ], printed
+
+
+def seed(out: Path, name: str, *edits: tuple[str, str]) -> None:
+    """Apply each (old, new) replacement once to the page `name` in `out`."""
+    page = out / name
+    html = page.read_text(encoding="utf-8")
+    for old, new in edits:
+        assert old in html, f"{name} has no {old!r} to replace"
+        html = html.replace(old, new, 1)
+    page.write_text(html, encoding="utf-8")
+
+
+# Hides the view tabs from the start and shows them again 800 ms after the load event.
+TABS_SHOWN_LATE = """<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const tabs = document.querySelector(".edition-tabs");
+  tabs.style.display = "none";
+  addEventListener("load", () => setTimeout(() => { tabs.style.display = ""; }, 800));
+});
+</script></head>"""
+
+
+@needs_chromium
+def test_browser_judges_each_page_soon_after_its_load(
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
+) -> None:
+    """Loading pages ahead let a page wait up to 2 s before it was judged, so tabs hidden
+    until 800 ms after load went unreported (review A1). A page is judged about 500 ms
+    after its load, as when each page was loaded and judged alone."""
+    out = copy(built, tmp_path)
+    seed(out, "glossary.html", ("</head>", TABS_SHOWN_LATE))
+    # The explainer's pages load first, so the glossary's are judged mid-pipeline.
+    res = check_browser(check.load_config(cfg_path()), out, views=["explainer", "glossary"])
+    assert res.errors == [
+        f"glossary.html {width}px {scheme}: view tabs are not fully visible"
+        for width in (360, 1280)
+        for scheme in ("light", "dark")
+    ]
+
+
+NOT_FOUND = "Failed to load resource: the server responded with a status of 404 (Not Found)"
+
+
+@needs_chromium
+def test_browser_reports_failures_against_the_page_that_caused_them(
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
+) -> None:
+    """Several pages are open at once, so a console error and a failed request must be
+    reported against the page and setting that caused them, and a clean view checked
+    beside them must stay clean (review A4)."""
+    out = copy(built, tmp_path)
+    # Logged from the head, the error raced the image's 404, which the browser reports on
+    # another channel; logged after the load event, it comes after the 404.
+    late_error = (
+        '<script>addEventListener("load",'
+        ' () => setTimeout(() => console.error("seeded console error"), 100));</script></head>'
+    )
+    seed(
+        out,
+        "demo-sort-ordering-review.html",
+        ("</head>", late_error),
+        ("</article>", '<img src="/logo.svg" alt="logo"></article>'),
+    )
+    cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
+    res = check_browser(cfg, out, views=["explainer", "review"], **ONE_SETTING)
+    review = "demo-sort-ordering-review.html"
+    assert res.errors == [
+        f"{review} 360px light: console error {NOT_FOUND}",
+        f"{review} 360px light: console error seeded console error",
+        f"{review} 360px light no-script: console error {NOT_FOUND}",
+        "browser: request outside the base path: /logo.svg"
+        f" (requested by {review} at 360px light, 360px light no-script)",
+    ]
+
+
+@needs_chromium
+def test_browser_lists_the_settings_of_a_failed_request_in_matrix_order(
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
+) -> None:
+    """The settings that made a failed request are listed in matrix order, whatever order
+    the requests arrived in (review A2): here the no-script page asks first."""
+    out = copy(built, tmp_path)
+    late_fetch = (
+        '<script>addEventListener("load", () => setTimeout(() => fetch("/late.svg"), 300));'
+        "</script></head>"
+    )
+    seed(
+        out,
+        "glossary.html",
+        ("</head>", late_fetch),
+        ("</article>", '<noscript><img src="/late.svg" alt=""></noscript></article>'),
+    )
+    cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
+    res = check_browser(cfg, out, views=["glossary"], **ONE_SETTING)
     assert (
-        "⚠ glossary.html#stable-sort 360px no-script: the first landing is out of view"
-        " (top at 999px); the target landed when the link was followed again" in printed
-    ), printed
+        "browser: request outside the base path: /late.svg"
+        " (requested by glossary.html at 360px light, 360px light no-script)"
+    ) in res.errors, res.errors
+
+
+@pytest.mark.parametrize(
+    ("narrowing", "problem"),
+    [
+        ({"views": ["appendix"]}, "no enabled view has the id appendix"),
+        ({"views": []}, "check_browser needs at least one view"),
+        ({"widths": []}, "check_browser needs at least one width"),
+        ({"widths": [0]}, "width 0 is not a whole number of pixels above 0"),
+        ({"widths": [-360]}, "width -360 is not a whole number of pixels above 0"),
+        ({"widths": [360.5]}, "width 360.5 is not a whole number of pixels above 0"),
+        ({"widths": [True]}, "width True is not a whole number of pixels above 0"),
+        ({"schemes": []}, "check_browser needs at least one color scheme"),
+        ({"schemes": ["no-preference"]}, "unknown color scheme 'no-preference'"),
+        ({"schemes": ["light", "sepia"]}, "unknown color scheme 'sepia'"),
+    ],
+)
+def test_browser_check_refuses_a_bad_narrowing_before_it_loads_a_page(
+    tmp_path: Path, narrowing: dict[str, Any], problem: str
+) -> None:
+    """A narrowing that names nothing the command line checks is refused up front
+    (review A3). The Chromium path does not exist, so a launch would fail otherwise."""
+    cfg = check.load_config(DEMO / "edition.yaml")
+    with pytest.raises(ValueError, match=re.escape(problem)):
+        check.check_browser(cfg, tmp_path, str(tmp_path / "no-chromium"), None, **narrowing)
 
 
 @pytest.fixture(scope="module")
@@ -564,12 +784,14 @@ def long_view(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
 
 
 @needs_chromium
-def test_deep_link_to_the_last_heading_of_a_long_view_lands(long_view: tuple[Path, Path]) -> None:
+def test_deep_link_to_the_last_heading_of_a_long_view_lands(
+    long_view: tuple[Path, Path], check_browser: Callable[..., records.Result]
+) -> None:
     """KPress scrolls smoothly to a fragment, even without scripts, so on a long view the
     target was still moving after the fixed 200 ms wait and every real edition failed
     the no-script deep-link check (G-P7-1)."""
     cfg, out = long_view
-    res = check.check_browser(check.load_config(cfg), out, CHROMIUM, None)
+    res = check_browser(check.load_config(cfg), out)
     assert res.errors == [], res.errors
 
 
