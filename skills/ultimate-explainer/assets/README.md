@@ -46,6 +46,10 @@ It checks ID uniqueness across files, references between records, the glossary�
 grammar, status rules (a resolved clarification needs a resolution; an open FAQ entry
 needs its outstanding point; a fixed finding needs a passing retest), the distinction
 between module imports and proof dependencies, and the manifest’s dependency graph.
+A reference never passes for want of its index: citing a source without `sources.yaml`,
+or naming a glossary or FAQ group without a `groups` map, is an error.
+Source relationships must name known sources, and a recipe’s `reused` list must name
+inputs, artifacts, or checks in the manifest.
 A reviewer still judges whether evidence supports each claim.
 
 ## Revise and Rebuild Safely

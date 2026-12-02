@@ -30,7 +30,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -263,23 +263,35 @@ def check_records(work: Path) -> Result:
             owner.setdefault(iid, name)
     known = set(owner)
 
-    sources = recs.ids("sources.yaml")
-    claims = recs.ids("claims.yaml")
-    terms = recs.ids("glossary.yaml")
-    checks = recs.ids("citation-checks.yaml")
-    has = recs.collections.__contains__
-
-    def ref(where: str, value: Any, pool: set[str], what: str) -> None:
+    def ref(where: str, value: Any, pool: set[str], what: str, why: str = "") -> None:
         if value is not None and str(value) not in pool:
-            res.error(f"{where}: unknown {what} {value}")
+            res.error(f"{where}: unknown {what} {value}" + (f" ({why})" if why else ""))
+
+    def index_ref(name: str, what: str) -> Callable[[str, Any], None]:
+        """Check references into a record file; with the file absent, every one fails."""
+        pool = recs.ids(name)
+        why = "" if name in recs.collections else f"{name} is missing"
+        return lambda where, value: ref(where, value, pool, what, why)
+
+    source_ref = index_ref("sources.yaml", "source")
+    claim_ref = index_ref("claims.yaml", "claim")
+    term_ref = index_ref("glossary.yaml", "term")
+    check_ref = index_ref("citation-checks.yaml", "citation check")
+
+    def group_ref(where: str, value: Any, payload: dict[str, Any], name: str) -> None:
+        groups = set((payload.get("groups") or {}).keys())
+        ref(where, value, groups, "group", "" if groups else f"{name} has no groups map")
+
+    for src in recs.items("sources.yaml"):
+        for rel in src.get("relationships") or []:
+            source_ref(f"source {src.get('id')}", rel.get("source_id"))
 
     for c in recs.items("claims.yaml"):
         where = f"claim {c.get('id')}"
         for ev in c.get("evidence") or []:
-            if has("sources.yaml"):
-                ref(where, ev.get("source_id"), sources, "source")
+            source_ref(where, ev.get("source_id"))
         for dep in c.get("depends_on") or []:
-            ref(where, dep, claims, "claim")
+            claim_ref(where, dep)
         status = c.get("evidence_status")
         roles = {ev.get("role") for ev in c.get("evidence") or []}
         if status != "unresolved" and not roles & SUPPORTING_ROLES:
@@ -310,34 +322,27 @@ def check_records(work: Path) -> Result:
                 )
         elif purpose == "navigation" and verdict not in NAVIGATION_VERDICTS:
             res.error(f"{where}: navigation verdict must be one of {sorted(NAVIGATION_VERDICTS)}")
-        if has("claims.yaml"):
-            ref(where, chk.get("claim_id"), claims, "claim")
-        if has("sources.yaml"):
-            ref(where, chk.get("source_id"), sources, "source")
+        claim_ref(where, chk.get("claim_id"))
+        source_ref(where, chk.get("source_id"))
 
     gloss = recs.payloads.get("glossary.yaml", {})
-    groups = set((gloss.get("groups") or {}).keys())
     for t in recs.items("glossary.yaml"):
         where = f"glossary {t.get('id')}"
         res.errors.extend(check_definition(t))
         for s in t.get("sources") or []:
-            if has("sources.yaml"):
-                ref(where, s.get("source_id"), sources, "source")
+            source_ref(where, s.get("source_id"))
         for r in t.get("related") or []:
-            ref(where, r, terms, "term")
-        if groups and t.get("group") is not None:
-            ref(where, t.get("group"), groups, "group")
+            term_ref(where, r)
+        group_ref(where, t.get("group"), gloss, "glossary.yaml")
 
     for link in recs.items("crosswalk.yaml"):
         where = f"crosswalk {link.get('id')}"
-        if has("claims.yaml"):
-            ref(where, link.get("claim_id"), claims, "claim")
+        claim_ref(where, link.get("claim_id"))
         for end_name in ("from", "to"):
             end = link.get(end_name) or {}
-            if has("sources.yaml") and end.get("source_id") is not None:
-                ref(f"{where} {end_name}", end.get("source_id"), sources, "source")
+            source_ref(f"{where} {end_name}", end.get("source_id"))
         for cid in link.get("check_ids") or []:
-            ref(where, cid, checks, "citation check")
+            check_ref(where, cid)
         kinds = {(link.get("from") or {}).get("kind"), (link.get("to") or {}).get("kind")}
         relation = link.get("relation")
         if relation == "imports" and "lean-declaration" in kinds:
@@ -390,20 +395,17 @@ def check_records(work: Path) -> Result:
             res.warnings.append(f"{where}: reader note is not approved and will not be exported")
 
     faq = recs.payloads.get("faq.yaml", {})
-    faq_groups = set((faq.get("groups") or {}).keys())
     for e in recs.items("faq.yaml"):
         where = f"faq {e.get('id')}"
         if e.get("status") != "answered" and not e.get("outstanding"):
             res.error(f"{where}: an open status needs the outstanding point")
         if e.get("id") in clar_ids:
             res.error(f"{where}: public FAQ ID reuses a private clarification ID")
-        if faq_groups:
-            ref(where, e.get("group"), faq_groups, "group")
+        group_ref(where, e.get("group"), faq, "faq.yaml")
         for loc in e.get("locators") or []:
-            if has("sources.yaml") and loc.get("source_id") is not None:
-                ref(where, loc.get("source_id"), sources, "source")
+            source_ref(where, loc.get("source_id"))
         for cid in e.get("claim_ids") or []:
-            ref(where, cid, claims, "claim")
+            claim_ref(where, cid)
 
     manifest = work / MANIFEST
     if manifest.is_file():
@@ -449,6 +451,13 @@ def check_manifest(m: dict[str, Any]) -> list[str]:
 
     for n in nodes:
         visit(n, [])
+    for recipe in m.get("recipes") or []:
+        for rid in recipe.get("reused") or []:
+            if rid not in nodes:
+                problems.append(
+                    f"manifest recipe {recipe.get('id')}: reused {rid} is not an input, "
+                    "artifact, or check"
+                )
     for item in m.get("checks") or []:
         if item.get("reused_from") and not item.get("note"):
             problems.append(f"manifest {item['id']}: a reused check records the reason in note")

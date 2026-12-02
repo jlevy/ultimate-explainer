@@ -816,3 +816,63 @@ def test_interrupted_swap_is_recovered(work: Path, tmp_path: Path) -> None:
     assert edition_files(tmp_path / "edition")["index.html"] == "v2 index.html\n"
     assert edition_files(tmp_path / "edition.previous")["index.html"] == "v1 index.html\n"
     assert not aside.exists()
+
+
+# ---- Reference integrity never passes for lack of an index ----
+
+
+@pytest.mark.parametrize(
+    ("removed", "message"),
+    [
+        ("sources.yaml", "claim claim-observed-order: unknown source src-sort-entry"),
+        ("sources.yaml", "glossary stable-sort: unknown source src-sort-entry"),
+        ("sources.yaml", "citation check chk-observed-order: unknown source src-sort-entry"),
+        ("sources.yaml", "crosswalk xw-observed-order to: unknown source src-sort-entry"),
+        ("sources.yaml", "faq faq-ties: unknown source src-sort-entry"),
+        ("claims.yaml", "citation check chk-observed-order: unknown claim claim-observed-order"),
+        ("claims.yaml", "crosswalk xw-observed-order: unknown claim claim-observed-order"),
+        ("claims.yaml", "faq faq-ties: unknown claim claim-observed-order"),
+    ],
+)
+def test_reference_to_a_missing_index_file_fails(work: Path, removed: str, message: str) -> None:
+    (work / removed).unlink()
+    found = errors(work)
+    assert any(e.startswith(message) and f"({removed} is missing)" in e for e in found), found
+
+
+def test_unknown_source_relationship(work: Path) -> None:
+    edit_yaml(
+        work / "sources.yaml",
+        lambda d: d["sources"]["items"][1].__setitem__(
+            "relationships", [{"relation": "superseded-by", "source_id": "s-GHOST"}]
+        ),
+    )
+    assert "source doc-api-contract: unknown source s-GHOST" in errors(work)
+
+
+@pytest.mark.parametrize(
+    ("record", "group_path", "message"),
+    [
+        ("glossary.yaml", ("glossary", "terms", 0), "glossary stable-sort: unknown group sortnig"),
+        ("faq.yaml", ("faq", "entries", 0), "faq faq-ties: unknown group basiks"),
+    ],
+)
+def test_unknown_group_with_and_without_a_groups_map(
+    work: Path, record: str, group_path: tuple[str, str, int], message: str
+) -> None:
+    top, key, index = group_path
+    typo = message.rsplit(" ", 1)[1]
+    edit_yaml(work / record, lambda d: d[top][key][index].__setitem__("group", typo))
+    assert message in errors(work)
+    edit_yaml(work / record, lambda d: d[top].pop("groups"))
+    assert any(e.startswith(message) and "has no groups map" in e for e in errors(work))
+
+
+def test_recipe_reuse_names_a_manifest_entry(work: Path) -> None:
+    edit_yaml(
+        work / "manifest.yaml",
+        lambda d: d["manifest"]["recipes"][2].__setitem__("reused", ["art-glossary", "art-ghost"]),
+    )
+    found = errors(work)
+    assert any("recipe build-a-glossary: reused art-ghost is not" in e for e in found), found
+    assert not any("art-glossary" in e for e in found)
