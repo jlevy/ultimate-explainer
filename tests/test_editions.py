@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -40,28 +40,38 @@ needs_chromium = pytest.mark.skipif(
 yaml = YAML()
 
 
+def absolute(value: str) -> str:
+    return str((DEMO / value).resolve())
+
+
 def config(tmp_path: Path, **changes: Any) -> Path:
-    """A copy of the demo edition config with changes, beside the demo's sources."""
+    """A copy of the demo edition config with changes, written under tmp_path.
+
+    Relative paths are resolved against the demo fixture so the copy can live anywhere.
+    """
     doc = yaml.load((DEMO / "edition.yaml").read_text(encoding="utf-8"))
     doc.update(changes)
-    path = DEMO / f".test-{tmp_path.name}.yaml"
+    doc["records"] = absolute(doc["records"])
+    for view in doc["views"]:
+        view["source"] = (
+            absolute(view["source"]) if not Path(view["source"]).is_absolute() else view["source"]
+        )
+    doc["static"] = [absolute(s) for s in doc.get("static") or []]
+    for item in doc.get("data") or []:
+        item["path"] = absolute(item["path"])
+    path = tmp_path / "configs" / f"edition-{len(list(tmp_path.glob('configs/*')))}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
         yaml.dump(doc, f)
     return path
 
 
 @pytest.fixture
-def cfg_path(tmp_path: Path) -> Iterator[Callable[..., Path]]:
-    paths: list[Path] = []
-
+def cfg_path(tmp_path: Path) -> Callable[..., Path]:
     def make(**changes: Any) -> Path:
-        p = config(tmp_path, **changes)
-        paths.append(p)
-        return p
+        return config(tmp_path, **changes)
 
-    yield make
-    for p in paths:
-        p.unlink(missing_ok=True)
+    return make
 
 
 def static_errors(cfg: Path, out: Path) -> list[str]:
@@ -131,7 +141,7 @@ def test_links_to_a_disabled_faq_are_refused(tmp_path: Path, cfg_path: Callable[
 
 
 def make_opt_out(tmp_path: Path, cfg_path: Callable[..., Path]) -> tuple[Path, Path]:
-    src = DEMO / "optout-demo.md"
+    src = tmp_path / "optout-demo.md"
     src.write_text(
         "# Opt-Out Demo\n\n## Ties\n\nSee the [glossary](glossary.md#stable-sort).\n",
         encoding="utf-8",
@@ -143,14 +153,11 @@ def make_opt_out(tmp_path: Path, cfg_path: Callable[..., Path]) -> tuple[Path, P
     ]
     cfg = cfg_path(
         faq_enabled=False,
-        slug=src.stem.lower(),
-        views=[{"id": "explainer", "label": "Explainer", "source": src.name}, *base_views],
+        slug=src.stem,
+        views=[{"id": "explainer", "label": "Explainer", "source": str(src)}, *base_views],
     )
     out = tmp_path / "out"
-    try:
-        build.build(cfg, out, pdf=False, chromium=None)
-    finally:
-        src.unlink()
+    build.build(cfg, out, pdf=False, chromium=None)
     return cfg, out
 
 
@@ -269,3 +276,38 @@ def test_browser_catches_request_outside_base_path(
     cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
     res = check.check_browser(cfg, out, CHROMIUM, None)
     assert any("request outside the base path: /logo.svg" in e for e in res.errors)
+
+
+def test_publish_as_must_be_a_plain_file_name(
+    tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    cfg = cfg_path(
+        data=[
+            {
+                "path": "../../../skills/ultimate-explainer/assets/work/glossary.yaml",
+                "approved": True,
+                "publish_as": "../escape.yaml",
+            }
+        ]
+    )
+    with pytest.raises(build.BuildError, match="plain file name"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def test_static_cannot_overwrite_generated_files(
+    tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    kpress_dir = tmp_path / "_kpress"
+    kpress_dir.mkdir()
+    cfg = cfg_path(static=[str(kpress_dir)])
+    with pytest.raises(build.BuildError, match="generated"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def test_tests_leave_the_fixture_directory_clean() -> None:
+    assert sorted(p.name for p in DEMO.iterdir()) == [
+        "demo-sort-ordering-review.md",
+        "demo-sort-ordering.md",
+        "edition.yaml",
+        "figures",
+    ]

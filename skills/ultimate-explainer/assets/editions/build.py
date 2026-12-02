@@ -336,11 +336,31 @@ def render_views(cfg: dict[str, Any], views: list[View], out: Path) -> None:
     )
 
 
+# Names the builder writes itself; static files and data may not replace them.
+GENERATED = {"_kpress", "data", "index.html", "edition.css", "build.json"}
+
+
+def output_name(value: str, what: str) -> str:
+    """A destination is a plain file name inside the edition, never a path."""
+    name = Path(value).name
+    if name != value.rstrip("/").split("/")[-1] or name in {"", ".", ".."}:
+        raise BuildError(f"{what} {value!r} must end in a plain file name")
+    return name
+
+
 def copy_static(cfg: dict[str, Any], out: Path) -> None:
+    """Copy static files and folders by name into the edition root.
+
+    Source paths come from the author's config and may point outside it; destinations
+    are confined to the edition root and may not replace generated files.
+    """
     root: Path = cfg["_root"]
     for rel in cfg.get("static") or []:
         src = root / rel
-        dest = out / Path(rel).name
+        name = output_name(str(rel), "static path")
+        if name in GENERATED:
+            raise BuildError(f"static {rel!r} would replace the generated {name}")
+        dest = out / name
         if src.is_dir():
             shutil.copytree(src, dest)
         else:
@@ -359,7 +379,10 @@ def copy_data(cfg: dict[str, Any], out: Path) -> None:
     for item in items:
         if not item.get("approved"):
             raise BuildError(f"data file {item['path']} is not approved for publication")
-        name = Path(item.get("publish_as") or item["path"]).name
+        publish_as = item.get("publish_as")
+        if publish_as is not None and ("/" in publish_as or publish_as in {"", ".", ".."}):
+            raise BuildError(f"publish_as {publish_as!r} must be a plain file name")
+        name = publish_as or Path(item["path"]).name
         if name == "clarifications.md":
             raise BuildError("the clarifications register is private and cannot be published")
         shutil.copyfile(root / item["path"], data / name)
