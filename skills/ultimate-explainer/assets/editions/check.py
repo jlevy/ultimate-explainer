@@ -18,9 +18,10 @@ Static checks: every enabled view has HTML and Markdown, tabs mark exactly the c
 view, no page repeats an id, relative links and fragments resolve, no root-absolute
 URLs break a project base path, a disabled FAQ leaves no page, tab, Markdown, or data
 file, `noindex` is present when configured, build digests match and cover every file,
-PDFs have pages, an outline, and a link annotation for every external URL in their
-Markdown, and no PDF link points at a private origin or local file. With `--work`, the private-data scan
-from `../scripts/records.py` runs too.
+PDFs have pages, an outline, every section and the final text of their Markdown, and a
+link annotation for every external URL in it, and no PDF link points at a private
+origin or local file. With `--work`, the private-data scan from
+`../scripts/records.py` runs too.
 
 Browser checks (`--browser`) serve the bundle under `base_path` without a server and
 check each view at phone and wide widths in light and dark themes, with and without
@@ -47,6 +48,8 @@ from pathlib import Path
 from typing import Any, override
 from urllib.parse import unquote, urlsplit
 
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
 from ruamel.yaml import YAML
 
 HERE = Path(__file__).resolve().parent
@@ -60,6 +63,10 @@ WIDTHS = (360, 1280)
 PRIVATE_PDF_LINK = re.compile(r"^(file:|https?://(localhost|127\.0\.0\.1|[^/]*\.invalid)(/|:|$))")
 MD_URL = re.compile(r"\]\((https?://[^)\s]+)\)")
 MD_H2 = re.compile(r"(?m)^## (.+?)\s*#*\s*$")
+FOOTNOTE_DEF = re.compile(r"^\[\^[^\]]+\]:\s*")
+# Inline text the PDF does not reproduce letter for letter: footnote references print
+# as numbers, and math prints as typeset symbols.
+NOT_VERBATIM = re.compile(r"\[\^[^\]]+\]|\$\$.+?\$\$|\$[^$]+\$|\\\(.+?\\\)")
 
 _yaml = YAML(typ="safe")
 
@@ -222,6 +229,38 @@ def squash(s: str) -> str:
     return "".join(ch for ch in s.casefold() if ch.isalnum())
 
 
+def inline_text(token: Token) -> str:
+    parts = []
+    for child in token.children or []:
+        if child.type in {"text", "code_inline"}:
+            parts.append(child.content)
+        elif child.type in {"softbreak", "hardbreak"}:
+            parts.append(" ")
+    return "".join(parts)
+
+
+def final_texts(source: str) -> list[str]:
+    """The last words of the last body paragraph and of the last footnote.
+
+    These print last, so a PDF that lost its last page lacks them even when every
+    heading made it. Each is the run of words after anything the PDF does not print
+    verbatim, such as a footnote reference or math.
+    """
+    if source.startswith("---\n") and (end := source.find("\n---\n", 4)) > 0:
+        source = source[end + 5 :]
+    tokens = MarkdownIt("commonmark").parse(source)
+    last = {"body": "", "note": ""}
+    for prev, token in zip(tokens, tokens[1:], strict=False):
+        if token.type != "inline" or prev.type != "paragraph_open":
+            continue
+        text = inline_text(token)
+        kind = "note" if FOOTNOTE_DEF.match(text) else "body"
+        runs = [r for r in NOT_VERBATIM.split(FOOTNOTE_DEF.sub("", text)) if len(squash(r)) >= 12]
+        if runs:
+            last[kind] = " ".join(runs[-1].split()[-10:])
+    return [t for t in last.values() if t]
+
+
 def check_pdf(pdf: Path, markdown: Path) -> list[str]:
     from pypdf import PdfReader
 
@@ -256,6 +295,13 @@ def check_pdf(pdf: Path, markdown: Path) -> list[str]:
             if squash(plain) and squash(plain) not in text:
                 problems.append(
                     f"{pdf.name}: section {plain!r} is missing; the PDF may be truncated"
+                )
+        # A cut inside the last section leaves every heading, so the final text of the
+        # body and of the footnotes must reach the PDF too.
+        for final in final_texts(source):
+            if squash(final) not in text:
+                problems.append(
+                    f"{pdf.name}: the final text {final!r} is missing; the PDF may be truncated"
                 )
     return problems
 

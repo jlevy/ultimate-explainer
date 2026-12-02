@@ -455,25 +455,63 @@ def test_tests_leave_the_fixture_directory_clean() -> None:
     ]
 
 
-@needs_chromium
-def test_long_document_prints_every_page(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+CLOSING = "The last paragraph says the sort is stable and ends the document here."
+
+
+@pytest.fixture(scope="module")
+def long_edition(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A PDF edition whose closing section runs over several pages with no heading."""
+    tmp = tmp_path_factory.mktemp("long")
     sections = "\n\n".join(
         f"## Section {i}\n\n" + " ".join(["Records with equal keys keep their order."] * 40)
         for i in range(1, 13)
     )
-    src = tmp_path / "long-demo.md"
-    src.write_text(f"# A Long Demo\n\n{sections}\n", encoding="utf-8")
-    cfg = cfg_path(
+    closing = " ".join(["Ties stay in their input order."] * 300)
+    src = tmp / "long-demo.md"
+    src.write_text(
+        f"# A Long Demo\n\n{sections}\n\n## Closing\n\n{closing}\n\n{CLOSING}\n",
+        encoding="utf-8",
+    )
+    cfg = config(
+        tmp,
         slug="long-demo",
         views=[{"id": "explainer", "label": "Explainer", "source": str(src), "pdf": True}],
         data=[],
     )
-    out = tmp_path / "out"
+    out = tmp / "out"
     build.build(cfg, out, pdf=True, chromium=CHROMIUM)
+    return out
+
+
+@needs_chromium
+def test_long_document_prints_every_page(long_edition: Path) -> None:
     from pypdf import PdfReader
 
-    assert len(PdfReader(out / "long-demo.pdf").pages) > 2
-    assert check.check_pdf(out / "long-demo.pdf", out / "long-demo.md") == []
+    assert len(PdfReader(long_edition / "long-demo.pdf").pages) > 4
+    assert check.check_pdf(long_edition / "long-demo.pdf", long_edition / "long-demo.md") == []
+
+
+@needs_chromium
+@pytest.mark.parametrize("dropped", [1, 2])
+def test_pdf_missing_its_last_pages_is_reported(
+    long_edition: Path, tmp_path: Path, dropped: int
+) -> None:
+    from pypdf import PdfReader, PdfWriter
+
+    reader = PdfReader(long_edition / "long-demo.pdf")
+    kept = reader.pages[:-dropped]
+    # Every heading stays in the cut PDF, so only the final text can reveal the cut.
+    assert "Closing" in " ".join(page.extract_text() for page in kept)
+    writer = PdfWriter()
+    for page in kept:
+        writer.add_page(page)
+    writer.add_outline_item(title="A Long Demo", page_number=0)
+    cut = tmp_path / "long-demo.pdf"
+    writer.write(cut)
+    assert check.check_pdf(cut, long_edition / "long-demo.md") == [
+        "long-demo.pdf: the final text 'says the sort is stable and ends the document here.'"
+        " is missing; the PDF may be truncated"
+    ]
 
 
 @needs_chromium
