@@ -670,6 +670,156 @@ def test_snapshot_naming_a_published_revision_is_not_private(work: Path, tmp_pat
     assert leaks(out, work) == []
 
 
+# ---- The register's structure is checked before it decides what is public (S4) ----
+
+
+def register_errors(work: Path, out: Path, **kwargs: Any) -> list[str]:
+    return [
+        e
+        for e in records.scan_private(out, work, [], **kwargs).errors
+        if "contains private text" not in e
+    ]
+
+
+def test_reader_note_is_approved_only_by_the_boolean_true(work: Path, tmp_path: Path) -> None:
+    """`reader_note_approved: no` loads as the string "no", which is truthy, so an
+    unapproved note was treated as approved and published (S4, case C)."""
+    edit_register(work, ("reader_note_approved: true", "reader_note_approved: no"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        "The example preserves the input order of ties. The API guarantee is unresolved.\n",
+        encoding="utf-8",
+    )
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+    found = register_errors(work, out)
+    assert any("reader_note_approved must be true or false" in e for e in found), found
+
+
+def test_items_keyed_by_id_are_an_error_and_stay_private(work: Path, tmp_path: Path) -> None:
+    """`items` as a mapping keyed by ID yielded only the keys (S4, case I)."""
+    edit_register(work, ("  items:\n    - id: Q-007\n", "  items:\n    Q-007:\n"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"{QUESTION}\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+    found = register_errors(work, out)
+    assert any("items must be a list" in e for e in found), found
+
+
+def test_misspelled_register_key_is_an_error_and_stays_private(work: Path, tmp_path: Path) -> None:
+    """A misspelled `item:` yielded no private text at all (S4)."""
+    edit_register(work, ("  items:\n", "  item:\n"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"{QUESTION}\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+    found = register_errors(work, out)
+    assert any("unknown key 'item'" in e for e in found), found
+    assert any("no items list" in e for e in found), found
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "secret"),
+    [
+        (
+            "blocks: [claim-api-order]",
+            "blocks: [claim-api-order, the author asked us not to publish the counterexample]",
+            "the author asked us not to publish the counterexample",
+        ),
+        (
+            "kind: clarification-needed",
+            "kind: author refuses to answer",
+            "author refuses to answer",
+        ),
+        (
+            "evidence_checked: [src-sort-entry, doc-api-contract]",
+            "evidence_checked: [src-sort-entry, private-draft-of-section-4]",
+            "private-draft-of-section-4",
+        ),
+    ],
+    ids=["free-text-in-blocks", "bad-kind", "unknown-id"],
+)
+def test_a_public_field_holding_anything_else_is_private(
+    work: Path, tmp_path: Path, old: str, new: str, secret: str
+) -> None:
+    """ID and enum fields count as public only when they hold known IDs, gates, or
+    enum values; free text there was published (S4, case J)."""
+    edit_register(work, (old, new))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"Note: {secret}.\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_unknown_item_field_is_an_error_and_stays_private(work: Path, tmp_path: Path) -> None:
+    edit_register(
+        work,
+        ("      state: open\n", "      state: open\n      notes: Ask Jane at the 3 May meeting\n"),
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text("Ask Jane at the 3 May meeting.\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+    found = register_errors(work, out)
+    assert any("Q-007 has unknown field 'notes'" in e for e in found), found
+
+
+def test_yaml_comment_in_the_register_is_private(work: Path, tmp_path: Path) -> None:
+    """The YAML loader drops comments, so a private note in one was never looked for."""
+    edit_register(
+        work,
+        (
+            "      state: open\n",
+            "      state: open\n      # The author begged us to keep the draft quiet.\n",
+        ),
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text("The author begged us to keep the draft quiet.\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_register_under_another_contract_is_an_error(work: Path, tmp_path: Path) -> None:
+    edit_register(
+        work, ("ultimate_explainer:ClarificationRegister/v1", "ultimate_explainer:Faq/v1")
+    )
+    out = make_edition(tmp_path, "out", "public")
+    found = register_errors(work, out)
+    assert any("ultimate_explainer:ClarificationRegister/v1" in e for e in found), found
+
+
+def test_invalid_register_blocks_promotion(work: Path, tmp_path: Path) -> None:
+    edit_register(work, ("reader_note_approved: true", "reader_note_approved: yes"))
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    res = records.promote(staging, edition, manifest(work), work)
+    assert any("reader_note_approved must be true or false" in e for e in res.errors), res.errors
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
+def private_register(work: Path, root: Path) -> Path:
+    """Move the register out of the public records, as a public repository keeps it."""
+    private = root / "private"
+    private.mkdir()
+    shutil.move(work / "clarifications.md", private / "clarifications.md")
+    return private
+
+
+def test_public_identifiers_come_from_the_public_records_directory(
+    work: Path, tmp_path: Path
+) -> None:
+    """With the register kept apart from the public records, record IDs and source
+    revisions in the register are looked up in the public records directory, so the
+    edition may print them (G-P7-2)."""
+    revision = "0123456789abcdef0123456789abcdef01234567"
+    edit_register(work, ("snapshot: source-demo-v1", f"snapshot: '{revision}'"))
+    private = private_register(work, tmp_path)
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(
+        f"<p>See claim-api-order and src-sort-entry.</p><footer>Source {revision}</footer>",
+        encoding="utf-8",
+    )
+    alone = [e for e in records.scan_private(out, private, []).errors if "private text" in e]
+    assert alone, "without the public records, the IDs and revision are private"
+    found = records.scan_private(out, private, [], public=[work])
+    assert found.errors == [], found.errors
+
+
 def test_rendered_leaks_are_caught(work: Path, tmp_path: Path) -> None:
     """Entities, typographic quotes, JSON escapes, and attribute values still match."""
     edit_register(

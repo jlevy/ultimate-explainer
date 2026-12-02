@@ -55,21 +55,34 @@ RECORD_FILES = {
 }
 MANIFEST = "manifest.yaml"
 REGISTER = "clarifications.md"
+REGISTER_CONTRACT = "ultimate_explainer:ClarificationRegister/v1"
 # Shortest clarification-register body line treated as private text (see register_strings).
 MIN_BODY_LINE = 24
-# Clarification fields that hold enums, flags, or public record IDs. Every other field
-# value is private text.
-REGISTER_PUBLIC_FIELDS = {
+ITEM_KINDS = {"clarification-needed", "review-needed", "research-needed", "check-blocked"}
+ITEM_STATES = {"open", "resolved", "deferred"}
+# Register fields that may hold only public record IDs, and whether a gate may stand in.
+ID_FIELDS = {"affects": True, "evidence_checked": False, "blocks": True, "evidence_refs": False}
+# Register fields that name a snapshot, which may be a revision the edition publishes.
+SNAPSHOT_FIELDS = {"snapshot", "checked_snapshot"}
+# Register fields whose every value is private text.
+TEXT_FIELDS = {"question", "consequence", "request_ref", "revisit_when", "summary"}
+ITEM_FIELDS = {
+    "id",
     "kind",
     "state",
+    "snapshot",
     "affects",
     "evidence_checked",
+    "question",
+    "consequence",
     "blocks",
-    "evidence_refs",
+    "request_ref",
+    "resolution",
+    "revisit_when",
+    "reader_note",
     "reader_note_approved",
 }
-# Clarification fields that name a snapshot, which may be a revision the edition publishes.
-SNAPSHOT_FIELDS = {"snapshot", "checked_snapshot"}
+RESOLUTION_FIELDS = {"summary", "evidence_refs", "checked_snapshot"}
 
 # Recipe IDs and gates a clarification may block besides record IDs.
 GATE_IDS = {
@@ -748,67 +761,198 @@ def match_key(text: str, *, tags: bool = False) -> str:
     return plain_text(text, tags=tags).replace(" ", "")
 
 
-def field_strings(value: Any, public: set[str]) -> list[str]:
-    """
-    Every string, number, or date in a register item, at any depth.
-
-    Skips REGISTER_PUBLIC_FIELDS and a snapshot field whose value is in `public`.
-    """
+def scalar_strings(value: Any) -> list[str]:
+    """Every string, number, or date in `value`, at any depth, and every mapping key."""
     if isinstance(value, dict):
-        return [
-            s
-            for k, v in value.items()
-            if k not in REGISTER_PUBLIC_FIELDS and not (k in SNAPSHOT_FIELDS and str(v) in public)
-            for s in field_strings(v, public)
-        ]
+        return [s for k, v in value.items() for s in [str(k), *scalar_strings(v)]]
     if isinstance(value, list):
-        return [s for v in value for s in field_strings(v, public)]
+        return [s for v in value for s in scalar_strings(v)]
     if value is None or isinstance(value, bool):
         return []
     return [str(value)]
 
 
-def published_revisions(work: Path) -> set[str]:
-    """Revision and version strings the public records hold, which editions may print."""
-    found: set[str] = set()
+@dataclass
+class PublicRecords:
+    """What the run's public records hold, which register text may name without leaking."""
+
+    ids: set[str] = field(default_factory=set)
+    revisions: set[str] = field(default_factory=set)
+
+
+def public_records(dirs: Iterable[Path], res: Result) -> PublicRecords:
+    """
+    The record IDs and the revision and version strings in every record file, other than
+    a register, in `dirs`.
+
+    An edition prints these, so register text that names them is not a leak. The
+    directories are the run's public records, wherever the register is kept.
+    """
+    pub = PublicRecords()
+    seen: set[Path] = set()
 
     def walk(value: Any) -> None:
         if isinstance(value, dict):
             for k, v in value.items():
+                if k == "id" and isinstance(v, str | int):
+                    pub.ids.add(str(v))
                 if ("revision" in str(k) or k == "version") and isinstance(v, str | int):
-                    found.add(str(v))
+                    pub.revisions.add(str(v))
                 walk(v)
         elif isinstance(value, list):
             for v in value:
                 walk(v)
 
-    for name in [*RECORD_FILES, MANIFEST]:
-        if name != REGISTER and (work / name).is_file():
-            walk(load_payload(work / name))
-    return found
+    for d in dirs:
+        for name in [*RECORD_FILES, MANIFEST]:
+            path = d / name
+            if name == REGISTER or not path.is_file() or path.resolve() in seen:
+                continue
+            seen.add(path.resolve())
+            try:
+                walk(load_payload(path))
+            except (InputError, OSError, UnicodeDecodeError, YAMLError) as e:
+                res.warnings.append(f"{path}: unreadable, so nothing in it counts as public: {e}")
+    return pub
 
 
-def register_strings(path: Path) -> list[str]:
+_YAML_COMMENT_RE = re.compile(r"(?:^|\s)#(.*)$", re.MULTILINE)
+
+
+def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str]:
     """
-    The private text in a clarification register: its fields and body lines.
+    The private text in a clarification register, after checking its structure.
 
-    Every field value outside REGISTER_PUBLIC_FIELDS is private, except an approved
-    reader note and a snapshot that names a revision the public records already hold.
+    The structure decides what counts as public, so it is checked first and each problem
+    is an error; anything a problem leaves in doubt stays private. A register must
+    declare the ClarificationRegister contract and hold only an `items` list of mappings
+    with IDs and known fields. Item IDs and every text field are private. `kind` and
+    `state` are public only with a value the contract allows, an ID field only for
+    entries that name a public record (or, for `affects` and `blocks`, a gate), a
+    snapshot only when it names a revision the public records hold, and a reader note
+    only when `reader_note_approved` is the boolean true. YAML comments, the title, and
+    the Markdown body are private too.
     """
-    public = published_revisions(path.parent)
     found: list[str] = []
-    for q in load_payload(path).get("items") or []:
-        if isinstance(q, dict) and q.get("reader_note_approved"):
-            q = {k: v for k, v in q.items() if k != "reader_note"}
-        found += field_strings(q, public)
-    # The register's Markdown body is private too. Each body line with at least
-    # MIN_BODY_LINE characters of text, once markup is removed, is a needle. Shorter
-    # lines, such as headings or "Notes", and lines with no letters or digits, such as
-    # rules, would match ordinary public text and are skipped. Put anything shorter but
-    # sensitive in a record field or pass it as --sentinel.
+
+    def problem(msg: str) -> None:
+        res.error(f"{path}: {msg}")
+
     text = path.read_text(encoding="utf-8")
-    body = text.split("\n---\n", 1)[1] if "\n---\n" in text[4:] else ""
-    for line in body.splitlines():
+    end = text.find("\n---\n", 4)
+    if not text.startswith("---\n") or end < 0:
+        raise InputError(f"{path}: expected YAML frontmatter between --- lines")
+    front, body = text[4:end], text[end + 5 :]
+    doc = _yaml.load(front)
+    if not isinstance(doc, dict):
+        raise InputError(f"{path}: expected a mapping")
+    meta = doc.get("softschema")
+    meta = meta if isinstance(meta, dict) else {}
+    if meta.get("contract") != REGISTER_CONTRACT:
+        problem(f"declares contract {meta.get('contract')!r}, not {REGISTER_CONTRACT}")
+    envelope = str(meta.get("envelope") or "clarifications")
+    for k, v in doc.items():
+        if k not in {"title", "softschema", envelope}:
+            problem(f"unknown key {k!r}")
+            found += scalar_strings(v)
+    payload = doc.get(envelope)
+    if not isinstance(payload, dict):
+        problem(f"{envelope!r} must be a mapping holding the items list")
+        found += scalar_strings(payload)
+        payload = {}
+    for k, v in payload.items():
+        if k != "items":
+            problem(f"unknown key {k!r} under {envelope!r}")
+            found += scalar_strings(v)
+    items = payload.get("items")
+    if "items" not in payload:
+        problem("no items list")
+    elif not isinstance(items, list):
+        problem("items must be a list of mappings, each with an id")
+        found += scalar_strings(items)
+    entries = [q for q in items if isinstance(q, dict)] if isinstance(items, list) else []
+    private_ids = {str(q["id"]) for q in entries if q.get("id") is not None}
+    known = public.ids - private_ids
+
+    def id_list(where: str, name: str, value: Any) -> None:
+        allowed = known | GATE_IDS if ID_FIELDS[name] else known
+        if not isinstance(value, list):
+            problem(f"{where} {name} must be a list of record IDs")
+            found.extend(scalar_strings(value))
+            return
+        for entry in value:
+            if isinstance(entry, str) and entry in allowed:
+                continue
+            res.warnings.append(
+                f"{path}: {where} {name} entry {entry!r} names no public record"
+                f"{' or gate' if ID_FIELDS[name] else ''}, so it is treated as private text"
+            )
+            found.extend(scalar_strings(entry))
+
+    def snapshot(value: Any) -> None:
+        if not (isinstance(value, str | int) and str(value) in public.revisions):
+            found.extend(scalar_strings(value))
+
+    def text_field(where: str, name: str, value: Any) -> None:
+        if isinstance(value, bool) or isinstance(value, dict | list):
+            problem(f"{where} {name} must be text")
+        found.extend(scalar_strings(value))
+
+    for i, q in enumerate(items if isinstance(items, list) else []):
+        if not isinstance(q, dict) or q.get("id") in (None, ""):
+            problem(f"item {i + 1} must be a mapping with an id")
+            found.extend(scalar_strings(q))
+            continue
+        where = str(q["id"])
+        found.append(where)
+        approved = q.get("reader_note_approved", False)
+        if not isinstance(approved, bool):
+            problem(
+                f"{where} reader_note_approved must be true or false, not {approved!r};"
+                " the note is treated as unapproved"
+            )
+        for name, value in q.items():
+            if name == "id":
+                continue
+            if name not in ITEM_FIELDS:
+                problem(f"{where} has unknown field {name!r}")
+                found.extend(scalar_strings(value))
+            elif name in {"kind", "state"}:
+                if value not in (ITEM_KINDS if name == "kind" else ITEM_STATES):
+                    problem(f"{where} {name} {value!r} is not one the contract allows")
+                    found.extend(scalar_strings(value))
+            elif name in ID_FIELDS:
+                id_list(where, name, value)
+            elif name in SNAPSHOT_FIELDS:
+                snapshot(value)
+            elif name == "reader_note":
+                if approved is not True:
+                    text_field(where, name, value)
+            elif name == "resolution":
+                if not isinstance(value, dict):
+                    problem(f"{where} resolution must be a mapping")
+                    found.extend(scalar_strings(value))
+                    continue
+                for rname, rvalue in value.items():
+                    if rname not in RESOLUTION_FIELDS:
+                        problem(f"{where} resolution has unknown field {rname!r}")
+                        found.extend(scalar_strings(rvalue))
+                    elif rname in ID_FIELDS:
+                        id_list(f"{where} resolution", rname, rvalue)
+                    elif rname in SNAPSHOT_FIELDS:
+                        snapshot(rvalue)
+                    else:
+                        text_field(f"{where} resolution", rname, rvalue)
+            elif name in TEXT_FIELDS:
+                text_field(where, name, value)
+    # The title, YAML comments (which the loader drops), and the Markdown body are
+    # private too. Each line with at least MIN_BODY_LINE characters of text, once markup
+    # is removed, is a needle. Shorter lines, such as headings or "Notes", and lines with
+    # no letters or digits, such as rules, would match ordinary public text and are
+    # skipped. Put anything shorter but sensitive in a record field or pass it as
+    # --sentinel.
+    lines = [str(doc.get("title") or ""), *(m[1] for m in _YAML_COMMENT_RE.finditer(front))]
+    for line in [*lines, *body.splitlines()]:
         words = plain_text(line)
         if len(words) >= MIN_BODY_LINE and any(c.isalnum() for c in words):
             found.append(line)
@@ -874,7 +1018,9 @@ def locate_registers(
     return list(found.values())
 
 
-def private_strings(res: Scan, registers: list[Path], sentinels: Sequence[str]) -> list[str]:
+def private_strings(
+    res: Scan, registers: list[Path], public: PublicRecords, sentinels: Sequence[str]
+) -> list[str]:
     """
     Everything the scan looks for: each register's private text and the sentinels.
 
@@ -884,7 +1030,7 @@ def private_strings(res: Scan, registers: list[Path], sentinels: Sequence[str]) 
     found = [s for s in sentinels if s]
     for path in registers:
         try:
-            register = register_strings(path)
+            register = register_strings(path, public, res)
         except (InputError, OSError, UnicodeDecodeError, YAMLError) as e:
             res.error(f"{path}: cannot read the register: {e}")
             continue
@@ -978,11 +1124,13 @@ def scan_private(
     if not output.is_dir():
         res.error(f"{output}: output to scan is missing")
         return res
+    dirs = [*as_dirs(work), *public]
     registers = locate_registers(
         res, as_dirs(work), list(public), no_register=no_register, promoting=promoting
     )
+    known = public_records([d for d in dirs if d.is_dir()], res)
     needles: dict[str, str] = {}
-    for needle in private_strings(res, registers, sentinels):
+    for needle in private_strings(res, registers, known, sentinels):
         key = match_key(needle)
         if key:
             needles.setdefault(key, needle)
