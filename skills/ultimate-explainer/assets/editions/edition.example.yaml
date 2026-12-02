@@ -7,7 +7,7 @@ published: December 2, 2026           # plain publication date
 published_url: null                   # set to the live edition URL to keep cross-view links in PDFs
 base_path: /                          # project base path for staging, such as /repo/paper-slug/
 noindex: false                        # true for an unlisted edition (still public)
-records: work                         # working records for generated views and data
+records: work                         # working records: generated views, data, private-data scan
 faq_enabled: true                     # false omits the FAQ tab, page, Markdown, and data
 credits_html: >-
   <p>Paper by <a href="https://example.com/author">The Author</a>. Explainer written by
