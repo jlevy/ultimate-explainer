@@ -5,12 +5,12 @@ title: Errors found in the published homotopical-encryption exploration itself (
 kind: bug
 status: open
 priority: 2
-version: 4
+version: 5
 labels: []
 dependencies: []
 parent_id: is-01m8tqgpnap06rm12m18en2vr2
 created_at: 2026-12-02T07:33:14.877Z
-updated_at: 2026-12-02T08:23:16.904Z
+updated_at: 2026-12-02T19:05:14.553Z
 ---
 Running the skill against jlevy/thinking's published homotopical-encryption exploration (thinking 31334f0) found errors in the PUBLISHED CONTENT, independent of the skill. Verified by the pilot against the pinned upstream (eac922d4) and its PDF:
 1. critical-review.md L61 says the replay 'independently reproduces the printed predictor's score'. It does not: replay-paper1-checks.py computes only the OPTIMUM over the 27-state box and never applies the paper's printed predictor. (A separate enumeration that does apply the predictor also gets 21/27, so the number is right; the stated method is wrong.)
@@ -22,4 +22,4 @@ This session has READ-ONLY access to jlevy/thinking, so these cannot be fixed he
 
 ## Notes
 
-CORRECTION: the key-reuse result is Proposition 3.10 in the PDF (p. 17), not 'Prop 3.9' as recorded above from the correctness review, which cited it by TeX position (L610-L631). Proposition 3.9 is 'Chordal separation'. The pilot's findings.yaml and faq.yaml use 3.10.
+Acceptance gate 10 ('the author can act on a located substantive finding') stays partial until an author acts on findings. The 27 pilot findings in pilots/paper1-live/records/findings.yaml, especially C1 (ciphertext-only), are the natural first case, so acting on this bead also advances gate 10.
