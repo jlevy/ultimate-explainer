@@ -913,8 +913,99 @@ def test_private_id_in_a_file_name_is_caught(work: Path, tmp_path: Path) -> None
     )
 
 
+# ---- Matching: each sentence, table cell, and line, minus what is already public (S2) ----
+
+
+def test_one_sentence_of_a_private_field_is_caught(work: Path, tmp_path: Path) -> None:
+    """Needles were whole field values, so an excerpt leaked (S2, case A)."""
+    secret = "The maintainers privately plan to drop it in 2.0."
+    edit_register(
+        work,
+        (
+            "Determines whether the guide can promise stable ordering.",
+            f"Determines whether the guide can promise stable ordering. {secret}",
+        ),
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"As it stands, {secret.lower()}\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_changed_punctuation_still_matches(work: Path, tmp_path: Path) -> None:
+    """A question mark turned into a full stop hid the whole value (S2, case B; fixed by
+    comparing letters and digits only)."""
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        "Open: is preserving input order for tied keys part of the public API.\n",
+        encoding="utf-8",
+    )
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_one_table_cell_is_caught(work: Path, tmp_path: Path) -> None:
+    """A body line was one needle, so a single table cell leaked (S2, case H)."""
+    row = "| Q-007 | The referee report calls the tie rule unfixable | escalate now |"
+    edit_register(work, (BODY_END, BODY_END + "\n" + row + "\n"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        "| Issue | Status |\n| --- | --- |\n| The referee report calls the tie rule unfixable | open |\n",
+        encoding="utf-8",
+    )
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+def test_register_quoting_the_public_records_is_not_a_leak(work: Path, tmp_path: Path) -> None:
+    """A register line that quotes a public record (here a claim's statement) is public
+    text, so publishing it is not a leak; the private line beside it still is."""
+    claim = "Callers can rely on stable ordering of tied keys."
+    private = "The author disputes the claim quoted above."
+    edit_register(work, (BODY_END, BODY_END + f"\n> {claim}\n\n{private}\n"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(f"<blockquote><p>{claim}</p></blockquote>", encoding="utf-8")
+    assert leaks(out, work) == []
+    (out / "faq.md").write_text(f"{private}\n", encoding="utf-8")
+    assert any(e.startswith("faq.md: contains private text") for e in leaks(out, work))
+
+
+@pytest.mark.parametrize("kept_with_records", [True, False])
+def test_snapshot_naming_public_identifiers_is_not_private(
+    work: Path, tmp_path: Path, kept_with_records: bool
+) -> None:
+    """A snapshot that names a public source and its revision is public, whether the
+    register sits beside the public records or is kept apart from them (G-P7-2)."""
+    revision = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"demo-sort {revision} src/sort.py#L10-L42"
+    edit_register(work, ("snapshot: source-demo-v1", f"snapshot: {snapshot}"))
+    register_dir = work if kept_with_records else private_register(work, tmp_path)
+    public = [] if kept_with_records else [work]
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(f"<footer>Source {snapshot}</footer>", encoding="utf-8")
+    assert records.scan_private(out, register_dir, [], public=public).errors == []
+
+
+def test_register_header_is_not_private(work: Path, tmp_path: Path) -> None:
+    """The contract and schema a register declares are public identifiers."""
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        "Contract ultimate_explainer:ClarificationRegister/v1, schema"
+        " schemas/clarifications.schema.yaml, status enforced.\n",
+        encoding="utf-8",
+    )
+    assert leaks(out, work) == []
+
+
+def test_snapshot_with_a_private_word_is_private(work: Path, tmp_path: Path) -> None:
+    revision = "0123456789abcdef0123456789abcdef01234567"
+    edit_register(work, ("snapshot: source-demo-v1", f"snapshot: draft-v3-private {revision}"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text("<p>Checked against draft-v3-private.</p>", encoding="utf-8")
+    assert any(
+        "index.html: contains private text 'draft-v3-private'" in e for e in leaks(out, work)
+    )
+
+
 def test_markup_does_not_make_a_short_line_private(work: Path, tmp_path: Path) -> None:
-    """MIN_BODY_LINE counts text, so markup cannot lift a short line over it."""
+    """LONG_NEEDLE counts letters and digits, so markup cannot lift a short line over it."""
     edit_register(
         work,
         (

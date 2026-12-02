@@ -56,8 +56,6 @@ RECORD_FILES = {
 MANIFEST = "manifest.yaml"
 REGISTER = "clarifications.md"
 REGISTER_CONTRACT = "ultimate_explainer:ClarificationRegister/v1"
-# Shortest clarification-register body line treated as private text (see register_strings).
-MIN_BODY_LINE = 24
 ITEM_KINDS = {"clarification-needed", "review-needed", "research-needed", "check-blocked"}
 ITEM_STATES = {"open", "resolved", "deferred"}
 # Register fields that may hold only public record IDs, and whether a gate may stand in.
@@ -716,6 +714,8 @@ def cmd_promote(args: argparse.Namespace) -> int:
 
 # Needles with at least this many letters and digits match anywhere in scanned text,
 # even across word breaks and tags; shorter ones, such as IDs, match whole words only.
+# It is also the shortest sentence, table cell, or line looked for on its own: a shorter
+# fragment, such as a heading or "Notes", would match ordinary public text.
 LONG_NEEDLE = 20
 
 _TAG_RE = re.compile(r"<[^>]*>")
@@ -731,6 +731,8 @@ _URL_RE = re.compile(r"(?:\b[a-z][a-z0-9+.-]*://|\bwww\.)[^\s<>()\[\]\"'`]+", re
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Letters and digits, in any script.
 _WORD_RE = re.compile(r"[^\W_]+")
+# The end of a sentence: its mark, any closing quotes, brackets, or emphasis, and a space.
+_SENTENCE_END_RE = re.compile(r"(?<=[.?!;])[\"'\u201d\u2019)\]*_]*\s+")
 _TYPOGRAPHY = str.maketrans(
     {
         **dict.fromkeys("\u2018\u2019\u201a\u201b\u2032", "'"),
@@ -773,6 +775,32 @@ def link_targets(text: str) -> list[str]:
     return found + _AUTOLINK_RE.findall(text) + _URL_RE.findall(text) + _EMAIL_RE.findall(text)
 
 
+def fragments(text: str) -> list[str]:
+    """
+    Each line, sentence, and table cell of `text` with at least LONG_NEEDLE letters and
+    digits. A sentence may wrap across lines; a blank line ends a paragraph.
+    """
+    lines = text.splitlines()
+    parts = list(lines)
+    for paragraph in re.split(r"\n[ \t]*\n", text):
+        parts += _SENTENCE_END_RE.split(" ".join(paragraph.split()))
+    parts += [cell for line in lines if "|" in line for cell in line.split("|")]
+    return [part for part in parts if len(words(part).replace(" ", "")) >= LONG_NEEDLE]
+
+
+@dataclass(frozen=True)
+class Private:
+    """
+    One piece of private text. A `whole` piece is looked for as itself, at any length, as
+    well as by its sentences, cells, and lines; other text only by those. An `always`
+    piece is looked for even when the public records hold it, as IDs and sentinels are.
+    """
+
+    text: str
+    whole: bool = True
+    always: bool = False
+
+
 @dataclass(frozen=True)
 class Needle:
     """One form of a private string the scan looks for."""
@@ -786,15 +814,27 @@ class Needle:
         return self.words.replace(" ", "")
 
 
-def needles_for(text: str) -> list[Needle]:
+def needles_for(private: Private, public: PublicRecords) -> list[Needle]:
     """
-    The forms of one private string the scan looks for: the string itself, the string
-    with links reduced to their text, and each link target, autolink, URL, and email
-    address in it. Markup and links are removed from needles only, never from scanned
-    text, so a private URL inside a link still matches.
+    The forms of one piece of private text the scan looks for.
+
+    A whole piece is looked for as itself and with its links reduced to their text, and
+    every piece by each sentence, table cell, and line long enough to look for alone,
+    and by each link target, autolink, URL, and email address in it. Markup and links
+    are removed from needles only, never from scanned text, so a private URL inside a
+    link still matches. A form that the public records already hold, on word
+    boundaries, is public text, such as a quoted claim, revision, or URL, and is not
+    looked for unless the piece is `always` private.
     """
-    forms = dict.fromkeys(" ".join(f.split()) for f in [text, link_text(text), *link_targets(text)])
-    return [Needle(w, form, text) for form in forms if (w := words(form))]
+    text = private.text
+    forms = [text, link_text(text)] if private.whole else []
+    forms += [*fragments(text), *fragments(link_text(text)), *link_targets(text)]
+    found: list[Needle] = []
+    for form in dict.fromkeys(" ".join(f.split()) for f in forms):
+        w = words(form)
+        if w and (private.always or not public.holds(w)):
+            found.append(Needle(w, form, text))
+    return found
 
 
 class Haystack:
@@ -831,18 +871,39 @@ class PublicRecords:
 
     ids: set[str] = field(default_factory=set)
     revisions: set[str] = field(default_factory=set)
+    # The words of every value in the public records, one value per line.
+    corpus: str = " "
+
+    def holds(self, words: str) -> bool:
+        """Whether a public record holds this run of words, on word boundaries."""
+        return bool(words) and f" {words} " in self.corpus
+
+    def names(self, word: str) -> bool:
+        """
+        Whether one word of a snapshot names something public: a record ID, a revision
+        or an abbreviation of one, or a word the public records hold.
+        """
+        word = word.strip(".,;:()[]{}'\"")
+        if not words(word) or word in self.ids or word in self.revisions:
+            return True
+        if re.fullmatch(r"[0-9a-fA-F]{7,}", word) and any(
+            r.casefold().startswith(word.casefold()) for r in self.revisions
+        ):
+            return True
+        return self.holds(words(word))
 
 
 def public_records(dirs: Iterable[Path], res: Result) -> PublicRecords:
     """
-    The record IDs and the revision and version strings in every record file, other than
-    a register, in `dirs`.
+    The record IDs, the revision and version strings, and the text of every record file,
+    other than a register, in `dirs`.
 
-    An edition prints these, so register text that names them is not a leak. The
-    directories are the run's public records, wherever the register is kept.
+    An edition prints these, so register text that names or quotes them is not a leak.
+    The directories are the run's public records, wherever the register is kept.
     """
     pub = PublicRecords()
     seen: set[Path] = set()
+    texts: list[str] = []
 
     def walk(value: Any) -> None:
         if isinstance(value, dict):
@@ -855,6 +916,8 @@ def public_records(dirs: Iterable[Path], res: Result) -> PublicRecords:
         elif isinstance(value, list):
             for v in value:
                 walk(v)
+        elif value is not None and not isinstance(value, bool):
+            texts.append(words(str(value)))
 
     for d in dirs:
         for name in [*RECORD_FILES, MANIFEST]:
@@ -866,13 +929,14 @@ def public_records(dirs: Iterable[Path], res: Result) -> PublicRecords:
                 walk(load_payload(path))
             except (InputError, OSError, UnicodeDecodeError, YAMLError) as e:
                 res.warnings.append(f"{path}: unreadable, so nothing in it counts as public: {e}")
+    pub.corpus = " " + " \n ".join(texts) + " "
     return pub
 
 
 _YAML_COMMENT_RE = re.compile(r"(?:^|\s)#(.*)$", re.MULTILINE)
 
 
-def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str]:
+def register_text(path: Path, public: PublicRecords, res: Result) -> list[Private]:
     """
     The private text in a clarification register, after checking its structure.
 
@@ -882,11 +946,14 @@ def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str
     with IDs and known fields. Item IDs and every text field are private. `kind` and
     `state` are public only with a value the contract allows, an ID field only for
     entries that name a public record (or, for `affects` and `blocks`, a gate), a
-    snapshot only when it names a revision the public records hold, and a reader note
-    only when `reader_note_approved` is the boolean true. YAML comments, the title, and
-    the Markdown body are private too.
+    snapshot only when every word in it names something the public records hold, such as
+    a source and its revision, and a reader note only when `reader_note_approved` is the
+    boolean true. YAML comments, the title, and the Markdown body are private too.
     """
-    found: list[str] = []
+    found: list[Private] = []
+
+    def add(*texts: str, whole: bool = True, always: bool = False) -> None:
+        found.extend(Private(t, whole, always) for t in texts if t.strip())
 
     def problem(msg: str) -> None:
         res.error(f"{path}: {msg}")
@@ -907,22 +974,22 @@ def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str
     for k, v in doc.items():
         if k not in {"title", "softschema", envelope}:
             problem(f"unknown key {k!r}")
-            found += scalar_strings(v)
+            add(*scalar_strings(v))
     payload = doc.get(envelope)
     if not isinstance(payload, dict):
         problem(f"{envelope!r} must be a mapping holding the items list")
-        found += scalar_strings(payload)
+        add(*scalar_strings(payload))
         payload = {}
     for k, v in payload.items():
         if k != "items":
             problem(f"unknown key {k!r} under {envelope!r}")
-            found += scalar_strings(v)
+            add(*scalar_strings(v))
     items = payload.get("items")
     if "items" not in payload:
         problem("no items list")
     elif not isinstance(items, list):
         problem("items must be a list of mappings, each with an id")
-        found += scalar_strings(items)
+        add(*scalar_strings(items))
     entries = [q for q in items if isinstance(q, dict)] if isinstance(items, list) else []
     private_ids = {str(q["id"]) for q in entries if q.get("id") is not None}
     known = public.ids - private_ids
@@ -931,7 +998,7 @@ def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str
         allowed = known | GATE_IDS if ID_FIELDS[name] else known
         if not isinstance(value, list):
             problem(f"{where} {name} must be a list of record IDs")
-            found.extend(scalar_strings(value))
+            add(*scalar_strings(value))
             return
         for entry in value:
             if isinstance(entry, str) and entry in allowed:
@@ -940,24 +1007,28 @@ def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str
                 f"{path}: {where} {name} entry {entry!r} names no public record"
                 f"{' or gate' if ID_FIELDS[name] else ''}, so it is treated as private text"
             )
-            found.extend(scalar_strings(entry))
+            add(*scalar_strings(entry))
 
     def snapshot(value: Any) -> None:
-        if not (isinstance(value, str | int) and str(value) in public.revisions):
-            found.extend(scalar_strings(value))
+        if isinstance(value, bool) or not isinstance(value, str | int):
+            add(*scalar_strings(value))
+            return
+        private = [w for w in str(value).split() if not public.names(w)]
+        if private:
+            add(str(value), *private, always=True)
 
     def text_field(where: str, name: str, value: Any) -> None:
         if isinstance(value, bool) or isinstance(value, dict | list):
             problem(f"{where} {name} must be text")
-        found.extend(scalar_strings(value))
+        add(*scalar_strings(value))
 
     for i, q in enumerate(items if isinstance(items, list) else []):
         if not isinstance(q, dict) or q.get("id") in (None, ""):
             problem(f"item {i + 1} must be a mapping with an id")
-            found.extend(scalar_strings(q))
+            add(*scalar_strings(q))
             continue
         where = str(q["id"])
-        found.append(where)
+        add(where, always=True)
         approved = q.get("reader_note_approved", False)
         if not isinstance(approved, bool):
             problem(
@@ -969,11 +1040,11 @@ def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str
                 continue
             if name not in ITEM_FIELDS:
                 problem(f"{where} has unknown field {name!r}")
-                found.extend(scalar_strings(value))
+                add(*scalar_strings(value))
             elif name in {"kind", "state"}:
                 if value not in (ITEM_KINDS if name == "kind" else ITEM_STATES):
                     problem(f"{where} {name} {value!r} is not one the contract allows")
-                    found.extend(scalar_strings(value))
+                    add(*scalar_strings(value))
             elif name in ID_FIELDS:
                 id_list(where, name, value)
             elif name in SNAPSHOT_FIELDS:
@@ -984,12 +1055,12 @@ def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str
             elif name == "resolution":
                 if not isinstance(value, dict):
                     problem(f"{where} resolution must be a mapping")
-                    found.extend(scalar_strings(value))
+                    add(*scalar_strings(value))
                     continue
                 for rname, rvalue in value.items():
                     if rname not in RESOLUTION_FIELDS:
                         problem(f"{where} resolution has unknown field {rname!r}")
-                        found.extend(scalar_strings(rvalue))
+                        add(*scalar_strings(rvalue))
                     elif rname in ID_FIELDS:
                         id_list(f"{where} resolution", rname, rvalue)
                     elif rname in SNAPSHOT_FIELDS:
@@ -999,16 +1070,13 @@ def register_strings(path: Path, public: PublicRecords, res: Result) -> list[str
             elif name in TEXT_FIELDS:
                 text_field(where, name, value)
     # The title, YAML comments (which the loader drops), and the Markdown body are
-    # private too. Each line with at least MIN_BODY_LINE characters of text, once markup
-    # is removed, is a needle. Shorter lines, such as headings or "Notes", and lines with
-    # no letters or digits, such as rules, would match ordinary public text and are
-    # skipped. Put anything shorter but sensitive in a record field or pass it as
-    # --sentinel.
-    lines = [str(doc.get("title") or ""), *(m[1] for m in _YAML_COMMENT_RE.finditer(front))]
-    for line in [*lines, *body.splitlines()]:
-        if len(words(link_text(line))) >= MIN_BODY_LINE:
-            found.append(line)
-    return sorted({re.sub(r"\s+", " ", s).strip() for s in found if s.strip()})
+    # private too, looked for by each sentence, table cell, and line of at least
+    # LONG_NEEDLE letters and digits, and by their link targets and addresses. Shorter
+    # fragments, such as headings or "Notes", would match ordinary public text. Put
+    # anything shorter but sensitive in a record field or pass it as --sentinel.
+    comments = [m[1] for m in _YAML_COMMENT_RE.finditer(front)]
+    add(str(doc.get("title") or ""), *comments, body, whole=False)
+    return list(dict.fromkeys(found))
 
 
 @dataclass
@@ -1070,27 +1138,32 @@ def locate_registers(
     return list(found.values())
 
 
-def private_strings(
+def private_needles(
     res: Scan, registers: list[Path], public: PublicRecords, sentinels: Sequence[str]
-) -> list[str]:
+) -> list[Needle]:
     """
     Everything the scan looks for: each register's private text and the sentinels.
 
     A register that yields nothing to look for, or cannot be read, means the scan cannot
-    show the output is clean.
+    show the output is clean, and so does a sentinel with no letters or digits.
     """
-    found = [s for s in sentinels if s]
+    found: list[Needle] = []
+    for sentinel in sentinels:
+        if sentinel and not words(sentinel):
+            res.not_run.append(f"private string {sentinel!r} has no text to scan for")
+        found += needles_for(Private(sentinel, always=True), public)
     for path in registers:
         try:
-            register = register_strings(path, public, res)
+            pieces = register_text(path, public, res)
         except (InputError, OSError, UnicodeDecodeError, YAMLError) as e:
             res.error(f"{path}: cannot read the register: {e}")
             continue
-        if not register:
+        needles = [n for piece in pieces for n in needles_for(piece, public)]
+        if not needles:
             res.not_run.append(f"{path}: the register yields no private text to scan for")
         res.registers.append(path)
-        res.register_needles += len(register)
-        found += register
+        res.register_needles += len(needles)
+        found += needles
     if not found:
         res.warnings.append("no private strings or sentinels to scan for")
     return found
@@ -1164,7 +1237,7 @@ def scan_private(
 ) -> Scan:
     """
     Scan built output for private working text; see locate_registers for which registers
-    count and private_strings for what is looked for.
+    count and private_needles for what is looked for.
 
     With `promoting`, the run's register must be located or `no_register` declared;
     otherwise a missing register is a warning. Every file is read as UTF-8 text, and
@@ -1182,11 +1255,8 @@ def scan_private(
     )
     known = public_records([d for d in dirs if d.is_dir()], res)
     needles: dict[str, Needle] = {}
-    for private in private_strings(res, registers, known, sentinels):
-        if not words(private):
-            res.not_run.append(f"private string {private!r} has no text to scan for")
-        for needle in needles_for(private):
-            needles.setdefault(needle.words, needle)
+    for needle in private_needles(res, registers, known, sentinels):
+        needles.setdefault(needle.words, needle)
     for path in output_entries(output, res):
         rel = path.relative_to(output)
         # Judge a link by the file it reaches, since promotion copies that file.
