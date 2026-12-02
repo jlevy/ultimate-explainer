@@ -58,9 +58,13 @@ uv run scripts/records.py invalidate work/manifest.yaml --previous prior/manifes
 ```
 
 Scan built output for private working text before release.
-The scan looks for the register’s IDs, questions, consequences, request references,
-resolutions, unapproved reader notes, body lines of 24 or more characters, and any
-`--sentinel` you pass:
+The scan looks for every value in the register except kinds, states, record IDs, and
+approved reader notes, for each body line with 24 or more characters of text, and for
+any `--sentinel` you pass.
+A snapshot that names a revision the other records hold counts as public, since editions
+print source revisions.
+It compares text with HTML tags, entities, Markdown markup, typographic quotes and
+dashes, spacing, and case removed, so a leak matches however it was rendered:
 
 ```bash
 uv run scripts/records.py scan-private out/staging --work work/ --sentinel PRIVATE-SENTINEL

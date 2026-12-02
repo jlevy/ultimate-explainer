@@ -23,11 +23,13 @@ Judgment about whether evidence supports a claim stays with a reviewer.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -50,8 +52,21 @@ RECORD_FILES = {
 }
 MANIFEST = "manifest.yaml"
 REGISTER = "clarifications.md"
-# Shortest clarification-register body line treated as private text (see private_strings).
+# Shortest clarification-register body line treated as private text (see register_strings).
 MIN_BODY_LINE = 24
+# Clarification fields that hold enums, flags, or public record IDs. Every other field
+# value is private text.
+REGISTER_PUBLIC_FIELDS = {
+    "kind",
+    "state",
+    "affects",
+    "evidence_checked",
+    "blocks",
+    "evidence_refs",
+    "reader_note_approved",
+}
+# Clarification fields that name a snapshot, which may be a revision the edition publishes.
+SNAPSHOT_FIELDS = {"snapshot", "checked_snapshot"}
 
 # Recipe IDs and gates a clarification may block besides record IDs.
 GATE_IDS = {
@@ -559,26 +574,117 @@ def cmd_promote(args: argparse.Namespace) -> int:
 # ---- Private-data scan ----
 
 
+_TAG_RE = re.compile(r"<[^>]*>")
+_JSON_UNICODE_RE = re.compile(r"\\u([0-9a-fA-F]{4})")
+_JSON_SPACE_RE = re.compile(r"\\[nrt]")
+_MD_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
+_MD_LINE_MARK_RE = re.compile(r"^[ \t>]*(?:[-+*]|\d+[.)]|#{1,6})[ \t]+", re.MULTILINE)
+_MD_MARKUP_RE = re.compile(r"[*_`~#>|\\]")
+_TYPOGRAPHY = str.maketrans(
+    {
+        **dict.fromkeys("\u2018\u2019\u201a\u201b\u2032", "'"),
+        **dict.fromkeys("\u201c\u201d\u201e\u201f\u2033", '"'),
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-"),
+        **dict.fromkeys("\u00ad\u200b\u200c\u200d\u2060\ufeff"),
+    }
+)
+
+
+def plain_text(text: str, *, tags: bool = False) -> str:
+    """
+    Reduce text to its words and punctuation so private text matches however it renders.
+
+    Decodes HTML entities and JSON `\\uXXXX` escapes, folds Unicode compatibility forms,
+    typographic quotes and dashes, and invisible characters, removes HTML tags (unless
+    `tags`) and Markdown markup, collapses whitespace, and folds case. Needles and
+    scanned text both pass through it.
+    """
+    s = html.unescape(text)
+    s = _JSON_UNICODE_RE.sub(lambda m: chr(int(m[1], 16)), s)
+    s = _JSON_SPACE_RE.sub(" ", s)
+    s = unicodedata.normalize("NFKC", s).translate(_TYPOGRAPHY)
+    if not tags:
+        s = _TAG_RE.sub(" ", s)
+    s = _MD_LINK_RE.sub(r"\1", s)
+    s = _MD_LINE_MARK_RE.sub("", s)
+    s = _MD_MARKUP_RE.sub("", s)
+    return re.sub(r"\s+", " ", s).strip().casefold()
+
+
+def match_key(text: str, *, tags: bool = False) -> str:
+    """
+    The form needles and scanned text are compared in: plain text without spaces.
+
+    Dropping spaces keeps a match when markup removal adds or removes a space, as in
+    `<b>API</b>.` against `**API**.`.
+    """
+    return plain_text(text, tags=tags).replace(" ", "")
+
+
+def field_strings(value: Any, public: set[str]) -> list[str]:
+    """
+    Every string, number, or date in a register item, at any depth.
+
+    Skips REGISTER_PUBLIC_FIELDS and a snapshot field whose value is in `public`.
+    """
+    if isinstance(value, dict):
+        return [
+            s
+            for k, v in value.items()
+            if k not in REGISTER_PUBLIC_FIELDS and not (k in SNAPSHOT_FIELDS and str(v) in public)
+            for s in field_strings(v, public)
+        ]
+    if isinstance(value, list):
+        return [s for v in value for s in field_strings(v, public)]
+    if value is None or isinstance(value, bool):
+        return []
+    return [str(value)]
+
+
+def published_revisions(work: Path) -> set[str]:
+    """Revision and version strings the public records hold, which editions may print."""
+    found: set[str] = set()
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for k, v in value.items():
+                if ("revision" in str(k) or k == "version") and isinstance(v, str | int):
+                    found.add(str(v))
+                walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+
+    for name in [*RECORD_FILES, MANIFEST]:
+        if name != REGISTER and (work / name).is_file():
+            walk(load_payload(work / name))
+    return found
+
+
 def register_strings(path: Path) -> list[str]:
-    """The private text in a clarification register: its fields and body lines."""
+    """
+    The private text in a clarification register: its fields and body lines.
+
+    Every field value outside REGISTER_PUBLIC_FIELDS is private, except an approved
+    reader note and a snapshot that names a revision the public records already hold.
+    """
+    public = published_revisions(path.parent)
     found: list[str] = []
     for q in load_payload(path).get("items") or []:
-        found += [
-            str(q.get(k)) for k in ("id", "question", "consequence", "request_ref") if q.get(k)
-        ]
-        res = q.get("resolution") or {}
-        if res.get("summary"):
-            found.append(str(res["summary"]))
-        if q.get("reader_note") and not q.get("reader_note_approved"):
-            found.append(str(q["reader_note"]))
-    # The register's Markdown body is private too. Each body line of at least
-    # MIN_BODY_LINE characters is a needle; shorter lines, such as headings or
-    # "Notes", would match ordinary public text and are skipped. Put anything
-    # shorter but sensitive in a record field or pass it as --sentinel.
+        if isinstance(q, dict) and q.get("reader_note_approved"):
+            q = {k: v for k, v in q.items() if k != "reader_note"}
+        found += field_strings(q, public)
+    # The register's Markdown body is private too. Each body line with at least
+    # MIN_BODY_LINE characters of text, once markup is removed, is a needle. Shorter
+    # lines, such as headings or "Notes", and lines with no letters or digits, such as
+    # rules, would match ordinary public text and are skipped. Put anything shorter but
+    # sensitive in a record field or pass it as --sentinel.
     text = path.read_text(encoding="utf-8")
     body = text.split("\n---\n", 1)[1] if "\n---\n" in text[4:] else ""
-    found += [ln.strip() for ln in body.splitlines() if len(ln.strip()) >= MIN_BODY_LINE]
-    # Normalize whitespace so wrapped HTML or Markdown still matches.
+    for line in body.splitlines():
+        words = plain_text(line)
+        if len(words) >= MIN_BODY_LINE and any(c.isalnum() for c in words):
+            found.append(line)
     return sorted({re.sub(r"\s+", " ", s).strip() for s in found if s.strip()})
 
 
@@ -627,7 +733,13 @@ def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Resul
     if not output.is_dir():
         res.error(f"{output}: output to scan is missing")
         return res
-    needles = private_strings(res, work, sentinels)
+    needles: dict[str, str] = {}
+    for needle in private_strings(res, work, sentinels):
+        key = match_key(needle)
+        if key:
+            needles.setdefault(key, needle)
+        else:
+            res.not_run.append(f"private string {needle!r} has no text to scan for")
     for path in sorted(p for p in output.rglob("*") if p.is_file()):
         rel = path.relative_to(output)
         if path.name == REGISTER:
@@ -641,9 +753,10 @@ def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Resul
             text = path.read_text(encoding="utf-8", errors="replace")
         else:
             continue
-        flat = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text))
-        for needle in needles:
-            if needle in flat:
+        # Match tag-stripped text, and raw text so a leak inside an attribute still shows.
+        flat, raw = match_key(text), match_key(text, tags=True)
+        for key, needle in needles.items():
+            if key in flat or key in raw:
                 res.error(f"{rel}: contains private text {needle[:60]!r}")
     return res
 

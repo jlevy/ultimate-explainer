@@ -497,3 +497,121 @@ def test_promote_scans_even_without_work(work: Path, tmp_path: Path) -> None:
     res = records.promote(staging, edition, manifest(work), None)
     assert any("the private register is in the output" in e for e in res.errors), res.errors
     assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
+# ---- Private-data scan: every private field and line, in any rendering ----
+
+
+def edit_register(work: Path, *pairs: tuple[str, str]) -> None:
+    path = work / "clarifications.md"
+    text = path.read_text(encoding="utf-8")
+    for old, new in pairs:
+        assert old in text, old
+        text = text.replace(old, new)
+    path.write_text(text, encoding="utf-8")
+
+
+def leaks(out: Path, work: Path) -> list[str]:
+    return [e for e in records.scan_private(out, work, []).errors if "contains private text" in e]
+
+
+def test_body_sentence_that_lost_its_markup_is_caught(work: Path, tmp_path: Path) -> None:
+    edit_register(
+        work,
+        (
+            "The API contract leaves the guarantee open.\n",
+            "- **Decision pending:** the maintainers may drop tie stability in 2.0.\n",
+        ),
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(
+        "<ul><li><strong>Decision pending:</strong> the maintainers may drop\n"
+        "tie stability in 2.0.</li></ul>",
+        encoding="utf-8",
+    )
+    (out / "faq.md").write_text(
+        "Decision pending: the maintainers may drop tie stability in 2.0.\n", encoding="utf-8"
+    )
+    found = leaks(out, work)
+    assert any(e.startswith("index.html:") for e in found), found
+    assert any(e.startswith("faq.md:") for e in found), found
+
+
+def test_revisit_when_is_private(work: Path, tmp_path: Path) -> None:
+    edit_register(
+        work,
+        (
+            "state: open",
+            "state: deferred\n      revisit_when: After the maintainers answer ticket 4411",
+        ),
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        "We will revisit this *after the maintainers answer ticket 4411*.\n", encoding="utf-8"
+    )
+    assert any("faq.md:" in e for e in leaks(out, work))
+
+
+def test_snapshot_is_private(work: Path, tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "glossary.md").write_text("Checked against `source-demo-v1`.\n", encoding="utf-8")
+    assert any("glossary.md: contains private text 'source-demo-v1'" in e for e in leaks(out, work))
+
+
+def test_snapshot_naming_a_published_revision_is_not_private(work: Path, tmp_path: Path) -> None:
+    revision = "0123456789abcdef0123456789abcdef01234567"  # manifest edition.source_revision
+    edit_register(work, ("snapshot: source-demo-v1", f"snapshot: '{revision}'"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(
+        f"<footer>Source revision {revision}</footer>", encoding="utf-8"
+    )
+    assert leaks(out, work) == []
+
+
+def test_rendered_leaks_are_caught(work: Path, tmp_path: Path) -> None:
+    """Entities, typographic quotes, JSON escapes, and attribute values still match."""
+    edit_register(
+        work,
+        (
+            "Determines whether the guide can promise stable ordering.",
+            "Determines whether the guide's promise of stable ordering holds.",
+        ),
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(
+        '<a title="Is preserving input order for tied keys part of the public API?">ties</a>',
+        encoding="utf-8",
+    )
+    (out / "faq.md").write_text(
+        "<p>Determines whether the guide&rsquo;s promise of stable ordering holds.</p>",
+        encoding="utf-8",
+    )
+    (out / "search.json").write_text(
+        json.dumps({"t": "Determines whether the guide’s promise of stable ordering holds."}),
+        encoding="utf-8",
+    )
+    found = leaks(out, work)
+    for name in ("index.html", "faq.md", "search.json"):
+        assert any(e.startswith(f"{name}:") for e in found), (name, found)
+
+
+def test_markup_does_not_make_a_short_line_private(work: Path, tmp_path: Path) -> None:
+    """MIN_BODY_LINE counts text, so markup cannot lift a short line over it."""
+    edit_register(
+        work,
+        (
+            "The example covers the observed ordering.\n",
+            "**Owner notes, see below:**\n\n" + "-" * 30 + "\n",
+        ),
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        "**Owner notes, see below:**\n\n| a | b |\n|" + "-" * 30 + "|---|\n", encoding="utf-8"
+    )
+    assert leaks(out, work) == []
+
+
+def test_sentinel_with_no_text_is_not_run(tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    res = records.scan_private(out, None, ["**"])
+    assert any("'**' has no text to scan for" in n for n in res.not_run), res.not_run
