@@ -1,0 +1,116 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:RunManifest/v1
+description: >-
+  Run and edition manifest. Inputs, artifacts, and checks share one ID space and link
+  through depends_on, so a changed input invalidates its consumers transitively.
+type: object
+additionalProperties: false
+required: [edition, skill, recipes, inputs, artifacts, checks, publication]
+properties:
+  edition:
+    type: object
+    additionalProperties: false
+    required: [slug, version, source_revision]
+    properties:
+      slug: { $ref: '#/$defs/id' }
+      version: { $ref: '#/$defs/text', description: Edition version; unchanged by layout or metadata-only builds. }
+      source_revision: { $ref: '#/$defs/text' }
+      build_revision: { $ref: '#/$defs/text' }
+      built_at: { $ref: '#/$defs/text' }
+      previous: { $ref: '#/$defs/text', description: Prior complete edition this run revises. }
+  skill:
+    type: object
+    additionalProperties: false
+    required: [revision]
+    properties:
+      revision: { $ref: '#/$defs/text' }
+      guidance:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, revision]
+          properties:
+            name: { $ref: '#/$defs/text' }
+            revision: { $ref: '#/$defs/text' }
+  reader_brief: { $ref: '#/$defs/text' }
+  recipes:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id:
+          enum: [prepare-sources, read-a-repository, research-context-and-evidence, write-the-explainer, build-a-glossary, build-a-crosswalk, explain-visually, build-an-faq, review-technical-claims, review-structure, improve-by-adversarial-review, edit-and-evaluate, build-local-editions, publish-to-github-pages, revise-an-explainer, track-clarifications]
+        status: { enum: [selected, done, partial, skipped, opted-out] }
+        reused: { $ref: '#/$defs/ids' }
+        note: { $ref: '#/$defs/text' }
+  inputs:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, kind, ref, fingerprint]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        kind: { enum: [source, record, guidance, brief, build, asset] }
+        ref: { $ref: '#/$defs/text', description: Path or URL. }
+        revision: { $ref: '#/$defs/text' }
+        fingerprint: { $ref: '#/$defs/text', description: Content hash or exact revision. }
+  artifacts:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, path, kind, public, depends_on]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        path: { $ref: '#/$defs/text' }
+        kind: { enum: [source-markdown, source-map, draft, view, record, figure, edition-html, edition-pdf, edition-markdown, data-download, report] }
+        public: { type: boolean }
+        depends_on: { $ref: '#/$defs/ids' }
+        fingerprint: { $ref: '#/$defs/text' }
+  checks:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, name, status, depends_on, method]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        name: { $ref: '#/$defs/text' }
+        status: { enum: [passed, failed, not-run, errored, stale] }
+        depends_on: { $ref: '#/$defs/ids' }
+        method: { enum: [deterministic, structural, cross-record, fast-model, strong-model, self-review, human, host] }
+        revision: { $ref: '#/$defs/text' }
+        reused_from: { $ref: '#/$defs/text', description: Prior run, with the recorded reason for reuse in note. }
+        note: { $ref: '#/$defs/text' }
+  tools:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [name, version]
+      properties:
+        name: { $ref: '#/$defs/text' }
+        version: { $ref: '#/$defs/text' }
+  publication:
+    type: object
+    additionalProperties: false
+    required: [mode]
+    properties:
+      mode: { enum: [local, staged, published] }
+      destination: { $ref: '#/$defs/text' }
+      base_path: { $ref: '#/$defs/text' }
+      authorized_by: { $ref: '#/$defs/text' }
+      deployed_revision: { $ref: '#/$defs/text' }
+  faq_enabled: { type: boolean }
+$defs:
+  text: { type: string, minLength: 1 }
+  id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: '#/$defs/id' }

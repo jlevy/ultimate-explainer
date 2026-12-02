@@ -1,0 +1,621 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["ruamel.yaml==0.19.1", "markdown-it-py==4.3.0"]
+# ///
+"""
+Cross-record checks for an ultimate-explainer working directory.
+
+Softschema validates each record file's structure. This script checks what crosses
+files and what a schema cannot express: ID uniqueness, reference integrity, glossary
+emphasis, status rules, private-data leaks into public output, transitive invalidation
+after a change, and safe promotion of a rebuilt edition.
+
+    uv run records.py check work/
+    uv run records.py scan-private out/edition --work work/ --sentinel "PRIVATE-123"
+    uv run records.py invalidate work/manifest.yaml --previous old/manifest.yaml
+    uv run records.py invalidate work/manifest.yaml --changed src-paper
+    uv run records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/
+
+Exit status: 0 when every check passes, 1 when a check fails, 2 for usage or input errors.
+Judgment about whether evidence supports a claim stays with a reviewer.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from markdown_it import MarkdownIt
+from ruamel.yaml import YAML
+
+# File name -> (collection key inside the payload, kind label).
+RECORD_FILES = {
+    "sources.yaml": ("items", "source"),
+    "claims.yaml": ("items", "claim"),
+    "citation-checks.yaml": ("items", "citation-check"),
+    "glossary.yaml": ("terms", "term"),
+    "crosswalk.yaml": ("links", "crosswalk-link"),
+    "findings.yaml": ("items", "finding"),
+    "clarifications.md": ("items", "clarification"),
+    "faq.yaml": ("entries", "faq-entry"),
+}
+MANIFEST = "manifest.yaml"
+
+# Recipe IDs and gates a clarification may block besides record IDs.
+GATE_IDS = {
+    "release",
+    "editions",
+    "prepare-sources",
+    "read-a-repository",
+    "research-context-and-evidence",
+    "write-the-explainer",
+    "build-a-glossary",
+    "build-a-crosswalk",
+    "explain-visually",
+    "build-an-faq",
+    "review-technical-claims",
+    "review-structure",
+    "improve-by-adversarial-review",
+    "edit-and-evaluate",
+    "build-local-editions",
+    "publish-to-github-pages",
+}
+EVIDENCE_VERDICTS = {"supported", "partial", "unsupported", "unverified"}
+NAVIGATION_VERDICTS = {"reaches", "misses", "unverified"}
+SUPPORTING_ROLES = {"supports", "partially-supports", "check"}
+TEXT_SUFFIXES = {
+    ".html",
+    ".htm",
+    ".md",
+    ".txt",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".js",
+    ".mjs",
+    ".css",
+    ".xml",
+    ".svg",
+    ".csv",
+    ".tsv",
+}
+
+_yaml = YAML(typ="safe")
+_md = MarkdownIt()
+
+
+@dataclass
+class Result:
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    not_run: list[str] = field(default_factory=list)
+
+    def error(self, msg: str) -> None:
+        self.errors.append(msg)
+
+    def report(self, label: str) -> int:
+        for e in self.errors:
+            print(f"✘ {e}")
+        for w in self.warnings:
+            print(f"⚠ {w}")
+        for n in self.not_run:
+            print(f"∅ not run: {n}")
+        status = "✔︎" if not self.errors else "✘"
+        print(f"{status} {label}: {len(self.errors)} errors, {len(self.warnings)} warnings")
+        return 0 if not self.errors else 1
+
+
+class InputError(Exception):
+    pass
+
+
+# ---- Loading ----
+
+
+def load_payload(path: Path) -> dict[str, Any]:
+    """Read a softschema artifact and return its payload (the envelope value)."""
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".md":
+        if not text.startswith("---\n"):
+            raise InputError(f"{path}: expected YAML frontmatter")
+        end = text.find("\n---\n", 4)
+        if end < 0:
+            raise InputError(f"{path}: unterminated frontmatter")
+        doc = _yaml.load(text[4:end])
+    else:
+        doc = _yaml.load(text)
+    if not isinstance(doc, dict):
+        raise InputError(f"{path}: expected a mapping")
+    meta = doc.get("softschema") or {}
+    envelope = meta.get("envelope")
+    if envelope:
+        payload = doc.get(envelope)
+    else:
+        payload = {k: v for k, v in doc.items() if k != "softschema"}
+    if not isinstance(payload, dict):
+        raise InputError(f"{path}: payload under {envelope!r} is not a mapping")
+    return payload
+
+
+@dataclass
+class Records:
+    collections: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    payloads: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    def items(self, name: str) -> list[dict[str, Any]]:
+        return self.collections.get(name, [])
+
+    def ids(self, name: str) -> set[str]:
+        return {str(i["id"]) for i in self.items(name) if "id" in i}
+
+
+def load_records(work: Path) -> Records:
+    recs = Records()
+    for name, (key, _) in RECORD_FILES.items():
+        path = work / name
+        if not path.is_file():
+            continue
+        payload = load_payload(path)
+        recs.payloads[name] = payload
+        coll = payload.get(key) or []
+        if not isinstance(coll, list):
+            raise InputError(f"{path}: {key!r} is not a list")
+        recs.collections[name] = coll
+    return recs
+
+
+# ---- Glossary emphasis ----
+
+
+def expected_bold(term: dict[str, Any]) -> str:
+    """
+    The single bold span a defining sentence must contain.
+
+    An abbreviation displays as `(ABBR)` and each synonym as `or X`, so a term with an
+    abbreviation and a synonym displays as `Label (ABBR or X)` and a term with one
+    synonym as `Label (or X)`.
+    """
+    parts: list[str] = []
+    if term.get("abbreviation"):
+        parts.append(str(term["abbreviation"]))
+    parts += [f"or {s}" for s in term.get("synonyms") or []]
+    label = str(term["label"])
+    return f"{label} ({' '.join(parts)})" if parts else label
+
+
+def bold_spans(markdown: str) -> tuple[list[str], list[str]]:
+    """Return plain-text bold spans and any problems with their markup."""
+    problems: list[str] = []
+    spans: list[str] = []
+    tokens = _md.parseInline(markdown)[0].children or []
+    for i, tok in enumerate(tokens):
+        if tok.type != "strong_open":
+            continue
+        inner, close = (tokens[i + 1 : i + 3] + [None, None])[:2]
+        if tok.markup != "**":
+            problems.append("use ** for bold, not __")
+        if inner is None or close is None or inner.type != "text" or close.type != "strong_close":
+            problems.append("use plain text inside each bold span")
+            continue
+        spans.append(inner.content)
+    if re.search(r"<(?:b|strong)\b", markdown, re.IGNORECASE):
+        problems.append("use Markdown ** rather than HTML bold")
+    return spans, problems
+
+
+def check_definition(term: dict[str, Any]) -> list[str]:
+    tid = term.get("id", "?")
+    definition = str(term.get("definition", ""))
+    spans, problems = bold_spans(definition)
+    want = expected_bold(term)
+    out = [f"glossary {tid}: {p}" for p in problems]
+    if [s.casefold() for s in spans] != [want.casefold()]:
+        found = ", ".join(f"**{s}**" for s in spans) or "none"
+        out.append(f"glossary {tid}: bold exactly **{want}** in the defining sentence (found {found})")
+    for fname in ("detail", "example"):
+        extra, _ = bold_spans(str(term.get(fname, "")))
+        if extra:
+            out.append(f"glossary {tid}: reserve bold for the defining sentence (found in {fname})")
+    if term.get("exception"):
+        return []  # A recorded editorial exception replaces the style checks.
+    return out
+
+
+# ---- Cross-record checks ----
+
+
+def check_records(work: Path) -> Result:
+    res = Result()
+    recs = load_records(work)
+    if not recs.collections:
+        res.error(f"{work}: no record files found ({', '.join(RECORD_FILES)})")
+        return res
+
+    # Unique IDs within each collection and across the shared ID space.
+    owner: dict[str, str] = {}
+    for name, items in recs.collections.items():
+        seen: set[str] = set()
+        for item in items:
+            iid = item.get("id")
+            if iid is None:
+                continue
+            iid = str(iid)
+            if iid in seen:
+                res.error(f"{name}: duplicate ID {iid}")
+            seen.add(iid)
+            if iid in owner and owner[iid] != name:
+                res.error(f"ID {iid} is used in both {owner[iid]} and {name}")
+            owner.setdefault(iid, name)
+    known = set(owner)
+
+    sources = recs.ids("sources.yaml")
+    claims = recs.ids("claims.yaml")
+    terms = recs.ids("glossary.yaml")
+    checks = recs.ids("citation-checks.yaml")
+    has = recs.collections.__contains__
+
+    def ref(where: str, value: Any, pool: set[str], what: str) -> None:
+        if value is not None and str(value) not in pool:
+            res.error(f"{where}: unknown {what} {value}")
+
+    for c in recs.items("claims.yaml"):
+        where = f"claim {c.get('id')}"
+        for ev in c.get("evidence") or []:
+            if has("sources.yaml"):
+                ref(where, ev.get("source_id"), sources, "source")
+        for dep in c.get("depends_on") or []:
+            ref(where, dep, claims, "claim")
+        status = c.get("evidence_status")
+        roles = {ev.get("role") for ev in c.get("evidence") or []}
+        if status != "unresolved" and not roles & SUPPORTING_ROLES:
+            res.error(f"{where}: evidence status {status} needs a supporting evidence item")
+        if c.get("rung") in {"judgment", "interpretation", "implication"} and not (
+            c.get("warrant") or c.get("assumptions")
+        ):
+            res.error(f"{where}: rung {c.get('rung')} needs a warrant or named assumptions")
+
+    for chk in recs.items("citation-checks.yaml"):
+        where = f"citation check {chk.get('id')}"
+        purpose, verdict = chk.get("purpose"), chk.get("verdict")
+        if purpose == "evidence":
+            if verdict not in EVIDENCE_VERDICTS:
+                res.error(f"{where}: evidence verdict must be one of {sorted(EVIDENCE_VERDICTS)}")
+            if not chk.get("claim_id"):
+                res.error(f"{where}: an evidence check names its claim_id")
+            if chk.get("target_kind") != "internal-anchor" and not chk.get("source_id"):
+                res.error(f"{where}: external evidence names its source_id")
+            if chk.get("method") in {"resolver", "structural"} and verdict in {"supported", "partial"}:
+                res.error(f"{where}: a {chk.get('method')} check establishes reachability, not support")
+        elif purpose == "navigation" and verdict not in NAVIGATION_VERDICTS:
+            res.error(f"{where}: navigation verdict must be one of {sorted(NAVIGATION_VERDICTS)}")
+        if has("claims.yaml"):
+            ref(where, chk.get("claim_id"), claims, "claim")
+        if has("sources.yaml"):
+            ref(where, chk.get("source_id"), sources, "source")
+
+    gloss = recs.payloads.get("glossary.yaml", {})
+    groups = set((gloss.get("groups") or {}).keys())
+    for t in recs.items("glossary.yaml"):
+        where = f"glossary {t.get('id')}"
+        res.errors.extend(check_definition(t))
+        for s in t.get("sources") or []:
+            if has("sources.yaml"):
+                ref(where, s.get("source_id"), sources, "source")
+        for r in t.get("related") or []:
+            ref(where, r, terms, "term")
+        if groups and t.get("group") is not None:
+            ref(where, t.get("group"), groups, "group")
+
+    for link in recs.items("crosswalk.yaml"):
+        where = f"crosswalk {link.get('id')}"
+        if has("claims.yaml"):
+            ref(where, link.get("claim_id"), claims, "claim")
+        for end_name in ("from", "to"):
+            end = link.get(end_name) or {}
+            if has("sources.yaml") and end.get("source_id") is not None:
+                ref(f"{where} {end_name}", end.get("source_id"), sources, "source")
+        for cid in link.get("check_ids") or []:
+            ref(where, cid, checks, "citation check")
+        kinds = {(link.get("from") or {}).get("kind"), (link.get("to") or {}).get("kind")}
+        relation = link.get("relation")
+        if relation == "imports" and "lean-declaration" in kinds:
+            res.error(f"{where}: `imports` relates modules; use proof-depends-on for declarations")
+        if relation == "proof-depends-on" and kinds != {"lean-declaration"}:
+            res.error(f"{where}: proof-depends-on needs a Lean declaration at both ends")
+        if link.get("coverage") == "full" and link.get("scope_difference"):
+            res.error(f"{where}: full coverage conflicts with the recorded scope difference")
+        if link.get("explicitness") == "inferred" and not link.get("basis"):
+            res.error(f"{where}: an inferred link needs its basis")
+
+    for f in recs.items("findings.yaml"):
+        where = f"finding {f.get('id')}"
+        for a in f.get("affected") or []:
+            ref(where, a, known | GATE_IDS, "record")
+        retest = f.get("retest") or {}
+        if f.get("disposition") == "fixed" and retest.get("result") != "pass":
+            res.error(f"{where}: a fixed finding needs a passing retest")
+
+    clar_ids = recs.ids("clarifications.md")
+    for q in recs.items("clarifications.md"):
+        where = f"clarification {q.get('id')}"
+        state = q.get("state")
+        if state == "resolved" and not q.get("resolution"):
+            res.error(f"{where}: a resolved item needs a resolution")
+        if state == "deferred" and not q.get("revisit_when"):
+            res.error(f"{where}: a deferred item needs revisit_when")
+        if state == "open" and q.get("resolution"):
+            res.error(f"{where}: an open item has a resolution; resolve it or reopen deliberately")
+        for a in q.get("affects") or []:
+            ref(where, a, known | GATE_IDS, "record")
+        for e in q.get("evidence_checked") or []:
+            ref(where, e, known, "record")
+        for b in q.get("blocks") or []:
+            ref(where, b, known | GATE_IDS, "record or gate")
+        for e in (q.get("resolution") or {}).get("evidence_refs") or []:
+            ref(where, e, known, "record")
+        if q.get("reader_note") and not q.get("reader_note_approved"):
+            res.warnings.append(f"{where}: reader note is not approved and will not be exported")
+
+    faq = recs.payloads.get("faq.yaml", {})
+    faq_groups = set((faq.get("groups") or {}).keys())
+    for e in recs.items("faq.yaml"):
+        where = f"faq {e.get('id')}"
+        if e.get("status") != "answered" and not e.get("outstanding"):
+            res.error(f"{where}: an open status needs the outstanding point")
+        if e.get("id") in clar_ids:
+            res.error(f"{where}: public FAQ ID reuses a private clarification ID")
+        if faq_groups:
+            ref(where, e.get("group"), faq_groups, "group")
+        for loc in e.get("locators") or []:
+            if has("sources.yaml") and loc.get("source_id") is not None:
+                ref(where, loc.get("source_id"), sources, "source")
+        for cid in e.get("claim_ids") or []:
+            ref(where, cid, claims, "claim")
+
+    manifest = work / MANIFEST
+    if manifest.is_file():
+        res.errors.extend(check_manifest(load_payload(manifest)))
+    return res
+
+
+# ---- Manifest, invalidation, and promotion ----
+
+
+def graph_nodes(m: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    nodes: dict[str, dict[str, Any]] = {}
+    for section in ("inputs", "artifacts", "checks"):
+        for item in m.get(section) or []:
+            nodes[str(item["id"])] = {**item, "_section": section}
+    return nodes
+
+
+def check_manifest(m: dict[str, Any]) -> list[str]:
+    problems: list[str] = []
+    nodes = graph_nodes(m)
+    count = sum(len(m.get(s) or []) for s in ("inputs", "artifacts", "checks"))
+    if len(nodes) != count:
+        problems.append("manifest: inputs, artifacts, and checks must have unique IDs")
+    for nid, node in nodes.items():
+        for dep in node.get("depends_on") or []:
+            if dep not in nodes:
+                problems.append(f"manifest {nid}: depends on unknown {dep}")
+    # Cycle detection.
+    state: dict[str, int] = {}
+
+    def visit(n: str, path: list[str]) -> None:
+        if state.get(n) == 1:
+            problems.append(f"manifest: dependency cycle {' -> '.join([*path, n])}")
+            return
+        if state.get(n) == 2:
+            return
+        state[n] = 1
+        for d in nodes.get(n, {}).get("depends_on") or []:
+            if d in nodes:
+                visit(d, [*path, n])
+        state[n] = 2
+
+    for n in nodes:
+        visit(n, [])
+    for item in m.get("checks") or []:
+        if item.get("reused_from") and not item.get("note"):
+            problems.append(f"manifest {item['id']}: a reused check records the reason in note")
+    if m.get("faq_enabled") is False:
+        for a in m.get("artifacts") or []:
+            if a.get("public") and "faq" in str(a.get("path", "")).lower():
+                problems.append(f"manifest {a['id']}: FAQ is disabled but {a['path']} is public")
+    return problems
+
+
+def dependents(m: dict[str, Any], changed: Iterable[str]) -> list[str]:
+    """Return every artifact and check that transitively depends on a changed node."""
+    nodes = graph_nodes(m)
+    users: dict[str, set[str]] = {n: set() for n in nodes}
+    for nid, node in nodes.items():
+        for dep in node.get("depends_on") or []:
+            users.setdefault(dep, set()).add(nid)
+    affected: set[str] = set()
+    frontier = [c for c in changed]
+    while frontier:
+        cur = frontier.pop()
+        for u in users.get(cur, ()):
+            if u not in affected:
+                affected.add(u)
+                frontier.append(u)
+    order = list(nodes)
+    return sorted(affected, key=lambda n: order.index(n) if n in order else len(order))
+
+
+def changed_inputs(current: dict[str, Any], previous: dict[str, Any]) -> list[str]:
+    cur = {i["id"]: i.get("fingerprint") for i in current.get("inputs") or []}
+    old = {i["id"]: i.get("fingerprint") for i in previous.get("inputs") or []}
+    changed = [i for i in cur if old.get(i) != cur[i]]
+    removed = [i for i in old if i not in cur]
+    return changed + removed
+
+
+def cmd_invalidate(args: argparse.Namespace) -> int:
+    m = load_payload(args.manifest)
+    changed = list(args.changed or [])
+    if args.previous:
+        changed += changed_inputs(m, load_payload(args.previous))
+    nodes = graph_nodes(m)
+    unknown = [c for c in changed if c not in nodes]
+    affected = dependents(m, changed)
+    report = {
+        "changed": changed,
+        "unknown": unknown,
+        "stale_artifacts": [a for a in affected if nodes[a]["_section"] == "artifacts"],
+        "stale_checks": [c for c in affected if nodes[c]["_section"] == "checks"],
+    }
+    print(json.dumps(report, indent=2))
+    return 2 if unknown and not args.previous else 0
+
+
+def promote(staging: Path, edition: Path, manifest: dict[str, Any], work: Path | None) -> Result:
+    """Replace the edition with staging only when every recorded check passed."""
+    res = Result()
+    if not staging.is_dir():
+        res.error(f"{staging}: staging directory is missing")
+        return res
+    bad = [c["id"] for c in manifest.get("checks") or [] if c.get("status") != "passed"]
+    if bad:
+        res.error(f"checks not passed: {', '.join(bad)}")
+    res.errors.extend(check_manifest(manifest))
+    for a in manifest.get("artifacts") or []:
+        if a.get("public"):
+            rel = Path(str(a["path"]))
+            if rel.is_absolute() or ".." in rel.parts:
+                res.error(f"artifact {a['id']}: public path must be relative to the edition root")
+            elif not (staging / rel).exists():
+                res.error(f"artifact {a['id']}: {rel} is missing from staging")
+    if work is not None:
+        leak = scan_private(staging, work, [])
+        res.errors.extend(leak.errors)
+        res.not_run.extend(leak.not_run)
+    if res.errors:
+        res.error(f"kept the last complete edition at {edition}")
+        return res
+    previous = edition.with_name(edition.name + ".previous")
+    if previous.exists():
+        shutil.rmtree(previous)
+    if edition.exists():
+        edition.rename(previous)
+    staging.rename(edition)
+    print(f"promoted {staging} -> {edition}; prior edition kept at {previous}")
+    return res
+
+
+def cmd_promote(args: argparse.Namespace) -> int:
+    res = promote(args.staging, args.edition, load_payload(args.manifest), args.work)
+    return res.report("promote")
+
+
+# ---- Private-data scan ----
+
+
+def private_strings(work: Path, sentinels: list[str]) -> list[str]:
+    found = [s for s in sentinels if s]
+    path = work / "clarifications.md"
+    if path.is_file():
+        for q in load_payload(path).get("items") or []:
+            found += [str(q.get(k)) for k in ("id", "question", "consequence", "request_ref") if q.get(k)]
+            res = q.get("resolution") or {}
+            if res.get("summary"):
+                found.append(str(res["summary"]))
+            if q.get("reader_note") and not q.get("reader_note_approved"):
+                found.append(str(q["reader_note"]))
+        # The private register's own body text is private too.
+        text = path.read_text(encoding="utf-8")
+        body = text.split("\n---\n", 1)[1] if "\n---\n" in text[4:] else ""
+        found += [ln.strip() for ln in body.splitlines() if len(ln.strip()) >= 24]
+    # Normalize whitespace so wrapped HTML or Markdown still matches.
+    return sorted({re.sub(r"\s+", " ", s).strip() for s in found if s.strip()})
+
+
+def pdf_text(path: Path) -> str | None:
+    if shutil.which("pdftotext") is None:
+        return None
+    out = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, check=False)
+    return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
+
+
+def scan_private(output: Path, work: Path, sentinels: list[str]) -> Result:
+    res = Result()
+    needles = private_strings(work, sentinels)
+    if not needles:
+        res.warnings.append("no private strings or sentinels to scan for")
+    for path in sorted(p for p in output.rglob("*") if p.is_file()):
+        rel = path.relative_to(output)
+        if path.name == "clarifications.md":
+            res.error(f"{rel}: the private register is in the output")
+        if path.suffix.lower() == ".pdf":
+            text = pdf_text(path)
+            if text is None:
+                res.not_run.append(f"{rel}: no PDF text extractor (install poppler's pdftotext)")
+                continue
+        elif path.suffix.lower() in TEXT_SUFFIXES:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        else:
+            continue
+        flat = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text))
+        for needle in needles:
+            if needle in flat:
+                res.error(f"{rel}: contains private text {needle[:60]!r}")
+    return res
+
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    res = scan_private(args.output, args.work, args.sentinel or [])
+    code = res.report(f"private-data scan of {args.output}")
+    return code
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    return check_records(args.work).report(f"cross-record checks in {args.work}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("check", help="cross-record checks for a working directory")
+    p.add_argument("work", type=Path)
+    p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("scan-private", help="scan built output for private working text")
+    p.add_argument("output", type=Path)
+    p.add_argument("--work", type=Path, required=True)
+    p.add_argument("--sentinel", action="append", help="extra private string; repeatable")
+    p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("invalidate", help="list artifacts and checks a change makes stale")
+    p.add_argument("manifest", type=Path)
+    p.add_argument("--changed", action="append", help="changed input ID; repeatable")
+    p.add_argument("--previous", type=Path, help="prior manifest to compare fingerprints with")
+    p.set_defaults(func=cmd_invalidate)
+
+    p = sub.add_parser("promote", help="replace an edition only after its checks pass")
+    p.add_argument("staging", type=Path)
+    p.add_argument("edition", type=Path)
+    p.add_argument("--manifest", type=Path, required=True)
+    p.add_argument("--work", type=Path, help="also scan staging for private text")
+    p.set_defaults(func=cmd_promote)
+
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except (InputError, OSError, KeyError) as e:
+        print(f"✘ {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

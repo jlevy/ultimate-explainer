@@ -26,6 +26,8 @@ dev = [
     "basedpyright>=1.38.0",
     "funlog>=0.2.1",
     "lefthook>=2.0.0",
+    # First-party (github.com/jlevy), pinned exactly under the exemption in uv.toml.
+    "softschema==0.11.0",
 ]
 
 [tool.uv]

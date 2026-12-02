@@ -1,0 +1,55 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+x-softschema:
+  contract: ultimate_explainer:Glossary/v1
+description: >-
+  Cited glossary terms. The defining sentence bolds the full term and its displayed
+  alternates exactly once and stands alone without its heading.
+type: object
+additionalProperties: false
+required: [source_revision, terms]
+properties:
+  title: { $ref: '#/$defs/text' }
+  source_revision: { $ref: '#/$defs/text' }
+  groups:
+    type: object
+    additionalProperties: { $ref: '#/$defs/text' }
+  terms:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, label, definition, sources]
+      properties:
+        id: { $ref: '#/$defs/id' }
+        label: { $ref: '#/$defs/text' }
+        definition: { $ref: '#/$defs/text' }
+        abbreviation: { $ref: '#/$defs/text', description: Displayed as "(ABBR)". }
+        synonyms: { $ref: '#/$defs/texts', description: Displayed as "(or X)". }
+        aliases: { $ref: '#/$defs/texts', description: Search aliases; not displayed. }
+        notation: { $ref: '#/$defs/text' }
+        group: { $ref: '#/$defs/id' }
+        detail: { $ref: '#/$defs/text' }
+        example: { $ref: '#/$defs/text' }
+        related: { $ref: '#/$defs/ids' }
+        first_use: { $ref: '#/$defs/text', description: Locator of the defining passage in the explainer. }
+        exception: { $ref: '#/$defs/text', description: Recorded reason for a deliberate style exception. }
+        sources:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [source_id, locator]
+            properties:
+              source_id: { $ref: '#/$defs/id' }
+              locator: { $ref: '#/$defs/text' }
+$defs:
+  text: { type: string, minLength: 1 }
+  id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]*$" }
+  ids:
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/id" }
+  texts:
+    type: array
+    items: { $ref: "#/$defs/text" }
