@@ -159,9 +159,7 @@ def private_scan(
     a missing tool can never pass as a clean scan. A PDF the config selects counts as
     not run whenever its text cannot be extracted here, whatever the scan reported.
     """
-    # records.scan_private takes None for a sentinel-only scan; the ignore covers a
-    # records.py whose annotation still says Path.
-    scan = records.scan_private(out, work, sentinels)  # pyright: ignore[reportArgumentType]
+    scan = records.scan_private(out, work, sentinels)
     for v in enabled_views(cfg):
         pdf = f"{v['stem']}.pdf"
         if v.get("pdf") and (out / pdf).is_file() and records.pdf_text(out / pdf) is None:

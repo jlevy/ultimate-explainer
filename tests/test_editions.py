@@ -597,9 +597,6 @@ def test_promote_runs_checks_instead_of_trusting_the_manifest(built: Path, tmp_p
 
 
 PRIVATE_QUESTION = "Is preserving input order for tied keys part of the public API?"
-needs_layer2_scan = pytest.mark.xfail(
-    strict=True, reason="needs layer-2 records.scan_private contract (ue-ryid)"
-)
 
 
 def small_edition(
@@ -638,7 +635,6 @@ def test_sentinel_without_work_is_scanned(
     assert "contains private text 'ACME-1234'" in capsys.readouterr().out
 
 
-@needs_layer2_scan
 def test_mistyped_work_blocks_promotion(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
     cfg, out, edition = small_edition(tmp_path, cfg_path, "Records with equal keys keep order.")
     code = check.main(
@@ -648,7 +644,6 @@ def test_mistyped_work_blocks_promotion(tmp_path: Path, cfg_path: Callable[..., 
     assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
 
 
-@needs_layer2_scan
 def test_sentinel_only_scan_runs_without_any_records(
     tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
