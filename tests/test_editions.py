@@ -1093,6 +1093,61 @@ def test_private_text_in_a_kpress_text_file_is_an_error(
     assert leak in refused(cfg, out, edition, capsys)
 
 
+def test_promotion_checks_digests_on_the_copy_it_publishes(
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A page changed in staging after check.py's static checks, but before the copy, was
+    published although build.json no longer vouched for it (N3)."""
+    cfg, out, edition = promotable(tmp_path, cfg_path)
+    copytree = shutil.copytree
+
+    def late_edit_then_copy(src: Any, dst: Any, *args: Any, **kwargs: Any) -> Any:
+        page = Path(src) / "small-demo.md"
+        if Path(src) == out:  # copytree recurses through itself for subfolders
+            page.write_text(page.read_text(encoding="utf-8") + "\nEdited late.\n")
+        return copytree(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(shutil, "copytree", late_edit_then_copy)
+    printed = refused(cfg, out, edition, capsys)
+    assert "build.json digest does not match small-demo.md" in printed, printed
+
+
+def test_promote_hook_vouches_for_kpress_fonts_only(
+    tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    """check.py's hook vouches only for fonts KPress ships, through promote's contract (N5)."""
+    cfg, out, edition = promotable(tmp_path, cfg_path)
+    loaded = check.load_config(cfg)
+    work, public = check.scan_scope(loaded, None)
+    (out / "_kpress" / "fonts" / "extra.woff2").write_bytes(b"wOF2" + bytes(range(256)))
+    res = records.promote(
+        out,
+        edition,
+        {"checks": [], "artifacts": []},
+        work,
+        [SENTINEL],
+        public=public,
+        exempt=check.promote_exemption,
+    )
+    assert res.not_run == ["_kpress/fonts/extra.woff2: not UTF-8 text"], res.not_run
+    assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
+    (out / "_kpress" / "fonts" / "extra.woff2").unlink()
+    res = records.promote(
+        out,
+        edition,
+        {"checks": [], "artifacts": []},
+        work,
+        [SENTINEL],
+        public=public,
+        exempt=check.promote_exemption,
+    )
+    assert res.errors == [] and res.not_run == [], (res.errors, res.not_run)
+    assert (edition / FONT).is_file()
+
+
 def test_kpress_pin_matches_the_script_headers() -> None:
     """check.py exempts only the KPress release build.py renders with."""
     spec = f'"kpress[pdf]=={check.KPRESS_PIN}"'

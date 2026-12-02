@@ -61,6 +61,7 @@ import mimetypes
 import re
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from html.parser import HTMLParser
 from importlib import metadata
 from pathlib import Path
@@ -222,27 +223,28 @@ def file_digest(path: Path) -> str | None:
         return None
 
 
-def exempt_renderer_assets(out: Path, scan: records.Result) -> None:
-    """Clear from `scan.not_run` the KPress assets the installed package ships unchanged.
+def kpress_vouched(out: Path, not_run: Iterable[str]) -> tuple[set[str], dict[str, str]]:
+    """The not-run entries for KPress assets the installed package ships unchanged, and
+    every other `_kpress/` entry with the reason it was not vouched for.
 
     The scan reports every file it cannot read as text as not run, and every KPress
-    edition ships binary fonts under `_kpress/`. Such a file leaves the not-run list
-    only when it is a regular file reached through no link, its bytes match a file the
-    installed KPress distribution ships, and that KPress is the version `build.json`
-    records and KPRESS_PIN names. The reference is the installed package, never the
-    output, so nothing a build writes can excuse itself. Every other entry stays, with
-    the reason it was not exempted. Text files under `_kpress/` are scanned like any
-    other file and never reach this list.
+    edition ships binary fonts under `_kpress/`. Such a file is vouched for only when it
+    is a regular file reached through no link, its bytes match a file the installed
+    KPress distribution ships, and that KPress is the version `build.json` records and
+    KPRESS_PIN names. The reference is the installed package, never the output, so
+    nothing a build writes can excuse itself. Text files under `_kpress/` are scanned
+    like any other file and never reach this list.
     """
     root = out / RENDERER
+    entries = set(not_run)
     unreadable: dict[str, Path] = {}
     for path in sorted(root.rglob("*")):
         text, why = records.output_text(path)
         entry = f"{path.relative_to(out)}: {why}"
-        if text is None and entry in scan.not_run:
+        if text is None and entry in entries:
             unreadable[entry] = path
     if not unreadable:
-        return
+        return set(), {}
     installed, recorded = installed_kpress_version(), recorded_kpress_version(out)
     if installed is None:
         problem = "KPress is not installed here"
@@ -262,16 +264,41 @@ def exempt_renderer_assets(out: Path, scan: records.Result) -> None:
             kept[entry] = "it is reached through a link"
         elif file_digest(path) not in shipped:
             kept[entry] = f"no file KPress {installed} ships has these bytes"
+    return set(unreadable) - set(kept), kept
+
+
+def promote_exemption(out: Path, not_run: tuple[str, ...]) -> set[str]:
+    """records.promote's exemption hook: the KPress assets this command can vouch for."""
+    return kpress_vouched(out, not_run)[0]
+
+
+def exempt_renderer_assets(out: Path, scan: records.Result) -> None:
+    """Clear from `scan.not_run` the KPress assets the installed package ships unchanged
+    (see kpress_vouched); every other `_kpress/` entry stays, with its reason."""
+    vouched, kept = kpress_vouched(out, scan.not_run)
     scan.not_run = [
         f"{n}; not exempted: {kept[n]}" if n in kept else n
         for n in scan.not_run
-        if n in kept or n not in unreadable
+        if n not in vouched
     ]
-    if exempt := len(unreadable) - len(kept):
+    if vouched:
         scan.warnings.append(
-            f"{exempt} files under {RENDERER}/ the scan cannot read as text match files"
-            f" KPress {installed} ships, byte for byte, so they were not scanned"
+            f"{len(vouched)} files under {RENDERER}/ the scan cannot read as text match"
+            f" files KPress {installed_kpress_version()} ships, byte for byte, so they were"
+            " not scanned"
         )
+
+
+def public_sources(cfg: dict[str, Any]) -> tuple[list[Path], list[Path]]:
+    """The edition's authored view sources, which a declared quote may come from, and
+    the record files it publishes as data, which never vouch for register text."""
+    root: Path = cfg["_root"]
+    views = [
+        root / v["source"]
+        for v in cfg["views"]
+        if v.get("source") and not v.get("from_records") and (root / v["source"]).is_file()
+    ]
+    return views, [root / item["path"] for item in cfg.get("data") or []]
 
 
 def scan_scope(cfg: dict[str, Any], work: Path | None) -> tuple[list[Path], list[Path]]:
@@ -308,15 +335,17 @@ def private_scan(
     """
     if public is None:
         public = scan_scope(cfg, None)[1]
+    views, published = public_sources(cfg)
     scan = records.scan_private(
-        out, work, sentinels, public=public, no_register=no_register, promoting=promoting
+        out,
+        work,
+        sentinels,
+        public=public,
+        public_texts=views,
+        published=published,
+        no_register=no_register,
+        promoting=promoting,
     )
-    vouch_for_output(cfg, out, scan)
-    return scan
-
-
-def vouch_for_output(cfg: dict[str, Any], out: Path, scan: records.Result) -> None:
-    """Clear the KPress assets check.py can vouch for, and mark unreadable PDFs not run."""
     exempt_renderer_assets(out, scan)
     for v in enabled_views(cfg):
         pdf = f"{v['stem']}.pdf"
@@ -326,6 +355,26 @@ def vouch_for_output(cfg: dict[str, Any], out: Path, scan: records.Result) -> No
                     f"{pdf}: no PDF text extractor for the private-data scan"
                     " (install poppler's pdftotext)"
                 )
+    return scan
+
+
+def check_digests(out: Path) -> list[str]:
+    """Whether build.json's digests match the output and list every file in it."""
+    build = out / "build.json"
+    if not build.is_file():
+        return ["build.json is missing"]
+    problems: list[str] = []
+    record = json.loads(build.read_text(encoding="utf-8"))
+    for rel, digest in record["files"].items():
+        p = out / rel
+        if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != digest:
+            problems.append(f"build.json digest does not match {rel}")
+    # The record lists every file the build wrote, so anything else was added later.
+    for p in sorted(out.rglob("*")):
+        rel = p.relative_to(out).as_posix()
+        if p.is_file() and rel != "build.json" and rel not in record["files"]:
+            problems.append(f"{rel} is not listed in build.json; it was added after the build")
+    return problems
 
 
 def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
@@ -392,20 +441,7 @@ def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
     if not cfg.get("faq_enabled", True) and (out / "data" / "faq.yaml").exists():
         res.error("data/faq.yaml is published although the FAQ is disabled")
 
-    build = out / "build.json"
-    if build.is_file():
-        record = json.loads(build.read_text(encoding="utf-8"))
-        for rel, digest in record["files"].items():
-            p = out / rel
-            if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != digest:
-                res.error(f"build.json digest does not match {rel}")
-        # The record lists every file the build wrote, so anything else was added later.
-        for p in sorted(out.rglob("*")):
-            rel = p.relative_to(out).as_posix()
-            if p.is_file() and rel != "build.json" and rel not in record["files"]:
-                res.error(f"{rel} is not listed in build.json; it was added after the build")
-    else:
-        res.error("build.json is missing")
+    res.errors.extend(check_digests(out))
 
     for v in views:
         if v.get("pdf"):
@@ -729,12 +765,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     # Every check above ran in this call, the private-data scan included, and none
     # failed or was left unrun; promotion does not rely on statuses recorded elsewhere.
-    # records.promote scans again right before it copies, against the same registers,
-    # and refuses an empty scan unless --no-register was given; this command vouches
-    # only for the KPress assets and PDFs it can check.
+    # records.promote copies the output beside the edition and checks that copy before
+    # renaming it into place: it scans it against the same registers, refuses an empty
+    # scan unless no register is declared, and runs this command's hooks, which vouch
+    # only for the fonts KPress ships and add the digest checks.
     manifest = (
         records.load_payload(args.manifest) if args.manifest else {"checks": [], "artifacts": []}
     )
+    views, published = public_sources(cfg)
     promoted = records.promote(
         args.out,
         args.promote,
@@ -742,8 +780,11 @@ def main(argv: list[str] | None = None) -> int:
         work,
         sentinels,
         public=public,
+        public_texts=views,
+        published=published,
         no_register=args.no_register,
-        exempt=functools.partial(vouch_for_output, cfg),
+        exempt=promote_exemption,
+        verify=check_digests,
     )
     return promoted.report("promote")
 
