@@ -236,6 +236,8 @@ def load_views(cfg: dict[str, Any]) -> list[View]:
         else:
             text = (root / v["source"]).read_text(encoding="utf-8")
         views.append(View(v["id"], v["label"], stem, kind, text, bool(v.get("pdf")), generated))
+    if not views:
+        raise BuildError("the config has no enabled view to build")
     if views[0].stem != cfg["slug"]:
         raise BuildError(f"the first view's file stem must be the slug {cfg['slug']!r}")
     return views
@@ -368,7 +370,9 @@ def render_views(cfg: dict[str, Any], views: list[View], out: Path) -> None:
         (out / view.markdown).write_text(view.markdown_text, encoding="utf-8")
         assets = page.assets if assets is None else assets.merged(page.assets)
 
-    assert assets is not None
+    # A real error, not an assert: `python -O` strips asserts.
+    if assets is None:
+        raise BuildError("no enabled view was rendered")
     materialize_package_assets(assets, out / "_kpress")
     licenses = out / "_kpress" / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)

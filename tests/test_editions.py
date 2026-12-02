@@ -154,6 +154,18 @@ def test_links_to_a_disabled_faq_are_refused(tmp_path: Path, cfg_path: Callable[
         build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
 
 
+def test_config_with_no_enabled_view_is_refused(
+    tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    faq_only = [
+        {"id": "faq", "label": "FAQ", "kind": "faq", "from_records": True, "source": "faq.md"}
+    ]
+    cfg = cfg_path(faq_enabled=False, views=faq_only)
+    with pytest.raises(build.BuildError, match="no enabled view"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+    assert build.main([str(cfg), "--out", str(tmp_path / "cli")]) == 1
+
+
 def make_opt_out(tmp_path: Path, cfg_path: Callable[..., Path]) -> tuple[Path, Path]:
     src = tmp_path / "optout-demo.md"
     src.write_text(
