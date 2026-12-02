@@ -3,14 +3,18 @@ type: is
 id: is-01m8trdzdf33dtcn78bet8wn25
 title: Cross-record reference checks skip silently when their index file is absent
 kind: bug
-status: open
+status: in_progress
 priority: 2
-version: 1
+version: 2
+delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
+hold: null
+hold_until: null
 created_at: 2026-12-02T06:52:48.942Z
-updated_at: 2026-12-02T06:52:48.942Z
+updated_at: 2026-12-02T06:59:49.689Z
+started_at: 2026-12-02T06:59:49.689Z
 ---
 Disposition audit, finding E5 (records.py:278,314,323,327,336,399,402). Reference-integrity checks that pass vacuously:
 

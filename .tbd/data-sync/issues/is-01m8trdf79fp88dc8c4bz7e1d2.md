@@ -3,14 +3,18 @@ type: is
 id: is-01m8trdf79fp88dc8c4bz7e1d2
 title: "Private-data scan is optional and fails open: --promote without --work publishes private text"
 kind: bug
-status: open
+status: in_progress
 priority: 1
-version: 1
+version: 2
+delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
+hold: null
+hold_until: null
 created_at: 2026-12-02T06:52:32.360Z
-updated_at: 2026-12-02T06:52:32.360Z
+updated_at: 2026-12-02T06:59:48.755Z
+started_at: 2026-12-02T06:59:48.755Z
 ---
 Disposition audit of layers 1-3, finding E1 (blocker). Verified in code at head 769885e:
 

@@ -3,14 +3,18 @@ type: is
 id: is-01m8trdftn9s70swk0ts86gtrv
 title: "records.py promote: empty checks pass, not_run does not block, and a cross-filesystem move empties the edition"
 kind: bug
-status: open
+status: in_progress
 priority: 2
-version: 1
+version: 2
+delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
+hold: null
+hold_until: null
 created_at: 2026-12-02T06:52:32.980Z
-updated_at: 2026-12-02T06:52:32.980Z
+updated_at: 2026-12-02T06:59:49.399Z
+started_at: 2026-12-02T06:59:49.398Z
 ---
 Disposition audit, finding E4 (records.py:506-537). Three defects in the standalone promote, which build.py:16 tells users to run:
 

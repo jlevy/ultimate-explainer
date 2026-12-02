@@ -3,9 +3,10 @@ type: is
 id: is-01m8trs9erqvvkjj3nbsj8sc72
 title: "Pilot 3 setup: local thinking clone, upstream pin, run manifest skeleton"
 kind: task
-status: open
+status: in_progress
 priority: 2
-version: 3
+version: 4
+delegate: claude-code@vm
 labels: []
 dependencies:
   - type: blocks
@@ -13,7 +14,10 @@ dependencies:
   - type: blocks
     target: is-01m8trsadezsrqswxf1cryvgtk
 parent_id: is-01m8tqgpnap06rm12m18en2vr2
+hold: null
+hold_until: null
 created_at: 2026-12-02T06:58:59.672Z
-updated_at: 2026-12-02T06:59:29.459Z
+updated_at: 2026-12-02T06:59:51.267Z
+started_at: 2026-12-02T06:59:51.267Z
 ---
 First step of the live homotopical-encryption pilot (ue-yicw). Make a local, never-pushed clone of jlevy/thinking under /home/user/ue-pilot on branch ue-pilot/p1-fresh-sign; clone upstream what-social-construct/homotopical-encrypt pinned at eac922d4b54a6375f53bac0bb1522dec5c4dbd09; create the gitignored attic/he/{sources,check,out} for private work. Public records go in explorations/homotopical-encryption/work/ inside the clone. Write work/manifest.yaml: edition slug homotopical-encryption-paper1-explainer, version 0.1.4+ue-pilot.1, previous v0.1.4, source revision eac922d4, skill revision, Practical Prose guidance SHA, tools kpress 0.3.13 and softschema 0.11.0, and sha256 fingerprints of every input. Validate with 'uvx --from softschema==0.11.0 softschema validate ... --require structural' and records.py check. Never touch tests/fixtures/paper1-slice and never push.

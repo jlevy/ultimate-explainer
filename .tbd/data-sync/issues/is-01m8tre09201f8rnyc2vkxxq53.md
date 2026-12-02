@@ -3,14 +3,18 @@ type: is
 id: is-01m8tre09201f8rnyc2vkxxq53
 title: Minor checker gaps and undisposed suggestions from rounds A-C
 kind: task
-status: open
+status: in_progress
 priority: 3
-version: 1
+version: 2
+delegate: claude-code@vm
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
+hold: null
+hold_until: null
 created_at: 2026-12-02T06:52:49.825Z
-updated_at: 2026-12-02T06:52:49.825Z
+updated_at: 2026-12-02T06:59:48.475Z
+started_at: 2026-12-02T06:59:48.474Z
 ---
 Disposition audit. Grouped low-severity items, all reproduced:
 
