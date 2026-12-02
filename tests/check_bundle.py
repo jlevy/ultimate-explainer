@@ -25,6 +25,7 @@ import unicodedata
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import unquote
 
 TESTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TESTS_DIR.parent
@@ -57,7 +58,27 @@ MUST_BE_REACHABLE = ("references/*.md",)
 FORBIDDEN_PARTS = {"__pycache__", ".git", ".tbd", "node_modules", ".venv", "tests"}
 FORBIDDEN_SUFFIXES = {".pyc", ".orig", ".rej", ".bak", ".swp"}
 
-LINK_RE = re.compile(r"(?<!!)\[(?:[^\]\\]|\\.)*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+# Markdown link syntax, matched within one paragraph at a time so link text and titles
+# may wrap across lines but never across a blank line or a code fence. Covers inline
+# links and images, `[text](dest "title")` and `![alt](dest 'title')`, and reference
+# definitions, `[label]: dest`. Link text is found by balancing brackets (see
+# `links_in`); these patterns match what follows it. A destination is
+# `<angle-bracketed>` (spaces allowed) or bare with balanced parentheses. A title is in
+# double quotes, single quotes, or parentheses.
+_LINK_DEST = (
+    r"(?:<(?P<angle>(?:[^<>\n\\]|\\.)*)>"
+    r"|(?P<bare>(?!<)(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))+))"
+)
+_LINK_TITLE = r"(?:\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\))"
+INLINE_DEST_RE = re.compile(rf"\(\s*{_LINK_DEST}?(?:\s+{_LINK_TITLE})?\s*\)", re.DOTALL)
+# `[^...]:` is a footnote, not a link reference definition.
+LINK_DEF_RE = re.compile(
+    rf"^[ \t]*(?:>[ \t]*)*\[(?!\^)(?:[^\[\]\\]|\\.)+\]:\s*{_LINK_DEST}(?:\s+{_LINK_TITLE})?[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
+# A code span closes on a backtick run of exactly its opening length.
+CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", re.DOTALL)
+ESCAPE_RE = re.compile(r"\\([!-/:-@\[-`{-~])")
 FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 
@@ -157,12 +178,76 @@ def anchors_for(path: Path) -> set[str]:
     return anchors
 
 
+def paragraphs(path: Path) -> list[tuple[int, str]]:
+    """
+    Runs of non-blank lines outside fenced code, each with its first line number.
+
+    Fenced lines count as blank, so a paragraph never spans a fence.
+    """
+    kept = dict(code_lines(path))
+    out: list[tuple[int, str]] = []
+    run: list[str] = []
+    for lineno in range(1, max(kept, default=0) + 2):
+        line = kept.get(lineno, "")
+        if line.strip():
+            run.append(line)
+            continue
+        if run:
+            out.append((lineno - len(run), "\n".join(run)))
+            run = []
+    return out
+
+
+def _escaped(text: str, pos: int) -> bool:
+    """Whether an odd run of backslashes escapes the character at `pos`."""
+    run = len(text[:pos]) - len(text[:pos].rstrip("\\"))
+    return run % 2 == 1
+
+
+def _closing_bracket(text: str, start: int) -> int:
+    """Index of the `]` that balances the `[` at `start`, or -1."""
+    depth = 0
+    i = start
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
+
+
+def _link_target(m: re.Match[str]) -> str:
+    angle = m.group("angle")
+    target = angle if angle is not None else (m.group("bare") or "")
+    return ESCAPE_RE.sub(r"\1", target)
+
+
 def links_in(path: Path) -> list[tuple[int, str]]:
+    """Link and image destinations outside code, with the line where each link starts."""
     found: list[tuple[int, str]] = []
-    for lineno, line in code_lines(path):
-        # Drop inline code spans so example syntax is not read as a link.
-        scrubbed = re.sub(r"`[^`]*`", "", line)
-        found.extend((lineno, m.group(1)) for m in LINK_RE.finditer(scrubbed))
+    for first, text in paragraphs(path):
+        # Blank out code spans, keeping offsets, so example syntax is not read as a link.
+        text = CODE_SPAN_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+        hits = [(m.start(), _link_target(m)) for m in LINK_DEF_RE.finditer(text)]
+        # Try every unescaped `[`, not only those after the last link, so an image inside
+        # link text (`[![alt](img.png)](page.md)`) is found too.
+        pos = text.find("[")
+        while pos >= 0:
+            close = -1 if _escaped(text, pos) else _closing_bracket(text, pos)
+            m = INLINE_DEST_RE.match(text, close + 1) if close >= 0 else None
+            if m:
+                hits.append((pos, _link_target(m)))
+            pos = text.find("[", pos + 1)
+        found.extend(
+            (first + text.count("\n", 0, start), target) for start, target in sorted(hits) if target
+        )
     return found
 
 
@@ -271,7 +356,7 @@ def check_links(bundle: Path) -> tuple[list[str], LinkGraph]:
         for lineno, target in links_in(md):
             if is_external(target):
                 continue
-            path_part, _, anchor = target.partition("#")
+            path_part, _, anchor = (unquote(part) for part in target.partition("#"))
             dest = md if not path_part else (md.parent / path_part)
             dest_resolved = dest.resolve()
             where = f"{rel_md}:{lineno}"

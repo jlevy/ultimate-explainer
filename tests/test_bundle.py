@@ -206,3 +206,71 @@ def test_mixed_fences_do_not_hide_links(tmp_path: Path) -> None:
     )
     targets = [t for _, t in check_bundle.links_in(md)]
     assert targets == ["missing.md", "also-missing.md"]
+
+
+BROKEN_LINK_FORMS = {
+    "image": ("![Diagram](missing.png)", "missing.png"),
+    "reference-definition": ("[g]: missing.md", "missing.md"),
+    "single-quoted-title": ("[Guide](missing.md 'The guide')", "missing.md"),
+    "wrapped-link-text": ("[A guide whose text\nwraps across lines](missing.md)", "missing.md"),
+    "angle-destination": ("[Guide](<missing guide.md>)", "missing guide.md"),
+}
+
+
+@pytest.mark.parametrize(
+    ("markdown", "target"), list(BROKEN_LINK_FORMS.values()), ids=list(BROKEN_LINK_FORMS)
+)
+def test_reports_each_form_of_broken_link(copied_bundle: Path, markdown: str, target: str) -> None:
+    ref = copied_bundle / "references" / "prepare-sources.md"
+    text = ref.read_text(encoding="utf-8") + "\n"
+    ref.write_text(text + markdown + "\n", encoding="utf-8")
+    lineno = text.count("\n") + 1
+    assert (
+        f"links: references/prepare-sources.md:{lineno} link {target!r} points to a missing file"
+        in errors(copied_bundle)
+    )
+
+
+def test_code_hides_every_link_form(tmp_path: Path) -> None:
+    md = tmp_path / "doc.md"
+    md.write_text(
+        "~~~markdown\n![d](gone.png)\n[g]: gone.md\n```\n[x](<gone.md> 'T')\n```\n~~~\n\n"
+        "Inline `![d](gone.png)` and ``[x](<gone.md>)`` and `[wrapped\ntext](gone.md)`.\n\n"
+        "[text cut by a fence\n```\nfenced\n```\nends here](gone.md)\n\n"
+        "[^1]: A footnote, not a link definition.\n\n"
+        "[kept](kept.md)\n",
+        encoding="utf-8",
+    )
+    assert check_bundle.links_in(md) == [(20, "kept.md")]
+
+
+def test_finds_nested_and_parenthesized_links(tmp_path: Path) -> None:
+    md = tmp_path / "doc.md"
+    md.write_text(
+        '[![Badge](badge.svg)](page.md) and [text with [brackets]](a_(b).md "T")\n'
+        "[spaced](<a b.md#x> (paren title)) [a [b [c]] d](deep\\_name.md)\n"
+        "\\[escaped](not-a-link.md) \\\\[after a literal backslash](real.md)\n"
+        "  [def]:\n  <def.md>\n  'title'\n",
+        encoding="utf-8",
+    )
+    assert check_bundle.links_in(md) == [
+        (1, "page.md"),
+        (1, "badge.svg"),
+        (1, "a_(b).md"),
+        (2, "a b.md#x"),
+        (2, "deep_name.md"),
+        (3, "real.md"),
+        (4, "def.md"),
+    ]
+
+
+def test_accepts_percent_encoded_link_to_existing_file(copied_bundle: Path) -> None:
+    refs = copied_bundle / "references"
+    (refs / "with space.md").write_text("# With Space\n", encoding="utf-8")
+    prep = refs / "prepare-sources.md"
+    prep.write_text(
+        prep.read_text(encoding="utf-8") + "\n[a](with%20space.md) [b](<with space.md>)\n",
+        encoding="utf-8",
+    )
+    found = errors(copied_bundle)
+    assert not [e for e in found if e.startswith(("links: ", "reachability: "))]
