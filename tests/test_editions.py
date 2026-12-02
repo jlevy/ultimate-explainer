@@ -619,6 +619,75 @@ def test_a_first_landing_that_misses_is_a_warning(
     ], printed
 
 
+def seed(out: Path, name: str, *edits: tuple[str, str]) -> None:
+    """Apply each (old, new) replacement once to the page `name` in `out`."""
+    page = out / name
+    html = page.read_text(encoding="utf-8")
+    for old, new in edits:
+        assert old in html, f"{name} has no {old!r} to replace"
+        html = html.replace(old, new, 1)
+    page.write_text(html, encoding="utf-8")
+
+
+# Hides the view tabs from the start and shows them again 800 ms after the load event.
+TABS_SHOWN_LATE = """<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const tabs = document.querySelector(".edition-tabs");
+  tabs.style.display = "none";
+  addEventListener("load", () => setTimeout(() => { tabs.style.display = ""; }, 800));
+});
+</script></head>"""
+
+
+@needs_chromium
+def test_browser_judges_each_page_soon_after_its_load(
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
+) -> None:
+    """Loading pages ahead let a page wait up to 2 s before it was judged, so tabs hidden
+    until 800 ms after load went unreported (review A1). A page is judged about 500 ms
+    after its load, as when each page was loaded and judged alone."""
+    out = copy(built, tmp_path)
+    seed(out, "glossary.html", ("</head>", TABS_SHOWN_LATE))
+    # The explainer's pages load first, so the glossary's are judged mid-pipeline.
+    res = check_browser(check.load_config(cfg_path()), out, views=["explainer", "glossary"])
+    assert res.errors == [
+        f"glossary.html {width}px {scheme}: view tabs are not fully visible"
+        for width in (360, 1280)
+        for scheme in ("light", "dark")
+    ]
+
+
+@needs_chromium
+def test_browser_lists_the_settings_of_a_failed_request_in_matrix_order(
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
+) -> None:
+    """The settings that made a failed request are listed in matrix order, whatever order
+    the requests arrived in (review A2): here the no-script page asks first."""
+    out = copy(built, tmp_path)
+    late_fetch = (
+        '<script>addEventListener("load", () => setTimeout(() => fetch("/late.svg"), 300));'
+        "</script></head>"
+    )
+    seed(
+        out,
+        "glossary.html",
+        ("</head>", late_fetch),
+        ("</article>", '<noscript><img src="/late.svg" alt=""></noscript></article>'),
+    )
+    cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
+    res = check_browser(cfg, out, views=["glossary"], **ONE_SETTING)
+    assert (
+        "browser: request outside the base path: /late.svg"
+        " (requested by glossary.html at 360px light, 360px light no-script)"
+    ) in res.errors, res.errors
+
+
 @pytest.fixture(scope="module")
 def long_view(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     """A one-view edition long enough that its last heading sits far below the viewport."""
