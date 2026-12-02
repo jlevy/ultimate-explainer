@@ -687,6 +687,22 @@ def select_views(cfg: dict[str, Any], ids: Collection[str] | None) -> list[dict[
     return [v for v in views if v["id"] in ids]
 
 
+def check_settings(widths: Sequence[int], schemes: Sequence[str]) -> None:
+    """Refuse widths that are not whole pixels above 0 and schemes outside SCHEMES."""
+    if not widths:
+        raise ValueError("check_browser needs at least one width")
+    for width in widths:
+        if type(width) is not int or width <= 0:
+            raise ValueError(f"width {width!r} is not a whole number of pixels above 0")
+    if not schemes:
+        raise ValueError("check_browser needs at least one color scheme")
+    for scheme in schemes:
+        if scheme not in SCHEMES:
+            raise ValueError(
+                f"unknown color scheme {scheme!r}; the schemes are {', '.join(SCHEMES)}"
+            )
+
+
 def check_browser(
     cfg: dict[str, Any],
     out: Path,
@@ -711,13 +727,14 @@ def check_browser(
     page's context only once no loaded page is waiting, so it never delays a judgment.
 
     `views` (view ids), `widths`, and `schemes` narrow the matrix for a caller that needs
-    one setting; the defaults, which the command line always uses, check all of it.
-    `browser` is a launched Playwright browser to run in, left open afterwards; without
-    one, Chromium (`chromium`, else Playwright's own) is launched for this call.
+    one setting; the defaults, which the command line always uses, check all of it. An
+    unknown view or scheme, or a width that is not whole pixels above 0, raises ValueError
+    before any page loads. `browser` is a launched Playwright browser to run in, left open
+    afterwards; without one, Chromium (`chromium`, else Playwright's own) is launched for
+    this call.
     """
     selected = select_views(cfg, views)
-    if not widths or not schemes:
-        raise ValueError("check_browser needs at least one width and one color scheme")
+    check_settings(widths, schemes)
     if browser is not None:
         return browse(cfg, out, browser, shots, selected, widths, schemes)
     from playwright.sync_api import sync_playwright

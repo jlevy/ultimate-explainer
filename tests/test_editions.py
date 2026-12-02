@@ -688,6 +688,31 @@ def test_browser_lists_the_settings_of_a_failed_request_in_matrix_order(
     ) in res.errors, res.errors
 
 
+@pytest.mark.parametrize(
+    ("narrowing", "problem"),
+    [
+        ({"views": ["appendix"]}, "no enabled view has the id appendix"),
+        ({"views": []}, "check_browser needs at least one view"),
+        ({"widths": []}, "check_browser needs at least one width"),
+        ({"widths": [0]}, "width 0 is not a whole number of pixels above 0"),
+        ({"widths": [-360]}, "width -360 is not a whole number of pixels above 0"),
+        ({"widths": [360.5]}, "width 360.5 is not a whole number of pixels above 0"),
+        ({"widths": [True]}, "width True is not a whole number of pixels above 0"),
+        ({"schemes": []}, "check_browser needs at least one color scheme"),
+        ({"schemes": ["no-preference"]}, "unknown color scheme 'no-preference'"),
+        ({"schemes": ["light", "sepia"]}, "unknown color scheme 'sepia'"),
+    ],
+)
+def test_browser_check_refuses_a_bad_narrowing_before_it_loads_a_page(
+    tmp_path: Path, narrowing: dict[str, Any], problem: str
+) -> None:
+    """A narrowing that names nothing the command line checks is refused up front
+    (review A3). The Chromium path does not exist, so a launch would fail otherwise."""
+    cfg = check.load_config(DEMO / "edition.yaml")
+    with pytest.raises(ValueError, match=re.escape(problem)):
+        check.check_browser(cfg, tmp_path, str(tmp_path / "no-chromium"), None, **narrowing)
+
+
 @pytest.fixture(scope="module")
 def long_view(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     """A one-view edition long enough that its last heading sits far below the viewport."""
