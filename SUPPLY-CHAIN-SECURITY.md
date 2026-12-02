@@ -41,6 +41,7 @@ Use the latest release, pin it exactly, and record the pin where it is used:
 | `flowmark-rs` | 0.4.0 | Markdown formatting (`make format`) |
 | `softschema` | 0.11.0 | Structural validation of the explainer’s record contracts (tests) |
 | `kpress` | 0.3.13 | Local web and PDF editions (`assets/editions/build.py` and tests) |
+| `get-tbd` | 0.12.1 (fallback 0.11.0) | Issue tracking and agent workflows; `tbd_version` in `.tbd/config.yml` is informational, and the session hooks install only the pinned fallback, with `npx --before` 14 days and `--ignore-scripts` |
 
 Third-party packages never inherit this exemption.
 An urgent third-party exception, such as a security fix, needs a dated record with the

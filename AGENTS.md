@@ -6,7 +6,7 @@ Everything else is maintainer tooling.
 Read the [README](README.md) for what the skill does and the
 [design](docs/ultimate-explainer-skill-design.md) for its architecture and boundaries.
 
-<!-- BEGIN TBD INTEGRATION format=f100 surface=agents-md -->
+<!-- BEGIN TBD INTEGRATION format=f101 surface=agents-md -->
 ## tbd
 
 This repository uses **tbd** for git-native issue tracking (beads), spec-driven
@@ -27,6 +27,12 @@ actions rather than telling them to run commands.
   `github-stacked-prs` is granted; otherwise propose separate PRs.
   A PR that is already stacked keeps its stack handling either way.
   Chained branch bases are not a formal stack.
+- When `pr-delivery` is `autonomous` and `github-editing` is granted, a request for a
+  change is also the request for its pull request: deliver it without asking, as a layer
+  on a GitHub-native stack when it builds on an unmerged PR and `github-stacked-prs` is
+  granted (or the user asked for a stack), and otherwise as a standalone PR. Merging
+  stays under `github-merge`. Without `github-editing`, ask before the first push; with
+  any other `pr-delivery` value, ask before opening a PR the user did not request.
 - Track all work as beads: `tbd create`, `tbd ready`, `tbd start`, `tbd close`, and
   `tbd sync`.
 - Before editing a bead, pull and re-read it, run `tbd start <id>`, then run `tbd sync`

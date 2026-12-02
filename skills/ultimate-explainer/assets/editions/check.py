@@ -60,11 +60,14 @@ import base64
 import functools
 import hashlib
 import json
+import math
 import mimetypes
 import re
 import sys
-from collections import Counter
-from collections.abc import Iterable
+import time
+from collections import Counter, deque
+from collections.abc import Callable, Collection, Iterable, Sequence
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from importlib import metadata
 from pathlib import Path
@@ -87,6 +90,7 @@ KPRESS_PIN = "0.3.13"
 # Where build.py writes KPress's browser assets.
 RENDERER = "_kpress"
 WIDTHS = (360, 1280)
+SCHEMES = ("light", "dark")
 PRIVATE_PDF_LINK = re.compile(r"^(file:|https?://(localhost|127\.0\.0\.1|[^/]*\.invalid)(/|:|$))")
 MD_URL = re.compile(r"\]\((https?://[^)\s]+)\)")
 MD_H2 = re.compile(r"(?m)^## (.+?)\s*#*\s*$")
@@ -558,7 +562,8 @@ TARGET_TOP = """(id) => {
 # How often, and for how long at most, to wait for a fragment's scrolling to stop.
 SETTLE_STEP_MS = 100
 SETTLE_LIMIT_MS = 10_000
-# Why the fragment target is not readable where the browser put it, or null.
+# Why the fragment target is not readable where the browser put it, or null. A covering
+# element is named as a selector (tag, id, classes), so the report says what covers it.
 TARGET_PROBLEM = """(id) => {
   const el = document.getElementById(id);
   if (!el) return 'is missing';
@@ -568,8 +573,10 @@ TARGET_PROBLEM = """(id) => {
     return `is out of view (top at ${Math.round(r.top)}px)`;
   const x = Math.min(Math.max(r.left + 4, 0), window.innerWidth - 1);
   const hit = document.elementFromPoint(x, r.top + r.height / 2);
+  const selector = (n) => n.tagName.toLowerCase() + (n.id ? `#${n.id}` : '')
+    + Array.from(n.classList, (c) => `.${c}`).join('');
   if (!hit || !(hit === el || el.contains(hit)))
-    return `is covered by ${hit ? hit.tagName.toLowerCase() : 'nothing'}`;
+    return `is covered by ${hit ? selector(hit) : 'nothing'}`;
   return null;
 }"""
 
@@ -613,121 +620,303 @@ def follow_deep_link(page: Any, url: str, target: str) -> tuple[str | None, str 
     return first, page.evaluate(TARGET_PROBLEM, target)
 
 
+# What a page shows once it has settled: horizontal overflow, whether the view tabs fit,
+# and how much article text a reader gets.
+PAGE_STATE = """() => {
+  const tabs = document.querySelector('.edition-tabs');
+  const rect = tabs ? tabs.getBoundingClientRect() : null;
+  const article = document.querySelector('article');
+  return {
+    overflow: document.scrollingElement.scrollWidth - window.innerWidth,
+    tabsVisible: !!rect && rect.width > 0 && rect.right <= window.innerWidth + 1,
+    text: article ? article.innerText.trim().length : 0,
+  };
+}"""
+# KPress's CSS transitions (up to 0.4 s; reduced motion shortens only those of elements
+# with a class) can be under way at the load event and change what PAGE_STATE reads: in
+# a quarter of the demo's settings the article text differs between load and 0.5 s
+# later. So each page is judged LOAD_SETTLE_MS after its load event: never sooner, and
+# no later than browse's scheduling allows (see check_browser).
+LOAD_SETTLE_MS = 500
+# At most this many loaded pages wait to be judged at once.
+PAGES_AHEAD = 4
+
+
+@dataclass
+class LoadedPage:
+    """One view loaded in one browser setting, and what judging it found."""
+
+    order: int  # the setting's position in the matrix
+    stem: str
+    width: int
+    scheme: str
+    scripts: bool
+    ctx: Any
+    page: Any
+    # Console errors and uncaught exceptions, recorded until the page is judged.
+    errors: list[str]
+    # time.monotonic() when the load event had fired.
+    loaded_at: float = 0.0
+    found: records.Result = field(default_factory=records.Result)
+
+    @property
+    def name(self) -> str:
+        return f"{self.stem}.html"
+
+    @property
+    def setting(self) -> str:
+        return f"{self.width}px {self.scheme}{'' if self.scripts else ' no-script'}"
+
+    def age_ms(self) -> float:
+        return (time.monotonic() - self.loaded_at) * 1000
+
+
+def select_views(cfg: dict[str, Any], ids: Collection[str] | None) -> list[dict[str, Any]]:
+    """The enabled views with these ids, in config order; every enabled view for None."""
+    views = enabled_views(cfg)
+    if ids is None:
+        return views
+    if not ids:
+        raise ValueError("check_browser needs at least one view")
+    unknown = sorted(set(ids) - {v["id"] for v in views})
+    if unknown:
+        raise ValueError(
+            f"no enabled view has the id {', '.join(unknown)};"
+            f" the enabled views are {', '.join(v['id'] for v in views)}"
+        )
+    return [v for v in views if v["id"] in ids]
+
+
+def check_settings(widths: Sequence[int], schemes: Sequence[str]) -> None:
+    """Refuse widths that are not whole pixels above 0 and schemes outside SCHEMES."""
+    if not widths:
+        raise ValueError("check_browser needs at least one width")
+    for width in widths:
+        if type(width) is not int or width <= 0:
+            raise ValueError(f"width {width!r} is not a whole number of pixels above 0")
+    if not schemes:
+        raise ValueError("check_browser needs at least one color scheme")
+    for scheme in schemes:
+        if scheme not in SCHEMES:
+            raise ValueError(
+                f"unknown color scheme {scheme!r}; the schemes are {', '.join(SCHEMES)}"
+            )
+
+
 def check_browser(
-    cfg: dict[str, Any], out: Path, chromium: str | None, shots: Path | None
+    cfg: dict[str, Any],
+    out: Path,
+    chromium: str | None,
+    shots: Path | None,
+    *,
+    browser: Any = None,
+    views: Collection[str] | None = None,
+    widths: Sequence[int] = WIDTHS,
+    schemes: Sequence[str] = SCHEMES,
 ) -> records.Result:
+    """Check each enabled view in Chromium at every width and theme, with and without
+    scripts (see the module docstring for what is checked).
+
+    Each view and setting is loaded in a fresh browser context, and the report lists what
+    each found in matrix order. A page is judged (its layout read, its console errors
+    taken) no sooner than LOAD_SETTLE_MS after its own load event. To save time, the next
+    page loads while earlier ones wait, but only while that load, estimated by the
+    previous one, would end before the oldest waiting page is due. So a page is judged
+    late only by as much as a load overran the one before it, plus the time spent judging
+    the pages ahead of it, such as taking screenshots. A deep link is followed in its
+    page's context only once no loaded page is waiting, so it never delays a judgment.
+
+    `views` (view ids), `widths`, and `schemes` narrow the matrix for a caller that needs
+    one setting; the defaults, which the command line always uses, check all of it. An
+    unknown view or scheme, or a width that is not whole pixels above 0, raises ValueError
+    before any page loads. `browser` is a launched Playwright browser to run in, left open
+    afterwards; without one, Chromium (`chromium`, else Playwright's own) is launched for
+    this call.
+    """
+    selected = select_views(cfg, views)
+    check_settings(widths, schemes)
+    if browser is not None:
+        return browse(cfg, out, browser, shots, selected, widths, schemes)
     from playwright.sync_api import sync_playwright
 
+    with sync_playwright() as pw:
+        launched = (
+            pw.chromium.launch(executable_path=chromium) if chromium else pw.chromium.launch()
+        )
+        try:
+            return browse(cfg, out, launched, shots, selected, widths, schemes)
+        finally:
+            launched.close()
+
+
+def browse(
+    cfg: dict[str, Any],
+    out: Path,
+    browser: Any,
+    shots: Path | None,
+    views: list[dict[str, Any]],
+    widths: Sequence[int],
+    schemes: Sequence[str],
+) -> records.Result:
+    """Run check_browser's checks in `browser`, scheduled as check_browser describes."""
     res = records.Result()
     base = "/" + str(cfg.get("base_path", "/")).strip("/") + "/"
     base = "/" if base == "//" else base
     root = out.resolve()
-    failures: list[str] = []
+    # Each failed request, keyed by what failed and the page that asked for it, with
+    # the settings in which that page asked, by their position in the matrix.
+    failed: dict[tuple[str, str], dict[int, str]] = {}
 
-    def serve(route: Any) -> None:
-        url = urlsplit(route.request.url)
-        path = unquote(url.path)
-        if f"{url.scheme}://{url.netloc}" != ORIGIN:
-            failures.append(f"external request {route.request.url}")
-            route.abort()
-            return
-        if not path.startswith(base):
-            failures.append(f"request outside the base path: {path}")
-            route.fulfill(status=404)
-            return
-        target = (root / path[len(base) :]).resolve()
-        if not target.is_relative_to(root) or not target.is_file():
-            failures.append(f"missing file: {path}")
-            route.fulfill(status=404)
-            return
-        route.fulfill(
-            path=target, content_type=mimetypes.guess_type(target)[0] or "application/octet-stream"
+    def serving(p: LoadedPage) -> Callable[[Any], None]:
+        def fail(failure: str) -> None:
+            failed.setdefault((failure, p.name), {})[p.order] = p.setting
+
+        def serve(route: Any) -> None:
+            url = urlsplit(route.request.url)
+            path = unquote(url.path)
+            if f"{url.scheme}://{url.netloc}" != ORIGIN:
+                fail(f"external request {route.request.url}")
+                route.abort()
+                return
+            if not path.startswith(base):
+                fail(f"request outside the base path: {path}")
+                route.fulfill(status=404)
+                return
+            target = (root / path[len(base) :]).resolve()
+            if not target.is_relative_to(root) or not target.is_file():
+                fail(f"missing file: {path}")
+                route.fulfill(status=404)
+                return
+            route.fulfill(
+                path=target,
+                content_type=mimetypes.guess_type(target)[0] or "application/octet-stream",
+            )
+
+        return serve
+
+    def load(order: int, stem: str, width: int, scheme: str, scripts: bool) -> LoadedPage:
+        # Reduced motion lands a fragment at once instead of after a smooth scroll, as
+        # readers who ask for it see the page.
+        ctx = browser.new_context(
+            viewport={"width": width, "height": 900},
+            color_scheme=scheme,
+            java_script_enabled=scripts,
+            reduced_motion="reduce",
         )
-
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=chromium) if chromium else pw.chromium.launch()
         try:
-            for v in enabled_views(cfg):
-                name = f"{v['stem']}.html"
-                for width in WIDTHS:
-                    for scheme in ("light", "dark"):
-                        for scripts in (True, False):
-                            # Reduced motion lands a fragment at once instead of after
-                            # a smooth scroll, as readers who ask for it see the page.
-                            ctx = browser.new_context(
-                                viewport={"width": width, "height": 900},
-                                color_scheme=scheme,
-                                java_script_enabled=scripts,
-                                reduced_motion="reduce",
-                            )
-                            page = ctx.new_page()
-                            errors: list[str] = []
-                            # Record console errors (not warnings or logs) and uncaught
-                            # exceptions. The `errs=errors` default binds this iteration's
-                            # list when the listener is made; a closure would look up
-                            # `errors` when an event fires, after the loop may have moved
-                            # on to the next context's list (ruff B023).
-                            page.on(
-                                "console",
-                                lambda m, errs=errors: (
-                                    errs.append(m.text) if m.type == "error" else None
-                                ),
-                            )
-                            page.on("pageerror", lambda e, errs=errors: errs.append(str(e)))
-                            page.route("**/*", serve)
-                            label = f"{name} {width}px {scheme}{'' if scripts else ' no-script'}"
-                            page.goto(f"{ORIGIN}{base}{name}", wait_until="load")
-                            # Let KPress finish its 0.3s drawer transition on narrow viewports.
-                            page.wait_for_timeout(500)
-                            state = page.evaluate(
-                                """() => {
-                                  const tabs = document.querySelector('.edition-tabs');
-                                  const rect = tabs ? tabs.getBoundingClientRect() : null;
-                                  const article = document.querySelector('article');
-                                  return {
-                                    overflow: document.scrollingElement.scrollWidth - window.innerWidth,
-                                    tabsVisible: !!rect && rect.width > 0 && rect.right <= window.innerWidth + 1,
-                                    text: article ? article.innerText.trim().length : 0,
-                                  };
-                                }"""
-                            )
-                            if state["overflow"] > 1:
-                                res.error(f"{label}: horizontal overflow of {state['overflow']}px")
-                            if not state["tabsVisible"]:
-                                res.error(f"{label}: view tabs are not fully visible")
-                            if state["text"] < 20:
-                                res.error(f"{label}: article text is not readable")
-                            for e in errors:
-                                res.error(f"{label}: console error {e}")
-                            if shots is not None and scripts:
-                                shots.mkdir(parents=True, exist_ok=True)
-                                page.screenshot(path=shots / f"{v['stem']}-{width}-{scheme}.png")
-                            # Deep links must work without scripts: open a fresh page at the
-                            # last heading and check the browser scrolled it into view.
-                            if (
-                                not scripts
-                                and scheme == "light"
-                                and (target := page.evaluate(LAST_HEADING))
-                            ):
-                                deep = ctx.new_page()
-                                deep.route("**/*", serve)
-                                first, problem = follow_deep_link(
-                                    deep, f"{ORIGIN}{base}{name}", target
-                                )
-                                where = f"{name}#{target} {width}px no-script"
-                                if problem:
-                                    res.error(f"{where}: the target {problem}")
-                                elif first:
-                                    # Keep a cold-load miss visible though the retry landed.
-                                    res.warnings.append(
-                                        f"{where}: the first landing {first}; the target"
-                                        " landed when the link was followed again"
-                                    )
-                            ctx.close()
+            page = ctx.new_page()
+            loaded = LoadedPage(order, stem, width, scheme, scripts, ctx, page, [])
+            # Record console errors (not warnings or logs) and uncaught exceptions.
+            errors = loaded.errors
+            page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.route("**/*", serving(loaded))
+            page.goto(f"{ORIGIN}{base}{loaded.name}", wait_until="load")
+        except BaseException:
+            ctx.close()
+            raise
+        loaded.loaded_at = time.monotonic()
+        return loaded
+
+    def judge(p: LoadedPage) -> str | None:
+        """Read the page once LOAD_SETTLE_MS have passed since its load event. Return the
+        last heading when a deep link to it is to be followed, keeping the context open
+        for that; otherwise close the context."""
+        target: str | None = None
+        try:
+            # Whole milliseconds, rounded up, until the floor has passed by this clock.
+            while (short_ms := LOAD_SETTLE_MS - p.age_ms()) > 0:
+                p.page.wait_for_timeout(math.ceil(short_ms))
+            label = f"{p.name} {p.setting}"
+            state = p.page.evaluate(PAGE_STATE)
+            if state["overflow"] > 1:
+                p.found.error(f"{label}: horizontal overflow of {state['overflow']}px")
+            if not state["tabsVisible"]:
+                p.found.error(f"{label}: view tabs are not fully visible")
+            if state["text"] < 20:
+                p.found.error(f"{label}: article text is not readable")
+            for e in p.errors:
+                p.found.error(f"{label}: console error {e}")
+            if shots is not None and p.scripts:
+                shots.mkdir(parents=True, exist_ok=True)
+                p.page.screenshot(path=shots / f"{p.stem}-{p.width}-{p.scheme}.png")
+            # Deep links must work without scripts; see follow.
+            if not p.scripts and p.scheme == "light":
+                target = p.page.evaluate(LAST_HEADING) or None
+            return target
         finally:
-            browser.close()
-    for f in sorted(set(failures)):
-        res.error(f"browser: {f}")
+            if target is None:
+                p.ctx.close()
+
+    def follow(p: LoadedPage, target: str) -> None:
+        """Open a fresh page at the last heading, beside the judged page in its context,
+        and check the browser scrolled the heading into view."""
+        try:
+            deep = p.ctx.new_page()
+            deep.route("**/*", serving(p))
+            first, problem = follow_deep_link(deep, f"{ORIGIN}{base}{p.name}", target)
+            where = f"{p.name}#{target} {p.setting}"
+            if problem:
+                p.found.error(f"{where}: the target {problem}")
+            elif first:
+                # Keep a cold-load miss visible though the retry landed.
+                p.found.warnings.append(
+                    f"{where}: the first landing {first}; the target"
+                    " landed when the link was followed again"
+                )
+        finally:
+            p.ctx.close()
+
+    matrix = [
+        (v["stem"], width, scheme, scripts)
+        for v in views
+        for width in widths
+        for scheme in schemes
+        for scripts in (True, False)
+    ]
+    pages: list[LoadedPage] = []
+    waiting: deque[LoadedPage] = deque()  # loaded, not yet judged
+    linked: deque[tuple[LoadedPage, str]] = deque()  # judged, with a deep link to follow
+
+    def judge_next() -> None:
+        p = waiting.popleft()
+        if target := judge(p):
+            linked.append((p, target))
+
+    load_ms = 0.0  # how long the last load took
+    try:
+        for order, setting in enumerate(matrix):
+            # Before loading another page, judge each waiting page that would be due
+            # before that load ends, and every waiting page before a deep link is
+            # followed, so that no page is judged late.
+            while waiting and (
+                linked
+                or len(waiting) >= PAGES_AHEAD
+                or waiting[0].age_ms() + load_ms >= LOAD_SETTLE_MS
+            ):
+                judge_next()
+            while linked:
+                follow(*linked.popleft())
+            started = time.monotonic()
+            p = load(order, *setting)
+            load_ms = (p.loaded_at - started) * 1000
+            pages.append(p)
+            waiting.append(p)
+        while waiting:
+            judge_next()
+        while linked:
+            follow(*linked.popleft())
+    finally:
+        for p in waiting:
+            p.ctx.close()
+        for p, _ in linked:
+            p.ctx.close()
+    for p in pages:
+        res.errors.extend(p.found.errors)
+        res.warnings.extend(p.found.warnings)
+    for (failure, name), settings in sorted(failed.items()):
+        listed = ", ".join(settings[order] for order in sorted(settings))
+        res.error(f"browser: {failure} (requested by {name} at {listed})")
     return res
 
 
