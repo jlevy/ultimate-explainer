@@ -5,7 +5,7 @@ title: "Layer 4: clean Codex and Claude Code installs, both pilots, acceptance m
 kind: feature
 status: in_progress
 priority: 2
-version: 14
+version: 15
 delegate: claude-code@vm
 labels: []
 dependencies: []
@@ -21,10 +21,11 @@ child_order_hints:
   - is-01m8tr2sgsxn8trxpwvgte1dcd
   - is-01m8tr2sv4dqn57xkhwp7141rb
   - is-01m8tr2t5yzrbwjwtc1ssdncfk
+  - is-01m8tr90b5dx7dey4q14mq25h0
 hold: null
 hold_until: null
 created_at: 2026-12-02T02:07:05.958Z
-updated_at: 2026-12-02T06:48:25.878Z
+updated_at: 2026-12-02T06:50:06.053Z
 started_at: 2026-12-02T06:36:54.989Z
 ---
 Install the exact commit into clean Codex and Claude Code projects outside the checkout; discover and invoke; narrow recipe without KPress; nearby request routed to a smaller skill. Pilot 1: complete Paper 1 rebuild. Pilot 2: PDF-first methods/engineering explainer from another domain. Record sources, commands, checks, limits, edition IDs, tested pins. Complete the plan's acceptance matrix. Prepare v0.1.0 notes; tag only with authorization.
