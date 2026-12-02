@@ -207,6 +207,21 @@ def test_broken_anchor_is_reported(built: Path, tmp_path: Path) -> None:
     )
 
 
+def test_repeated_id_is_reported(built: Path, tmp_path: Path) -> None:
+    out = copy(built, tmp_path)
+    page = out / "glossary.html"
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(
+            '<h3 id="stable-sort">', '<p><a id="stable-sort"></a></p><h3 id="stable-sort">'
+        ),
+        encoding="utf-8",
+    )
+    assert any(
+        "glossary.html: id 'stable-sort' appears 2 times" in e
+        for e in static_errors(DEMO / "edition.yaml", out)
+    )
+
+
 def test_root_absolute_url_is_reported(built: Path, tmp_path: Path) -> None:
     out = copy(built, tmp_path)
     page = out / "glossary.html"

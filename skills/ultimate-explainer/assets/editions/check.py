@@ -15,12 +15,12 @@ Check a built edition before promotion.
     uv run check.py edition.yaml out/staging --work work/ --browser --promote out/edition
 
 Static checks: every enabled view has HTML and Markdown, tabs mark exactly the current
-view, relative links and fragments resolve, no root-absolute URLs break a project base
-path, a disabled FAQ leaves no page, tab, Markdown, or data file, `noindex` is present
-when configured, build digests match, PDFs have pages, an outline, and a link
-annotation for every external URL in their Markdown, and no PDF link points at a
-private origin or local file. With `--work`, the private-data scan from
-`../scripts/records.py` runs too.
+view, no page repeats an id, relative links and fragments resolve, no root-absolute
+URLs break a project base path, a disabled FAQ leaves no page, tab, Markdown, or data
+file, `noindex` is present when configured, build digests match, PDFs have pages, an
+outline, and a link annotation for every external URL in their Markdown, and no PDF
+link points at a private origin or local file. With `--work`, the private-data scan
+from `../scripts/records.py` runs too.
 
 Browser checks (`--browser`) serve the bundle under `base_path` without a server and
 check each view at phone and wide widths in light and dark themes, with and without
@@ -41,6 +41,7 @@ import json
 import mimetypes
 import re
 import sys
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, override
@@ -69,6 +70,7 @@ class Page(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.ids: set[str] = set()
+        self.id_counts: Counter[str] = Counter()
         self.refs: list[str] = []
         self.tabs: list[tuple[str, bool]] = []
         self.formats: list[str] = []
@@ -80,6 +82,7 @@ class Page(HTMLParser):
         a = {k: v or "" for k, v in attrs}
         if "id" in a:
             self.ids.add(a["id"])
+            self.id_counts[a["id"]] += 1
         if tag == "a" and "name" in a:
             self.ids.add(a["name"])
         if tag == "nav" and "edition-tabs" in a.get("class", ""):
@@ -161,6 +164,11 @@ def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
             res.error(f"{name}: missing robots noindex")
 
     for name, page in parsed.items():
+        for repeated, count in sorted(page.id_counts.items()):
+            if count > 1:
+                res.error(
+                    f"{name}: id {repeated!r} appears {count} times; fragments may land on either"
+                )
         base = (out / name).parent
         for ref in page.refs:
             if re.match(r"^[a-z][a-z0-9+.-]*:", ref) or ref.startswith("//"):
