@@ -27,6 +27,7 @@ import re
 import shutil
 import sys
 from dataclasses import dataclass, replace
+from html import escape, unescape
 from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
@@ -37,7 +38,9 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from kpress.format import (
     DocumentInput,
     DocumentTree,
+    Heading,
     RenderOptions,
+    TocEntry,
     materialize_package_assets,
     render_page,
 )
@@ -81,6 +84,7 @@ class View:
     kind: str
     markdown_text: str
     pdf: bool
+    generated: bool = False
 
     @property
     def html(self) -> str:
@@ -131,6 +135,16 @@ def cite(src: dict[str, Any], sources: dict[str, dict[str, Any]]) -> str:
     return f"[{label}]({url})" if url else label
 
 
+def anchored_heading(record_id: str, text: str) -> str:
+    """One h3 whose id is the record's ID, so a deep link to the record resolves.
+
+    A Markdown heading would also get KPress 0.3.13's slug id, so a separate anchor
+    beside it repeats the id whenever the slug equals the record ID. Raw HTML headings
+    skip the slugger; `toc_from_headings` puts them back in the table of contents.
+    """
+    return f'<h3 id="{escape(record_id)}">{escape(" ".join(text.split()))}</h3>'
+
+
 def glossary_markdown(records: Path, sources: dict[str, dict[str, Any]], title: str) -> str:
     gloss = payload(records)
     groups = gloss.get("groups") or {}
@@ -149,7 +163,7 @@ def glossary_markdown(records: Path, sources: dict[str, dict[str, Any]], title: 
         if heading:
             lines += [f"## {heading}", ""]
         for term in sorted(group_terms, key=lambda t: str(t["label"]).casefold()):
-            lines += [f'<a id="{term["id"]}"></a>', "", f"### {term['label']}", ""]
+            lines += [anchored_heading(str(term["id"]), str(term["label"])), ""]
             lines += [" ".join(str(term["definition"]).split()), ""]
             for field in ("notation", "detail", "example"):
                 if term.get(field):
@@ -174,7 +188,7 @@ def faq_markdown(
     for key in keys:
         lines += [f"## {groups.get(key, key)}", ""]
         for e in (e for e in entries if e["group"] == key):
-            lines += [f'<a id="{e["id"]}"></a>', "", f"### {e['question']}", ""]
+            lines += [anchored_heading(str(e["id"]), str(e["question"])), ""]
             answer = " ".join(str(e["answer"]).split())
             if e["status"] != "answered":
                 answer = f"**{STATUS_LABELS[e['status']]}.** {answer} {' '.join(str(e['outstanding']).split())}"
@@ -207,6 +221,7 @@ def load_views(cfg: dict[str, Any]) -> list[View]:
         if kind == "faq" and not faq_enabled:
             continue
         stem = stems[v["id"]]
+        generated = kind in {"glossary", "faq"} and bool(v.get("from_records"))
         if kind == "glossary" and v.get("from_records"):
             if records_dir is None:
                 raise BuildError("glossary from_records needs `records`")
@@ -217,7 +232,7 @@ def load_views(cfg: dict[str, Any]) -> list[View]:
             text = faq_markdown(records_dir / "faq.yaml", sources, v["label"], stems)
         else:
             text = (root / v["source"]).read_text(encoding="utf-8")
-        views.append(View(v["id"], v["label"], stem, kind, text, bool(v.get("pdf"))))
+        views.append(View(v["id"], v["label"], stem, kind, text, bool(v.get("pdf")), generated))
     if views[0].stem != cfg["slug"]:
         raise BuildError(f"the first view's file stem must be the slug {cfg['slug']!r}")
     return views
@@ -250,6 +265,39 @@ def link_rewriter(stems: set[str], disabled: set[str]):
     return rewrite
 
 
+HTML_HEADING = re.compile(r'<h([1-6])\b[^>]*?\bid="([^"]*)"[^>]*>(.*?)</h\1>', re.S)
+
+
+def toc_from_headings(tree: DocumentTree) -> DocumentTree:
+    """Rebuild the headings and TOC from every heading with an id in the page.
+
+    KPress builds its TOC from Markdown headings only, before this transform runs, so a
+    page whose headings are raw HTML must rebuild it. Nesting follows KPress: a lone
+    leading h1 is the title and is left out, and each entry sits one level under the
+    nearest preceding shallower heading.
+    """
+    headings = [
+        Heading(
+            level=int(level),
+            title=" ".join(unescape(re.sub(r"<[^>]+>", "", text)).split()),
+            id=unescape(hid),
+        )
+        for level, hid, text in HTML_HEADING.findall(tree.html)
+    ]
+    listed = headings
+    if headings and headings[0].level == 1 and sum(h.level == 1 for h in headings) == 1:
+        listed = headings[1:]
+    toc: list[TocEntry] = []
+    open_sections: list[tuple[int, int]] = []
+    for h in listed:
+        while open_sections and open_sections[-1][0] >= h.level:
+            open_sections.pop()
+        depth = open_sections[-1][1] + 1 if open_sections else 1
+        open_sections.append((h.level, depth))
+        toc.append(TocEntry(level=depth, title=h.title, href=f"#{h.id}"))
+    return replace(tree, headings=headings, toc=toc)
+
+
 def render_views(cfg: dict[str, Any], views: list[View], out: Path) -> None:
     out.mkdir(parents=True, exist_ok=False)
     stems = {v.stem for v in views}
@@ -272,6 +320,10 @@ def render_views(cfg: dict[str, Any], views: list[View], out: Path) -> None:
     )
     assets = None
     rewrite = link_rewriter(stems, all_stems - stems)
+
+    def rewrite_with_toc(tree: DocumentTree) -> DocumentTree:
+        return toc_from_headings(rewrite(tree))
+
     for view in views:
         body, frontmatter = strip_frontmatter(view.markdown_text)
         header = _jinja.get_template("header.html").render(
@@ -304,7 +356,7 @@ def render_views(cfg: dict[str, Any], views: list[View], out: Path) -> None:
                 header_html=header,
                 footer_html=footer,
                 head_extra_html=head,
-                transform_tree=rewrite,
+                transform_tree=rewrite_with_toc if view.generated else rewrite,
             ),
         )
         if page.diagnostics:

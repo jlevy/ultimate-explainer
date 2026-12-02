@@ -9,6 +9,7 @@ Playwright Chromium and skip when neither is available.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 from collections.abc import Callable
@@ -118,10 +119,23 @@ def test_private_register_does_not_leak(built: Path) -> None:
 def test_generated_glossary_and_faq_keep_stable_anchors(built: Path) -> None:
     glossary = (built / "glossary.html").read_text(encoding="utf-8")
     faq = (built / "faq.html").read_text(encoding="utf-8")
-    assert '<a id="stable-sort">' in glossary and '<a id="sort-key">' in glossary
-    assert '<a id="faq-ties">' in faq
+    # Each term and question heading carries its record ID, so deep links such as
+    # glossary.md#stable-sort and faq.md#faq-ties keep resolving.
+    assert '<h3 id="stable-sort">stable sort</h3>' in glossary
+    assert '<h3 id="sort-key">sort key</h3>' in glossary
+    assert '<h3 id="faq-ties">Will records with equal keys' in faq
     assert "<strong>Incomplete.</strong>" in faq
     assert "<strong>stable sort (or order-preserving sort)</strong>" in glossary
+    # The headings still reach the table of contents.
+    assert '<a class="toc-link" href="#stable-sort">stable sort</a>' in glossary
+    assert '<a class="toc-link" href="#faq-ties">' in faq
+
+
+def test_generated_views_have_unique_ids(built: Path) -> None:
+    for name in ("glossary.html", "faq.html"):
+        ids = re.findall(r'\sid="([^"]*)"', (built / name).read_text(encoding="utf-8"))
+        repeated = sorted({i for i in ids if ids.count(i) > 1})
+        assert repeated == [], f"{name} repeats ids {repeated}"
 
 
 def test_same_definition_in_glossary_markdown_and_records(built: Path) -> None:
