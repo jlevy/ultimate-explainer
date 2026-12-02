@@ -168,10 +168,26 @@ installed browser. [`editions/check.py`](editions/check.py) checks tabs, links a
 anchors, root-absolute URLs that would break a project base path, FAQ opt-out,
 `noindex`, digests, PDF outline and link annotations, and private data.
 With `--browser` it serves the bundle under `base_path` and checks phone and wide
-layouts in both themes, with and without scripts.
+layouts in both themes, with and without scripts, with reduced motion; a no-script deep
+link to each view’s last heading must land, once scrolling stops, with the heading
+displayed, in view, and uncovered.
 
-The private-data scan always runs: against `--work` if given, else the config’s
-`records` directory, else for the `--sentinel` strings alone.
+The private-data scan always runs, against the run’s register in `--work` if given, else
+in the config’s `records` directory, and for the `--sentinel` strings.
+The config’s `records` directory holds the public records, whose IDs, revisions, and
+text the register may name or quote; a register there is scanned too, so with `--work`
+naming another register, both are scanned.
+When the records live in a public repository, keep the register outside it and pass it
+with `--work`:
+
+```bash
+uv run editions/check.py edition.yaml out/staging --work private/ --browser --promote out/edition
+```
+
+With `--promote`, a missing register is an error unless `--no-register` declares that
+the run keeps none, and promotion scans again right before the copy.
+Without `--promote`, a missing register is a warning, and the command exits 3 when
+nothing failed but something was not run.
 KPress’s fonts under `_kpress/` cannot be read as text, so such a file is exempt only
 when its bytes match a file the installed KPress ships and that KPress is the release
 `build.json` records.
