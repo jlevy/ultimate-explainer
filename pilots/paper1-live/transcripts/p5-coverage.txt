@@ -1,0 +1,39 @@
+
+### 2026-12-02T07:48:10Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <pilot>/tools/p5_coverage.py <pilot>/thinking/explorations/homotopical-encryption/work 2> >(grep -v UV_NATIVE_TLS >&2)
+p1fs-claim-sign-law-equal: lean/replay evidence ['p1fs-src-lean-signsampler']
+    p1fs-xw-01: source-passage -> lean-declaration partially-formalizes explicit partial source-inspected
+    p1fs-xw-17: lean-declaration -> lean-declaration proof-depends-on explicit full source-inspected
+p1fs-claim-mask-uniform-bounded: lean/replay evidence ['p1fs-src-replay-data', 'p1fs-src-replay-script']
+    p1fs-xw-09: prose-claim -> data tests explicit partial checked
+    p1fs-xw-10: prose-claim -> lean-declaration formalizes inferred full source-inspected
+p1fs-claim-key-shared-per-bit: lean/replay evidence none
+p1fs-claim-otp-reading: lean/replay evidence none
+    p1fs-xw-02: source-passage -> lean-declaration partially-formalizes inferred partial source-inspected
+p1fs-claim-guess-2-n: lean/replay evidence ['p1fs-src-lean-signprivacy']
+    p1fs-xw-03: source-passage -> lean-declaration formalizes inferred full source-inspected
+    p1fs-xw-04: source-passage -> lean-declaration partially-formalizes explicit partial source-inspected
+    p1fs-xw-12: lean-module -> lean-module imports explicit full source-inspected
+    p1fs-xw-13: lean-declaration -> lean-declaration proof-depends-on explicit full source-inspected
+    p1fs-xw-14: lean-declaration -> lean-declaration proof-depends-on explicit full source-inspected
+    p1fs-xw-15: lean-declaration -> lean-declaration proof-depends-on explicit full source-inspected
+    p1fs-xw-16: lean-declaration -> lean-declaration proof-depends-on explicit full source-inspected
+p1fs-claim-biased-prior-guess: lean/replay evidence none
+p1fs-claim-scalar-7-9: lean/replay evidence ['p1fs-src-lean-recovery', 'p1fs-src-pilot-predictor-check']
+    p1fs-xw-07: source-passage -> lean-declaration partially-formalizes explicit partial source-inspected
+    p1fs-xw-08: source-passage -> experiment reproduces inferred partial checked
+p1fs-claim-scalar-optimum-21: lean/replay evidence ['p1fs-src-replay-data', 'p1fs-src-replay-script']
+    p1fs-xw-05: prose-claim -> data reproduces explicit partial checked
+p1fs-claim-scalar-posterior-1-1: lean/replay evidence ['p1fs-src-replay-data', 'p1fs-src-replay-script']
+    p1fs-xw-06: prose-claim -> data reproduces inferred full checked
+p1fs-claim-public-openings: lean/replay evidence none
+    p1fs-xw-11: source-passage -> lean-declaration partially-formalizes inferred partial source-inspected
+p1fs-claim-fresh-target-opening: lean/replay evidence none
+links 17; claims needing a counterpart without one: 0; links naming unknown claims: []
+  relation formalizes: 2
+  relation imports: 1
+  relation partially-formalizes: 5
+  relation proof-depends-on: 5
+  relation reproduces: 3
+  relation tests: 1
+[exit 0]

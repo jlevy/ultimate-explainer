@@ -1,0 +1,22 @@
+
+### 2026-12-02T07:24:54Z  cwd=<pilot>
+$ echo 'Probe: seed bold in detail plus an HTML <b> into the kernel-and-image entry, which carries an exception:'; grep -n -B2 -A2 'seeded' <pilot>/thinking/attic/he/check/probe-exception/glossary.yaml; cd <pilot>/thinking/attic/he/check/probe-exception && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check . 2> >(grep -v UV_NATIVE_TLS >&2); echo "records.py exit $?"; echo '--- same seeded defect in a term without an exception (sign-mask detail):'; python3 -I -c "
+p='glossary.yaml'; t=open(p,encoding='utf-8').read()
+t=t.replace('**these** constructions <b>seeded</b>','these constructions')
+old='With parameters fixed the ciphertext'
+assert t.count(old)==1
+t=t.replace(old,'With **parameters** fixed the ciphertext')
+open(p,'w',encoding='utf-8').write(t)"; <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check . 2> >(grep -v UV_NATIVE_TLS >&2); echo "records.py exit $?"
+Probe: seed bold in detail plus an HTML <b> into the kernel-and-image entry, which carries an exception:
+144-      group: geometry
+145-      detail: >-
+146:        The relation $\ker T^*=(\operatorname{im}T)^\perp$ connects **these** constructions <b>seeded</b>.
+147-      related:
+148-        - adjoint
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+records.py exit 0
+--- same seeded defect in a term without an exception (sign-mask detail):
+✘ glossary sign-mask: reserve bold for the defining sentence (found in detail)
+✘ cross-record checks in .: 1 errors, 0 warnings
+records.py exit 1
+[exit 0]

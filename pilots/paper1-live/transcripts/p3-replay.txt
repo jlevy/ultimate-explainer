@@ -1,0 +1,38 @@
+
+### 2026-12-02T07:05:29Z  cwd=<pilot>/thinking/explorations/homotopical-encryption
+$ python3 --version; which python3; git -C <pilot>/thinking rev-parse HEAD; sha256sum figures/data/replay-paper1-checks.py figures/data/paper1-checks.json; python3 -I figures/data/replay-paper1-checks.py > <pilot>/thinking/attic/he/check/replay/paper1-checks.replayed.json; echo "replay exit $?"; sha256sum <pilot>/thinking/attic/he/check/replay/paper1-checks.replayed.json; echo "--- byte diff vs committed:"; diff figures/data/paper1-checks.json <pilot>/thinking/attic/he/check/replay/paper1-checks.replayed.json && echo "IDENTICAL BYTES"; echo "--- sorted-key canonical comparison:"; python3 -I -c "
+import json,sys
+a=json.load(open(\"figures/data/paper1-checks.json\"))
+b=json.load(open(\"<pilot>/thinking/attic/he/check/replay/paper1-checks.replayed.json\"))
+ca=json.dumps(a,sort_keys=True); cb=json.dumps(b,sort_keys=True)
+print(\"sorted canonical equal:\", ca==cb)
+print(\"top-level keys:\", sorted(a))
+sb=b[\"scalar_box\"]
+print(\"scalar_box.states:\", sb[\"states\"], \"distinct_observations:\", sb[\"distinct_observations\"], \"ambiguous_observations:\", sb[\"ambiguous_observations\"], \"optimal_correct_guesses:\", sb[\"optimal_correct_guesses\"])
+print(\"scalar_box fiber at (1,1):\", [f for f in sb[\"fibers\"] if f[\"information_and_parity\"]==[1,1]])
+fs=b[\"fresh_sign_disclosures\"]
+print(\"fresh_sign sampling:\", fs[\"sampling\"])
+for s in fs[\"sizes\"]: print(\"  bits\",s[\"bits\"],\"pairs\",s[\"key_message_pairs\"],\"distinct_masks\",s[\"distinct_masks\"],\"targets_per_mask\",s[\"targets_per_mask\"],\"prefix_opt\",s[\"prefix_disclosure_optimum_by_number_of_signs\"])
+print(\"paper_revision:\", b[\"paper_revision\"])
+"
+Python 3.13.18
+/usr/local/bin/python3
+31334f09f77b1e7ebb1e3668f180f76bb82afd28
+c6f967b9c4054a5f5c96d34338bc63ca8f84357dcb98614d54028be986bc2864  figures/data/replay-paper1-checks.py
+1730c0e891a637f6e8cfe5e836597c12ad6b8081bcb35eee0c286b9b7f18bb67  figures/data/paper1-checks.json
+replay exit 0
+1730c0e891a637f6e8cfe5e836597c12ad6b8081bcb35eee0c286b9b7f18bb67  <pilot>/thinking/attic/he/check/replay/paper1-checks.replayed.json
+--- byte diff vs committed:
+IDENTICAL BYTES
+--- sorted-key canonical comparison:
+sorted canonical equal: True
+top-level keys: ['fresh_sign_disclosures', 'key_relative_membership', 'paper_revision', 'parity_threshold', 'range_gate', 'scalar_box', 'scalar_transports', 'two_bit_lattice_costs']
+scalar_box.states: 27 distinct_observations: 13 ambiguous_observations: 6 optimal_correct_guesses: 21
+scalar_box fiber at (1,1): [{'information_and_parity': [1, 1], 'message_counts': {'0': 1, '1': 2}}]
+fresh_sign sampling: Uniform independent key and message signs. Condition on a mask.
+  bits 1 pairs 4 distinct_masks 2 targets_per_mask 2 prefix_opt ['1/2', '1']
+  bits 2 pairs 16 distinct_masks 4 targets_per_mask 4 prefix_opt ['1/4', '1/2', '1']
+  bits 3 pairs 64 distinct_masks 8 targets_per_mask 8 prefix_opt ['1/8', '1/4', '1/2', '1']
+  bits 4 pairs 256 distinct_masks 16 targets_per_mask 16 prefix_opt ['1/16', '1/8', '1/4', '1/2', '1']
+paper_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+[exit 0]

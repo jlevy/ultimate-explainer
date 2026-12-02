@@ -1,0 +1,569 @@
+# Crosswalk for the fresh-sign slice of the Paper 1 explainer (ue-pilot, IDs p1fs-xw-*).
+# Evidence: transcripts p5-sources.txt and p5-imports.txt in the pilot evidence log.
+#
+# Conventions this file uses, because Crosswalk/v1 defines none of them:
+# - `from` is the claim side (a manuscript passage or explainer prose) and `to` is the
+#   representation that bears on it. For formalizes, partially-formalizes, reproduces, and
+#   tests, a link reads "`to` <relation> `from`". For imports and proof-depends-on it
+#   reads "`from` <relation> `to`", as in the skill's Lean fixture.
+# - `formalizes` means the declaration states every assertion of the `from` passage;
+#   `partially-formalizes` means it states only some of them or a special case.
+#   `reproduces` means the target recomputes the same finite result; `tests` means it
+#   checks a general statement on bounded inputs.
+# - `direction` says which end points at the other in the sources: forward = the `from`
+#   side or its own mapping table names the `to` end, or this run traced it that way;
+#   backward = only the `to` side points back; both = each points at the other. No Lean
+#   docstring or replay file here cites the paper section or the explainer, so every link
+#   is forward.
+# - No Lean build or `#print axioms` ran in this pilot. Upstream run 46356695423 built the
+#   three P1-N05 modules at eac922d4 (inspected, not rerun; check p1fs-chk-ci-inspect), so
+#   every Lean link is `source-inspected`, never `checked`.
+# - Proof dependencies are the lemma names in the proof text, found with grep. Tactic
+#   proofs can also use simp lemmas and instances implicitly, so they are a lower bound,
+#   not a dependency set extracted by Lean.
+#
+# Claims with no link, and why (Crosswalk/v1 has no field for this):
+# - p1fs-claim-key-shared-per-bit, p1fs-claim-biased-prior-guess, and
+#   p1fs-claim-fresh-target-opening cite only TeX, the PDF, or Shannon. No declaration in
+#   the three P1-N05 modules states key distribution, a non-uniform message prior, or
+#   transport to a fresh target key; modules outside those three were not searched.
+# Correspondences not recorded because no claim in claims.yaml states them (every link
+# needs a claim_id): TeX L589 digests to NativeSignSampler.digestDistribution_eq
+# (L402-L411); TeX L591-L593 product law for a fixed message sequence, which has no
+# counterpart in the three modules; TeX L597-L600 extractor bound to NativeSignPrivacy
+# ciphertext_partial_coeff_guess_probability (L183-L191) and
+# randomized_partial_coeff_guess_probability (L234-L243); TeX L453-L454 nonce or tape
+# extension to NativeRecovery.coins_recovery (L241-L250). Each is named in the
+# scope_difference of the link it qualifies.
+softschema:
+  contract: ultimate_explainer:Crosswalk/v1
+  schema: schemas/crosswalk.schema.yaml
+  envelope: crosswalk
+  status: enforced
+crosswalk:
+  links:
+    # --- Paper 1 §3.8 one-time-pad paragraph to the P1-N05 law declaration ---
+    - id: p1fs-xw-01
+      claim_id: p1fs-claim-sign-law-equal
+      from:
+        kind: source-passage
+        locator: papers/paper1/sections/03-coupled-encryption.tex#L587-L590
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-tex-coupled
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L383-L388)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signsampler
+        level: formal-statement
+      relation: partially-formalizes
+      direction: forward
+      assumptions:
+        - 'The public matrix satisfies A^T A = dI: Lean hypothesis `orthogonal` (L384); TeX L463-L464.'
+        - 'One sign key, uniform on Fin cols → Bool and drawn independently of the message: Lean uniformKey (L345-L350); TeX L468-L469.'
+        - 'The exact coordinate a is fixed: an argument of the Lean law (L383); a public parameter at TeX L465.'
+      scope_difference: >-
+        TeX L588-L590 asserts one law for "the full ciphertext bytes and their deterministic
+        digests". This declaration states the bytes part only: ciphertextDistribution A d a
+        first = ciphertextDistribution A d a second for any two Boolean messages, where the
+        law is uniformKey pushed through ciphertextBytes (L224-L228, the canonical sampleBytes
+        of the original sample). The digests part is digestDistribution_eq (L402-L411), which
+        P1-N05 does not name. The reason the TeX gives at L587-L588 (a fixed message's sign
+        vector permutes the key space) is the proof step uniformKey_mask (L356-L363) with
+        maskEquiv (L81-L85), not part of this statement. In one respect the Lean statement is
+        more general: it needs only A^T A = dI, not d > 0 (TeX L463), which the paper uses
+        for recovery. Both views exclude the key-dependent presentation, its hash,
+        credentials, and key reuse (Lean module docstring L33-L39; TeX "ciphertext-only").
+      basis: >-
+        Explicit in the paper's parity table: row P1-N05 (appendices.tex L89-L95) maps "actual
+        canonical ciphertext law" to this declaration at L93. Placing that phrase at
+        L587-L590 is a text match, because the row's \Cref names sec:coupled-sampling (§3.7,
+        label L460) and sec:coupled-finite-carrier (§3.6, label L405), not
+        sec:coupled-sign-reuse (§3.8, label L582), and L589 is the only sentence in
+        03-coupled-encryption.tex that states a ciphertext law (grep "law": L201, L452, L579,
+        L589, L592-L593, L637). Statements compared by reading both files at eac922d4.
+      explicitness: explicit
+      coverage: partial
+      status: source-inspected
+      check_ids: [p1fs-cc-03]
+
+    - id: p1fs-xw-02
+      claim_id: p1fs-claim-otp-reading
+      from:
+        kind: source-passage
+        locator: papers/paper1/sections/03-coupled-encryption.tex#L586-L591
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-tex-coupled
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L383-L388)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signsampler
+        level: formal-statement
+      relation: partially-formalizes
+      direction: forward
+      assumptions:
+        - The message is independent of the fresh key (TeX L590-L591); the Lean law conditions on a fixed message, so independence is built in.
+      scope_difference: >-
+        The TeX calls the ciphertext-only mechanism a one-time pad and states perfect
+        ciphertext-only secrecy for any message distribution independent of the key. The
+        declaration states only that the ciphertext-byte law is the same for every pair of
+        fixed messages. It does not state posterior = prior, does not quantify over message
+        priors, and does not mention one-time pads. No declaration in NativeSignSampler.lean,
+        NativeSignPrivacy.lean, or NativeSignSampler/*.lean contains the words secrecy,
+        secret, prior, posterior, or one-time, and the only message law there is the uniform
+        one. The step from a message-independent ciphertext law to perfect secrecy for every
+        key-independent prior is Shannon's Theorem 6 (p1fs-src-shannon-virginia, p. 25) or
+        Bayes' rule, and it is not formalized.
+      basis: >-
+        Inferred by statement comparison; P1-N05 does not map the secrecy sentence. The Lean
+        equality is Shannon's necessary and sufficient condition (the probability of each
+        cryptogram does not depend on the message), so this is the formal premise of the
+        TeX conclusion, reached through an unformalized step.
+      explicitness: inferred
+      coverage: partial
+      status: source-inspected
+
+    # --- Paper 1 §3.8 guess rate: deterministic versus randomized decoders ---
+    - id: p1fs-xw-03
+      claim_id: p1fs-claim-guess-2-n
+      from:
+        kind: source-passage
+        locator: papers/paper1/sections/03-coupled-encryption.tex#L595-L597
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-tex-coupled
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.randomized_guess_probability (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L221-L229)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: formal-statement
+      relation: formalizes
+      direction: forward
+      assumptions:
+        - 'The message is uniform on n-bit strings: jointLaw samples it from uniformKey cols (NativeSignPrivacy L48-L51); TeX "For a uniform message".'
+        - The key is a fresh uniform sign vector independent of the message (jointLaw L50-L51).
+        - 'The decoder''s randomness is a tape drawn from a fixed law independently of message and key: randomizedJointLaw (L195-L199); TeX "independent randomness".'
+        - 'The public matrix satisfies A^T A = dI: hypothesis `orthogonal` (L223).'
+      basis: >-
+        This is the correct mapping for the whole TeX sentence; P1-N05 does not name it.
+        The decoder has type List UInt8 → Tape → (Fin cols → Bool) for any tape law `tape :
+        PMF Tape`, the ciphertext is the canonical ciphertextBytes, and the success mass is
+        exactly 1 / 2^cols: "every total decoder into the n-bit message space, given only the
+        ciphertext and independent randomness, succeeds with probability exactly 2^-n". The
+        decoder is quantified after A, d, a, and the tape law, so it may depend on the public
+        profile, as in the paper. A deterministic decoder is the case of a point-mass tape
+        law. The module docstring (L14-L16) names the random-tape case. One difference does
+        not reduce coverage and is recorded here instead of in scope_difference: the Lean
+        statement needs no d > 0 (TeX L463), so it is more general than the paper's profile.
+      explicitness: inferred
+      coverage: full
+      status: source-inspected
+
+    - id: p1fs-xw-04
+      claim_id: p1fs-claim-guess-2-n
+      from:
+        kind: source-passage
+        locator: papers/paper1/sections/03-coupled-encryption.tex#L595-L597
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-tex-coupled
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.ciphertext_guess_probability (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L105-L111)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: formal-statement
+      relation: partially-formalizes
+      direction: forward
+      assumptions:
+        - 'The message is uniform and independent of a fresh uniform key: jointLaw (L48-L51).'
+        - 'The public matrix satisfies A^T A = dI: hypothesis `orthogonal` (L106).'
+      scope_difference: >-
+        The decoder is deterministic, List UInt8 → (Fin cols → Bool) (L107). The TeX
+        sentence also covers decoders given independent randomness, which
+        randomized_guess_probability (L221-L229, link p1fs-xw-03) states. The randomized case
+        follows by averaging over the tape, but this declaration does not state it. Like
+        p1fs-xw-03, it needs no d > 0.
+      basis: >-
+        P1-N05 (appendices.tex L94) names this declaration, and the guess-rate sentence at
+        L595-L597 is the only matching TeX statement; the row's \Cref caveat in p1fs-xw-01
+        applies here too. The paper cites the deterministic theorem for a sentence about
+        decoders with independent randomness, so the explicit mapping is partial.
+      explicitness: explicit
+      coverage: partial
+      status: source-inspected
+      check_ids: [p1fs-cc-11]
+
+    # --- Explainer scalar example to the exploration's replay ---
+    - id: p1fs-xw-05
+      claim_id: p1fs-claim-scalar-optimum-21
+      from:
+        kind: prose-claim
+        locator: 'explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad (L495-L507, the scalar example)'
+        revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+        source_id: p1fs-src-explainer
+        level: informal
+      to:
+        kind: data
+        locator: explorations/homotopical-encryption/figures/data/paper1-checks.json $.scalar_box
+        revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+        source_id: p1fs-src-replay-data
+        level: observation
+      relation: reproduces
+      direction: forward
+      assumptions:
+        - The 27 triples (B, z, u) in {-1, 0, 1}^3 are equally likely.
+      scope_difference: >-
+        The replay (replay-paper1-checks.py L17-L33) maps each triple to (x, y) = (z - Bu,
+        Bz + u) and sums the largest message count per observed pair, giving
+        optimal_correct_guesses 21 of 27 states. That is the optimum over predictors that see
+        only (x, y), which reproduces L506-L507. The replay never applies the paper's printed
+        predictor: scalar_box contains no sign rule and no |y| = 2 test. So it does not
+        reproduce the other 21-of-27 statement in this range (L495-L496, the printed
+        predictor's score), which p1fs-xw-07 and p1fs-xw-08 cover. It does not model bytes,
+        the exact coordinate a, salts, hashes, or an appended nonce.
+      basis: >-
+        Explicit through the exploration's own records: footnote [^cite-box-optimum]
+        (explainer L1131-L1134) links critical-review.md#exact-arithmetic-replay, which links
+        the exact data (critical-review L54) and states the per-fiber sum (L58-L62), and
+        claim-audit.yaml maps this section (L281) to local check scalar_box (L307). The
+        critical review's phrase "independently reproduces the printed predictor's score"
+        (L61) overstates the replay (check p1fs-cc-18). Replay rerun in this pilot and
+        byte-identical to the committed file (manifest check p1fs-chk-replay).
+      explicitness: explicit
+      coverage: partial
+      status: checked
+      check_ids: [p1fs-cc-19, p1fs-cc-20]
+
+    - id: p1fs-xw-06
+      claim_id: p1fs-claim-scalar-posterior-1-1
+      from:
+        kind: prose-claim
+        locator: 'explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad (L500-L504)'
+        revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+        source_id: p1fs-src-explainer
+        level: informal
+      to:
+        kind: data
+        locator: 'explorations/homotopical-encryption/figures/data/paper1-checks.json $.scalar_box.fibers[information_and_parity = [1, 1]]'
+        revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+        source_id: p1fs-src-replay-data
+        level: observation
+      relation: reproduces
+      direction: forward
+      assumptions:
+        - The 27 triples (B, z, u) in {-1, 0, 1}^3 are equally likely.
+      basis: >-
+        The fiber at [1, 1] has message_counts {"0": 1, "1": 2}: two compatible triples give
+        coefficient 1 and one gives 0. The posteriors 2/3 and 1/3 follow by dividing by the
+        three compatible triples; that arithmetic is not in the data file. Inferred because
+        explainer L500-L505 carries no footnote; the claim audit maps the section to
+        scalar_box only at group level (claim-audit.yaml L281, L307).
+      explicitness: inferred
+      coverage: full
+      status: checked
+      check_ids: [p1fs-cc-21, p1fs-cc-22]
+
+    # --- Paper 1 §3.6 scalar diagnostic: Lean and the pilot's predictor check ---
+    - id: p1fs-xw-07
+      claim_id: p1fs-claim-scalar-7-9
+      from:
+        kind: source-passage
+        locator: papers/paper1/sections/03-coupled-encryption.tex#L446-L454
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-tex-coupled
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeRecovery.uniformSeed_recovery (lean/Protocol/Transfer/PathSignature/NativeRecovery.lean#L217-L237)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-recovery
+        level: formal-statement
+      relation: partially-formalizes
+      direction: forward
+      assumptions:
+        - 'The seed is uniform on the bound-one, one-by-one sampler (NativeSampler.uniformSeed 1 1 (scalarProfile saltBytes)); TeX "the full original seed law".'
+      scope_difference: >-
+        The declaration states, for every salt length, that predictScalar (L46-L49, which
+        parses the canonical bytes) applied to the sample bytes of a uniform seed returns the
+        message coefficient with mass exactly 7/9; scalarGuess (L40-L43) is the printed rule
+        of TeX L448-L451. "Correct on 21 of the 27 equally likely triples" (L451-L452) is not
+        in the statement: it is successfulCores_card = 21 (L84) and scalarCore_card = 27
+        (L86), proved by decide and used in the proof. The extension "also with an
+        independent nonce or fixed cryptographic tape appended" (L453-L454) is
+        coins_recovery (L241-L250), which P1-N05 does not name.
+      basis: >-
+        P1-N05 (appendices.tex L95) names this declaration for "the original sampler's scalar
+        recovery diagnostic", and the row's \Cref includes sec:coupled-finite-carrier (§3.6,
+        label L405), which contains this paragraph. Statements compared by reading both files
+        at eac922d4.
+      explicitness: explicit
+      coverage: partial
+      status: source-inspected
+      check_ids: [p1fs-cc-15]
+
+    - id: p1fs-xw-08
+      claim_id: p1fs-claim-scalar-7-9
+      from:
+        kind: source-passage
+        locator: papers/paper1/sections/03-coupled-encryption.tex#L448-L452
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-tex-coupled
+        level: informal
+      to:
+        kind: experiment
+        locator: 'explorations/homotopical-encryption/work/checks/check_scalar_predictor.py#L26-L41, run with python3 -I (Python 3.13.18): paper_predictor_correct 21 of 27 (pilot transcript p3-predictor.txt)'
+        revision: 'sha256:bc7cda00ab2e09e3db77082b116ddfad36cc9780057dee7ef80ab73f6cb1e378'
+        source_id: p1fs-src-pilot-predictor-check
+        level: observation
+      relation: reproduces
+      direction: forward
+      assumptions:
+        - The 27 triples (B, z, u) in {-1, 0, 1}^3 are equally likely.
+      scope_difference: >-
+        The script applies the printed rule to (x, y) = (z - Bu, Bz + u) over the 27 triples
+        and counts 21 correct, which reproduces "correct on 21 of the 27". It does not parse
+        bytes and does not model the exact coordinate, salts, hashes, or an appended nonce,
+        so it does not reproduce the 7/9 probability over the full seed law. The agent that
+        wrote the claim also wrote the script, so this is not an independent reproduction.
+      basis: >-
+        Added by this pilot because the exploration's replay never applies the printed
+        predictor (p1fs-xw-05). The script's rule (L20-L23) matches TeX L448-L451 and Lean
+        scalarGuess (NativeRecovery L40-L43).
+      explicitness: inferred
+      coverage: partial
+      status: checked
+      check_ids: [p1fs-cc-16]
+
+    # --- Explainer mask-uniformity sentence: bounded replay and the general Lean lemma ---
+    - id: p1fs-xw-09
+      claim_id: p1fs-claim-mask-uniform-bounded
+      from:
+        kind: prose-claim
+        locator: 'explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad (L550-L551)'
+        revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+        source_id: p1fs-src-explainer
+        level: informal
+      to:
+        kind: data
+        locator: explorations/homotopical-encryption/figures/data/paper1-checks.json $.fresh_sign_disclosures.sizes
+        revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+        source_id: p1fs-src-replay-data
+        level: observation
+      relation: tests
+      direction: forward
+      scope_difference: >-
+        The explainer states that the mask is uniform for every message at every width. The
+        replay enumerates sign vectors for n = 1 to 4 (key_message_pairs 4, 16, 64, 256) and
+        asserts that each of the 2^n masks occurs exactly once with every message (replay
+        L58-L61). It works at the mask level and does not build A, d, a, or bytes.
+      basis: >-
+        claim-audit.yaml maps this section (L281) to local check fresh_sign_disclosures
+        (L308). Replay rerun in this pilot and byte-identical (manifest check p1fs-chk-replay).
+      explicitness: explicit
+      coverage: partial
+      status: checked
+      check_ids: [p1fs-cc-04, p1fs-cc-05]
+
+    - id: p1fs-xw-10
+      claim_id: p1fs-claim-mask-uniform-bounded
+      from:
+        kind: prose-claim
+        locator: 'explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad (L550-L551)'
+        revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+        source_id: p1fs-src-explainer
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.uniformKey_mask (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L355-L363)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signsampler
+        level: formal-statement
+      relation: formalizes
+      direction: forward
+      basis: >-
+        Inferred by statement comparison; neither P1-N05 nor the claim register names this
+        lemma. "The mask is therefore uniform for every message" is (uniformKey cols).map
+        (fun key => mask key message) = uniformKey cols for every message, at every width.
+        The preceding sentence, that multiplication by s permutes the keys, is maskEquiv
+        (L80-L85). Lean uses Boolean vectors with mask key message = (key col == message col)
+        (L65-L66), whose sign is the product of the two signs (sign_mask, L68-L71); that is
+        the explainer's sign convention, not a difference in scope. The claim register
+        bounds this claim to widths 1 to 4 because it cites only the replay; this lemma
+        covers every width.
+      explicitness: inferred
+      coverage: full
+      status: source-inspected
+
+    # --- Paper 1 §3.8 disclosure sentence ---
+    - id: p1fs-xw-11
+      claim_id: p1fs-claim-public-openings
+      from:
+        kind: source-passage
+        locator: papers/paper1/sections/03-coupled-encryption.tex#L584-L586
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-tex-coupled
+        level: informal
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextBytes_normal (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L234-L239)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signsampler
+        level: formal-statement
+      relation: partially-formalizes
+      direction: forward
+      scope_difference: >-
+        Under A^T A = dI the declaration states ciphertextBytes A d a key message =
+        normalBytes A d a (mask key message), so at fixed A, d, a the mask determines the
+        whole ciphertext (TeX L585-L586). It does not state the disclosure direction, that the
+        bytes reveal a, u = y/(d+1), and the mask: a and y = (d+1)A tau appear in the
+        definition normalObservation (L199-L204), and recovering the mask from y needs d > 0
+        (TeX L502-L506).
+      basis: Inferred by statement comparison; neither P1-N05 nor the claim register names this declaration.
+      explicitness: inferred
+      coverage: partial
+      status: source-inspected
+
+    # --- Lean structure: a module import is not a proof dependency ---
+    - id: p1fs-xw-12
+      claim_id: p1fs-claim-guess-2-n
+      from:
+        kind: lean-module
+        locator: 'Protocol.Transfer.PathSignature.NativeSignPrivacy (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L3)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: proof
+      to:
+        kind: lean-module
+        locator: 'Protocol.Transfer.PathSignature.NativeSignSampler (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signsampler
+        level: proof
+      relation: imports
+      direction: forward
+      basis: >-
+        NativeSignPrivacy.lean L3 is `public import Protocol.Transfer.PathSignature.NativeSignSampler`.
+        The import does not make ciphertext_guess_probability depend on
+        ciphertextDistribution_eq, although the module import, the claim register
+        (p1fs-claim-guess-2-n depends_on p1fs-claim-sign-law-equal), and the module
+        docstring (L12-L13, "the sampler's all-message byte-law equality factors this joint
+        law") all suggest it. NativeSignPrivacy.lean never names that identifier (grep -w
+        exits 1), it carries no simp attribute, and NativeSignSampler.lean is the only file
+        in lean/ that names it. The guess theorems reach the sampler through
+        ciphertextDistribution_eq_normal instead (p1fs-xw-13 to p1fs-xw-17). No
+        proof-depends-on link between the two P1-N05 declarations is recorded.
+      explicitness: explicit
+      coverage: full
+      status: source-inspected
+
+    - id: p1fs-xw-13
+      claim_id: p1fs-claim-guess-2-n
+      from:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.ciphertext_guess_probability (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L105-L111)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: proof
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.jointLaw_eq_independent (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L60-L78)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: proof
+      relation: proof-depends-on
+      direction: forward
+      basis: Proof text L110, `rw [jointLaw_eq_independent A d a orthogonal]`; L111 also applies independent_guess_probability (L82-L101).
+      explicitness: explicit
+      coverage: full
+      status: source-inspected
+
+    - id: p1fs-xw-14
+      claim_id: p1fs-claim-guess-2-n
+      from:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.jointLaw_eq_independent (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L60-L78)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: proof
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq_normal (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L370-L379)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signsampler
+        level: proof
+      relation: proof-depends-on
+      direction: forward
+      basis: Proof text L68, `(ciphertextDistribution_eq_normal A d a orthogonal message)`; L69 unfolds the definition ciphertextDistribution, not the theorem ciphertextDistribution_eq.
+      explicitness: explicit
+      coverage: full
+      status: source-inspected
+
+    - id: p1fs-xw-15
+      claim_id: p1fs-claim-guess-2-n
+      from:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.randomized_guess_probability (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L221-L229)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: proof
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.randomizedJointLaw_eq_independent (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L201-L217)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: proof
+      relation: proof-depends-on
+      direction: forward
+      basis: Proof text L228, `rw [randomizedJointLaw_eq_independent tape A d a orthogonal]`; L229 applies independent_guess_probability. The randomized theorem does not use ciphertext_guess_probability.
+      explicitness: explicit
+      coverage: full
+      status: source-inspected
+
+    - id: p1fs-xw-16
+      claim_id: p1fs-claim-guess-2-n
+      from:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.randomizedJointLaw_eq_independent (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L201-L217)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: proof
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.jointLaw_eq_independent (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L60-L78)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signprivacy
+        level: proof
+      relation: proof-depends-on
+      direction: forward
+      basis: Proof text L207, `rw [randomizedJointLaw, jointLaw_eq_independent A d a orthogonal]`.
+      explicitness: explicit
+      coverage: full
+      status: source-inspected
+
+    - id: p1fs-xw-17
+      claim_id: p1fs-claim-sign-law-equal
+      from:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L383-L388)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signsampler
+        level: proof
+      to:
+        kind: lean-declaration
+        locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq_normal (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L370-L379)'
+        revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+        source_id: p1fs-src-lean-signsampler
+        level: proof
+      relation: proof-depends-on
+      direction: forward
+      basis: >-
+        Proof text L387-L388 composes ciphertextDistribution_eq_normal for the two messages.
+        So both P1-N05 sign declarations rest on this shared normal-form lemma, and neither
+        depends on the other.
+      explicitness: explicit
+      coverage: full
+      status: source-inspected

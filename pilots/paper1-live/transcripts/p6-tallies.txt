@@ -1,0 +1,27 @@
+
+### 2026-12-02T08:18:29Z  cwd=<pilot>/thinking/explorations/homotopical-encryption/work
+$ python3 -I -c "
+import yaml, collections
+f=yaml.safe_load(open(\"findings.yaml\"))[\"findings\"][\"items\"]
+print(\"findings:\",len(f))
+c=collections.Counter((x[\"pass\"],x[\"severity\"]) for x in f)
+for p in (\"correctness\",\"newcomer\",\"technical\"):
+    print(p, sum(v for (pp,s),v in c.items() if pp==p), {s:c[(p,s)] for s in (\"critical\",\"major\",\"minor\",\"note\") if c[(p,s)]})
+print(\"by severity:\",dict(collections.Counter(x[\"severity\"] for x in f)))
+print(\"by disposition:\",dict(collections.Counter(x[\"disposition\"] for x in f)))
+print(\"by method:\",dict(collections.Counter(x[\"method\"] for x in f)))
+q=yaml.safe_load(open(\"faq.yaml\"))[\"faq\"][\"entries\"]
+for e in q: print(\"faq\",e[\"id\"],e[\"status\"],e.get(\"claim_ids\"))
+"
+findings: 27
+correctness 9 {'major': 2, 'minor': 6, 'note': 1}
+newcomer 17 {'major': 1, 'minor': 11, 'note': 5}
+technical 1 {'note': 1}
+by severity: {'major': 3, 'minor': 17, 'note': 7}
+by disposition: {'sent-to-author': 26, 'accepted-limit': 1}
+by method: {'fresh-context-model': 26, 'self-review': 1}
+faq faq-one-ciphertext-leak answered ['p1fs-claim-sign-law-equal', 'p1fs-claim-otp-reading', 'p1fs-claim-guess-2-n', 'p1fs-claim-public-openings']
+faq faq-whole-scheme-secrecy needs-clarification ['p1fs-claim-otp-reading', 'p1fs-claim-sign-law-equal']
+faq faq-key-reuse answered ['p1fs-claim-otp-reading', 'p1fs-claim-key-shared-per-bit']
+faq faq-post-quantum incomplete ['p1fs-claim-guess-2-n', 'p1fs-claim-sign-law-equal', 'p1fs-claim-key-shared-per-bit']
+[exit 0]

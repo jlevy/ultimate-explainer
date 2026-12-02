@@ -1,0 +1,254 @@
+# Atomic claims split from claim-audit group one-use-ciphertext and the explainer section
+# #the-fresh-sign-family-is-a-one-time-pad (ue-pilot, IDs p1fs-*).
+softschema:
+  contract: ultimate_explainer:ClaimRegister/v1
+  schema: schemas/claims.schema.yaml
+  envelope: claims
+  status: enforced
+claims:
+  items:
+    - id: p1fs-claim-sign-law-equal
+      statement: >-
+        In the fresh-sign profile, with one fresh uniform sign key per encryption, the
+        canonical ciphertext bytes have the same probability law for every message.
+      attributed_to: original
+      scope: >-
+        Fixed public A with A^T A = dI, fixed exact coordinate a, one encryption under one
+        independent uniform key; ciphertext-only view of the canonical bytes. Excludes the
+        key-dependent presentation, its hash, credentials, key reuse, and oracle access.
+      assumptions: [The key is uniform over sign vectors and independent of the message.]
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L587-L591
+          role: supports
+          note: '"the full ciphertext bytes and their deterministic digests have the same law for every message"'
+        - source_id: p1fs-src-paper-pdf
+          locator: p. 16
+          role: supports
+          note: Same paragraph in the PDF; the audit's third paper locator.
+        - source_id: p1fs-src-lean-signsampler
+          locator: HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq (L383-L388)
+          role: context
+          note: >-
+            Statement matches by source inspection. Not built here; upstream run 46356695423
+            reports the module built at eac922d4 (inspected, not rerun).
+      evidence_status: source-reported
+      rung: observation
+      limits: No local Lean build or axiom report; see the private check-blocked clarification.
+    - id: p1fs-claim-mask-uniform-bounded
+      statement: >-
+        For 1 to 4 sign bits with independent uniform key and message signs, every mask value
+        occurs exactly once with every message, so the mask carries no information about
+        the message at those widths.
+      attributed_to: explainer
+      scope: Widths 1 to 4, 340 key-message pairs in total, at the level of the sign mask.
+      evidence:
+        - source_id: p1fs-src-replay-script
+          locator: L44-L102 (fresh_sign_disclosures; asserts at L58-L61)
+          role: check
+          note: >-
+            Rerun in this pilot: python3 -I figures/data/replay-paper1-checks.py (Python
+            3.13.18) produced output byte-identical to the committed JSON
+            (sha256 1730c0e891a637f6e8cfe5e836597c12ad6b8081bcb35eee0c286b9b7f18bb67).
+        - source_id: p1fs-src-replay-data
+          locator: $.fresh_sign_disclosures.sizes
+          role: supports
+          note: distinct_masks and targets_per_mask equal 2^n for n = 1..4.
+      evidence_status: reproduced
+      rung: observation
+      limits: >-
+        Bounded sampler only: mask-level enumeration for n <= 4. Does not implement A, d,
+        the exact coordinate, or the byte codec.
+    - id: p1fs-claim-key-shared-per-bit
+      statement: >-
+        The fresh-sign profile samples n independent uniform secret signs for each
+        encryption of an n-bit payload, and sender and recipient must already share them;
+        distributing the key lies outside the mechanism.
+      attributed_to: original
+      scope: The fresh-sign profile of Paper 1 §3.7.
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L462-L474
+          role: supports
+          note: L468-L469 sample n signs for one encryption; L471-L473 shared key and setup outside the mechanism.
+        - source_id: p1fs-src-paper-pdf
+          locator: p. 15
+          role: supports
+          note: The audit's second paper locator, §3.7 parameters and key generation.
+      evidence_status: source-reported
+      rung: observation
+    - id: p1fs-claim-otp-reading
+      statement: >-
+        The ciphertext-only fresh-sign mechanism is a one-time pad in a reversible encoding
+        and has Shannon's perfect secrecy for any message prior independent of the key, at a
+        cost of one fresh shared secret bit per payload bit.
+      attributed_to: original
+      scope: Ciphertext-only view, one use of each key, message independent of the key.
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L584-L591
+          role: supports
+          note: '"The ciphertext-only mechanism is therefore a one-time pad in a reversible Hodge encoding" and "perfect ciphertext-only secrecy for any message distribution independent of the fresh key".'
+        - source_id: p1fs-src-shannon-virginia
+          locator: §10 Perfect Secrecy, PDF pp. 24-27
+          role: supports
+          note: Defines perfect secrecy as a posterior equal to the prior (p. 24), gives Theorem 6 (p. 25), and says the Vernam system realizes it (p. 27).
+      evidence_status: source-reported
+      rung: interpretation
+      warrant: >-
+        Equal ciphertext laws for every message (p1fs-claim-sign-law-equal) with a message
+        independent of the key give P(M | E) = P(M) by Bayes' rule, which is Shannon's
+        condition. The mask k ⊙ s is XOR in sign form with a uniform key used once, and
+        the key has one sign per payload bit (p1fs-claim-key-shared-per-bit).
+      depends_on: [p1fs-claim-sign-law-equal, p1fs-claim-key-shared-per-bit]
+    - id: p1fs-claim-guess-2-n
+      statement: >-
+        For a uniform n-bit message independent of the fresh key, every total decoder given
+        only the ciphertext and independent randomness recovers the whole message with
+        probability exactly 2^-n.
+      attributed_to: original
+      scope: Whole-message recovery; uniform message prior; one fresh key.
+      assumptions: [The message is uniform over n-bit strings., The message is independent of the key.]
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L595-L597
+          role: supports
+        - source_id: p1fs-src-lean-signprivacy
+          locator: HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.ciphertext_guess_probability (L105-L111)
+          role: context
+          note: >-
+            Covers deterministic decoders only; the randomized case is randomized_guess_probability
+            (L221-L229), which P1-N05 does not name. Not built here; upstream run
+            46356695423 reports the module built (inspected, not rerun).
+      evidence_status: source-reported
+      rung: observation
+      depends_on: [p1fs-claim-sign-law-equal]
+      limits: No local Lean build or axiom report.
+    - id: p1fs-claim-biased-prior-guess
+      statement: >-
+        Under a biased message prior independent of the key, the best whole-message guess
+        from the ciphertext is the prior's most likely message.
+      attributed_to: explainer
+      scope: Ciphertext-only view of one fresh-sign encryption.
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L589-L591
+          role: partially-supports
+          note: The paper states secrecy for any message distribution independent of the key but does not discuss the best guess under a biased prior.
+      evidence_status: derived
+      rung: implication
+      warrant: >-
+        With perfect secrecy the posterior equals the prior for every ciphertext, so the
+        maximum-posterior guess is the prior's mode and its success probability is that
+        mode's prior mass.
+      depends_on: [p1fs-claim-otp-reading]
+    - id: p1fs-claim-scalar-7-9
+      statement: >-
+        In the original scalar integer-box sampler with bound one, the paper's public
+        predictor recovers the message coefficient z with probability exactly 7/9, being
+        correct on 21 of the 27 equally likely triples (B, z, u).
+      attributed_to: original
+      scope: >-
+        The bound-one scalar sampler and the printed predictor. The paper extends it to
+        every salt length and to an appended independent nonce or tape.
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L444-L457
+          role: supports
+          note: 7/9 at L447; 21 of the 27 at L451.
+        - source_id: p1fs-src-paper-pdf
+          locator: p. 14
+          role: partially-supports
+          note: The audit's first paper locator. p. 14 holds the §3.6 heading and the sampler definition; the 7/9 sentence is on p. 15.
+        - source_id: p1fs-src-lean-recovery
+          locator: HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeRecovery.uniformSeed_recovery (L217-L237)
+          role: context
+          note: Statement matches for every salt length. Not built here; upstream run reports the module built (inspected, not rerun).
+        - source_id: p1fs-src-pilot-predictor-check
+          locator: explorations/homotopical-encryption/work/checks/check_scalar_predictor.py#L26-L41
+          role: check
+          note: 'Run in this pilot with python3 -I: paper_predictor_correct 21 of 27.'
+      evidence_status: reproduced
+      rung: observation
+      limits: >-
+        Bounded sampler only. The pilot enumeration covers (B, z, u) in {-1, 0, 1}^3 with the
+        printed rule on (x, y); it does not parse bytes and does not model salts, the
+        exact coordinate, or an appended nonce. Those parts are source-reported.
+    - id: p1fs-claim-scalar-optimum-21
+      statement: >-
+        In the bound-one scalar sampler, choosing the most frequent message coefficient at
+        each observed information-and-parity pair gives 21 correct out of 27, and no
+        predictor that sees only that pair does better.
+      attributed_to: explainer
+      scope: Predictors that see the information and parity coordinates (x, y) of the scalar sampler.
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L435-L454
+          role: partially-supports
+          note: The paper defines the sampler and reports a 21-of-27 predictor; it does not state that 21 is optimal.
+        - source_id: p1fs-src-critical-review
+          locator: L58-L65
+          role: supports
+          note: States the 21-of-27 optimum; its claim that the replay reproduces the printed predictor's score is stronger than the replay (see check p1fs-cc-18).
+        - source_id: p1fs-src-replay-script
+          locator: L18-L41 (scalar_box and optimum)
+          role: check
+          note: Rerun in this pilot; output byte-identical to the committed JSON.
+        - source_id: p1fs-src-replay-data
+          locator: $.scalar_box.optimal_correct_guesses
+          role: supports
+          note: optimal_correct_guesses 21, states 27, distinct_observations 13, ambiguous_observations 6.
+      evidence_status: reproduced
+      rung: observation
+      limits: >-
+        Bounded sampler only. Optimality is over functions of (x, y). The exact coordinate,
+        salts, and hashes are not modeled; extending the bound to the full ciphertext needs
+        the source-reported independence of those parts from z.
+    - id: p1fs-claim-scalar-posterior-1-1
+      statement: >-
+        At the observed pair (1, 1) of the scalar sampler, two compatible triples have
+        message coefficient 1 and one has 0, so the posterior probabilities are 2/3 and 1/3.
+      attributed_to: explainer
+      scope: Uniform triples of the bound-one scalar sampler.
+      evidence:
+        - source_id: p1fs-src-replay-data
+          locator: '$.scalar_box.fibers[information_and_parity = [1, 1]].message_counts'
+          role: supports
+          note: 'message_counts {"0": 1, "1": 2}.'
+        - source_id: p1fs-src-replay-script
+          locator: L18-L35 (scalar_box)
+          role: check
+          note: Rerun in this pilot; output byte-identical to the committed JSON.
+      evidence_status: reproduced
+      rung: observation
+      limits: Bounded sampler only.
+    - id: p1fs-claim-public-openings
+      statement: >-
+        In the fresh-sign profile the public ciphertext discloses the exact coordinate a,
+        the opening u = y/(d+1), and the mask tau, and at fixed public parameters the mask
+        determines the whole ciphertext.
+      attributed_to: original
+      scope: Fresh-sign ciphertexts at fixed public A, d, a.
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L584-L586
+          role: supports
+      evidence_status: source-reported
+      rung: observation
+    - id: p1fs-claim-fresh-target-opening
+      statement: >-
+        Transport keeps z, a, and u, so producing the ciphertext prescribed for a fresh
+        target key k' requires the new opening u' = C_{k'} s; the correction identity does
+        not itself sample a fresh key.
+      attributed_to: original
+      scope: Fresh-sign profile, transport to a new key.
+      evidence:
+        - source_id: p1fs-src-tex-coupled
+          locator: L647-L656
+          role: supports
+        - source_id: p1fs-src-tex-coupled
+          locator: L459-L580
+          role: context
+          note: The explainer's first cite-sign-2 link; it defines the profile and C_k but not the target-key opening.
+      evidence_status: source-reported
+      rung: observation

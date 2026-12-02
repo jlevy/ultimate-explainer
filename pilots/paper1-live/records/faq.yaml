@@ -1,0 +1,105 @@
+# Public FAQ for the fresh-sign slice (ue-pilot P6, bead ue-ur55). Questions come from the
+# newcomer and correctness reviews (findings p1fs-f-c1-ciphertext-only, p1fs-f-c2-key-reuse,
+# p1fs-f-n15-result-assumptions). Faq/v1 has no field linking an entry to a finding, so that
+# link lives only in this comment. Links to private clarifications stay in the register.
+# Answers were checked against the explainer at thinking 31334f0 and the paper and Lean files
+# at eac922d4 by the agent that wrote them; no independent reviewer has read these answers.
+softschema:
+  contract: ultimate_explainer:Faq/v1
+  schema: schemas/faq.schema.yaml
+  envelope: faq
+  status: enforced
+faq:
+  title: Questions About the Fresh-Sign One-Time Pad
+  checked_revision: >-
+    explainer 31334f09f77b1e7ebb1e3668f180f76bb82afd28; paper and Lean
+    eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+  groups:
+    scope: What the One-Time-Pad Result Covers
+    beyond: Beyond One Ciphertext
+  entries:
+    - id: faq-one-ciphertext-leak
+      group: scope
+      question: Does one ciphertext leak anything about the message?
+      status: answered
+      answer: >-
+        Not from the ciphertext alone, under the paper's conditions. Take the fresh-sign
+        profile with a public matrix $A$ satisfying $A^{\mathsf T}A=dI$, a fixed public exact
+        opening $a$, and a fresh uniform sign key that is used for this one message and is
+        independent of it. Then the ciphertext bytes and their deterministic digests have the
+        same probability law for every message, so seeing them leaves any prior on the message
+        unchanged. For a uniform $n$-bit message, every decoder that sees only the ciphertext
+        and independent random coins recovers the whole message with probability exactly
+        $2^{-n}$. The ciphertext does reveal $a$, the opening $u$ and the mask
+        $\tau=k\odot s$, but every message fits that mask under exactly one key. The result
+        is about the ciphertext alone. It does not cover a published digest of the private
+        operator $C_k$, which lets an observer test candidate keys, or other key-dependent
+        data.
+      locators:
+        - { target: explainer, locator: '#the-fresh-sign-family-is-a-one-time-pad' }
+        - { target: source, source_id: p1fs-src-tex-coupled, locator: 'L584-L600, §3.8' }
+        - { target: source, source_id: p1fs-src-tex-coupled, locator: 'L640-L645, published operator digest' }
+        - { target: source, source_id: p1fs-src-lean-signsampler, locator: 'module note L33-L37 and ciphertextDistribution_eq L383-L388' }
+      claim_ids: [p1fs-claim-sign-law-equal, p1fs-claim-otp-reading, p1fs-claim-guess-2-n, p1fs-claim-public-openings]
+      checked_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+    - id: faq-whole-scheme-secrecy
+      group: scope
+      question: Does the one-time-pad result cover everything the scheme publishes?
+      status: needs-clarification
+      answer: >-
+        Not as the paper states it. The paper and its Lean module limit perfect secrecy to the
+        ciphertext alone, for one use of a fresh key. A published digest of the private
+        operator $C_k$ lets an observer test each candidate key with a hash query, and the
+        paper treats that wider view separately, with a commitment that uses a private nonce.
+      outstanding: >-
+        The explainer's section heading and its perfect-secrecy sentence do not repeat the
+        ciphertext-only restriction, so they can be read as covering the wider view. Whether
+        the heading should carry the restriction or point to the commitment section is a
+        question for the explainer's author, and the answer will settle the section's wording.
+      locators:
+        - { target: explainer, locator: '#the-fresh-sign-family-is-a-one-time-pad' }
+        - { target: source, source_id: p1fs-src-tex-coupled, locator: 'L586-L591, ciphertext-only secrecy' }
+        - { target: source, source_id: p1fs-src-tex-coupled, locator: 'L640-L645, published operator digest' }
+        - { target: source, source_id: p1fs-src-lean-signsampler, locator: module note L33-L37 }
+      claim_ids: [p1fs-claim-otp-reading, p1fs-claim-sign-law-equal]
+      checked_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+    - id: faq-key-reuse
+      group: beyond
+      question: What happens if a key is reused?
+      status: answered
+      answer: >-
+        The one-time-pad guarantee is lost. It assumes one fresh key per message. If two
+        messages $s_1,s_2$ are encrypted under the same sign key, the two public masks
+        multiply to $\tau_1\odot\tau_2=s_1\odot s_2$, which is the bitwise XOR of the
+        messages, and exactly $2^n$ ordered message pairs fit the two ciphertexts. One known
+        message then recovers the key and every other message encrypted under it in the same
+        profile. This is the paper's Proposition 3.10.
+      locators:
+        - { target: source, source_id: p1fs-src-tex-coupled, locator: 'L610-L631, Proposition 3.10 and its proof' }
+        - { target: source, source_id: p1fs-src-paper-pdf, locator: 'p. 17, Proposition 3.10' }
+        - { target: explainer, locator: '#the-fresh-sign-family-is-a-one-time-pad' }
+      claim_ids: [p1fs-claim-otp-reading, p1fs-claim-key-shared-per-bit]
+      checked_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+    - id: faq-post-quantum
+      group: beyond
+      question: Is this post-quantum secure?
+      status: incomplete
+      answer: >-
+        For a single ciphertext under a fresh key, the secrecy does not depend on the
+        attacker's computing power. The ciphertext has the same probability law for every
+        message, so no decoder that sees only the ciphertext can beat a guess from the prior,
+        however much computation it uses. That includes a quantum computer acting on the
+        ciphertext, and it needs no hardness assumption.
+      outstanding: >-
+        Paper 1 makes no post-quantum claim. Sharing the key lies outside the mechanism, so
+        the key-sharing method decides that part. The bound for the wider view with a
+        published commitment counts classical random-oracle queries and gives no guarantee for
+        a concrete hash under quantum queries. A post-quantum claim for a deployed scheme would
+        need an analysis the paper does not supply.
+      locators:
+        - { target: explainer, locator: '#interpretation-for-homotopical-encryption' }
+        - { target: review, locator: '#implications-and-tests-for-future-work' }
+        - { target: source, source_id: p1fs-src-tex-coupled, locator: 'L595-L597, every decoder succeeds with probability exactly 2^-n' }
+        - { target: source, source_id: p1fs-src-tex-coupled, locator: 'L471-L473, key setup lies outside the mechanism' }
+      claim_ids: [p1fs-claim-guess-2-n, p1fs-claim-sign-law-equal, p1fs-claim-key-shared-per-bit]
+      checked_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28

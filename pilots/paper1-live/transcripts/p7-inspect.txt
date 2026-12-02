@@ -1,0 +1,121 @@
+
+### 2026-12-02T08:15:28Z  cwd=<pilot>/thinking/attic/he/out/edition
+$ echo "=== (a) PDF format link on each page (header nav.edition-formats)"; for f in *.html; do printf "%s: " $f; python3 -I -c "
+import re,sys; s=open(sys.argv[1],encoding=\"utf-8\").read(); m=re.search(r\"<nav class=\\\"edition-formats\\\".*?</nav>\",s,re.S); print(re.findall(r\"href=\\\"([^\\\"]*)\\\"\",m.group(0)) if m else \"no formats nav\")" $f; done; ls *.pdf
+=== (a) PDF format link on each page (header nav.edition-formats)
+critical-review.html: ['homotopical-encryption-paper1-explainer.pdf', 'critical-review.md', 'data/index.md']
+faq.html: ['homotopical-encryption-paper1-explainer.pdf', 'faq.md', 'data/index.md']
+glossary.html: ['homotopical-encryption-paper1-explainer.pdf', 'glossary.md', 'data/index.md']
+homotopical-encryption-paper1-explainer.html: ['homotopical-encryption-paper1-explainer.pdf', 'homotopical-encryption-paper1-explainer.md', 'data/index.md']
+homotopical-encryption-paper2-explainer.html: ['homotopical-encryption-paper1-explainer.pdf', 'homotopical-encryption-paper2-explainer.md', 'data/index.md']
+index.html: no formats nav
+lean-crosswalk.html: ['homotopical-encryption-paper1-explainer.pdf', 'homotopical-encryption-paper1-explainer.md']
+paper2-critical-review.html: ['homotopical-encryption-paper1-explainer.pdf', 'paper2-critical-review.md', 'data/index.md']
+paper2-lean-crosswalk.html: ['homotopical-encryption-paper1-explainer.pdf', 'paper2-lean-crosswalk.md', 'data/index.md']
+homotopical-encryption-paper1-explainer.pdf
+homotopical-encryption-paper2-explainer.pdf
+[exit 0]
+
+### 2026-12-02T08:15:35Z  cwd=<pilot>/thinking/attic/he/out/edition
+$ echo "--- pages linking the Paper 2 PDF (new edition):"; grep -l "href=\"homotopical-encryption-paper2-explainer.pdf\"" *.html || echo "(none)"; echo "--- live web/: Paper 2 page PDF link:"; grep -o "href=\"[^\"]*\.pdf\"" <pilot>/thinking/explorations/homotopical-encryption/web/homotopical-encryption-paper2-explainer.html | sort | uniq -c
+echo "=== (b) figures and captions"; for f in homotopical-encryption-paper1-explainer.html homotopical-encryption-paper2-explainer.html; do echo "$f new: <figure> $(grep -o "<figure[ >]" $f | wc -l), <figcaption> $(grep -o "<figcaption" $f | wc -l), <img> $(grep -o "<img " $f | wc -l) | live: <figure> $(grep -o "<figure[ >]" <pilot>/thinking/explorations/homotopical-encryption/web/$f | wc -l), <figcaption> $(grep -o "<figcaption" <pilot>/thinking/explorations/homotopical-encryption/web/$f | wc -l), <img> $(grep -o "<img " <pilot>/thinking/explorations/homotopical-encryption/web/$f | wc -l)"; done
+echo "--- how Figure 1 renders in the new edition:"; python3 -I -c "
+import re; s=open(\"homotopical-encryption-paper1-explainer.html\",encoding=\"utf-8\").read()
+i=s.find(\"one-bit-example\"); print(re.sub(r\"\s+\",\" \",s[i-40:i+900]))"
+--- pages linking the Paper 2 PDF (new edition):
+(none)
+--- live web/: Paper 2 page PDF link:
+      1 href="homotopical-encryption-paper2-explainer.pdf"
+      1 href="https://cs-people.bu.edu/tromer/papers/pcd.pdf"
+      1 href="https://cs.brown.edu/people/alysyans/papers/cl06.pdf"
+      2 href="https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper2/construction.pdf"
+=== (b) figures and captions
+homotopical-encryption-paper1-explainer.html new: <figure> 6, <figcaption> 0, <img> 6 | live: <figure> 6, <figcaption> 6, <img> 6
+homotopical-encryption-paper2-explainer.html new: <figure> 3, <figcaption> 0, <img> 3 | live: <figure> 3, <figcaption> 3, <img> 3
+--- how Figure 1 renders in the new edition:
+essage bit.</p> </blockquote> <p><a id="one-bit-example"></a></p> <figure class="kpress-figure" data-kpress-figure="image"> <img src="figures/hidden-lines.svg" alt="Two diagonal lines through the origin with the two perpendicular projections of the same ciphertext point." class="kpress-image" data-kpress-image="true" loading="lazy"> </figure> <p><em>Figure 1. The private sign selects a line. Dropping a perpendicular from the public dot recovers the message sign in the horizontal coordinate. The first coordinate of the paper’s three-coordinate ciphertext is zero and lies outside this drawing.</em></p> <p>The integer multiples of <span class="kpress-math kpress-math-inline" data-kpress-math="inline" data-kpress-math-renderer="katex"><span class="kpress-math-render" aria-hidden="true">\((1,1)\)</span><span class="kpress-math-semantic"><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mo stretchy="false">&#x
+[exit 0]
+
+### 2026-12-02T08:16:15Z  cwd=<pilot>/thinking/attic/he/out/edition
+$ echo "=== (c) one-bit-example"; grep -o "<p><a id=\"one-bit-example\"></a></p>" homotopical-encryption-paper1-explainer.html | wc -l; grep -o "href=\"homotopical-encryption-paper1-explainer[.a-z]*#one-bit-example\"" homotopical-encryption-paper2-explainer.html lean-crosswalk.html; pdftotext homotopical-encryption-paper1-explainer.pdf - | grep -c "Figure 1\."; echo "=== FAQ view (generated Markdown)"; cat faq.md; echo "=== FAQ headings in faq.html"; grep -o "<h[23] id=\"[^\"]*\">[^<]*" faq.html
+=== (c) one-bit-example
+1
+homotopical-encryption-paper2-explainer.html:href="homotopical-encryption-paper1-explainer.html#one-bit-example"
+1
+=== FAQ view (generated Markdown)
+# Questions About the Fresh-Sign One-Time Pad
+
+## What the One-Time-Pad Result Covers
+
+<h3 id="faq-one-ciphertext-leak">Does one ciphertext leak anything about the message?</h3>
+
+Not from the ciphertext alone, under the paper's conditions. Take the fresh-sign profile with a public matrix $A$ satisfying $A^{\mathsf T}A=dI$, a fixed public exact opening $a$, and a fresh uniform sign key that is used for this one message and is independent of it. Then the ciphertext bytes and their deterministic digests have the same probability law for every message, so seeing them leaves any prior on the message unchanged. For a uniform $n$-bit message, every decoder that sees only the ciphertext and independent random coins recovers the whole message with probability exactly $2^{-n}$. The ciphertext does reveal $a$, the opening $u$ and the mask $\tau=k\odot s$, but every message fits that mask under exactly one key. The result is about the ciphertext alone. It does not cover a published digest of the private operator $C_k$, which lets an observer test candidate keys, or other key-dependent data.
+
+See: [Explainer](homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad) · [Paper 1 TeX, Coupled Hodge Encryption section (03-coupled-encryption.tex), L584-L600, §3.8](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-coupled-encryption.tex) · [Paper 1 TeX, Coupled Hodge Encryption section (03-coupled-encryption.tex), L640-L645, published operator digest](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-coupled-encryption.tex) · [Lean module Protocol.Transfer.PathSignature.NativeSignSampler, module note L33-L37 and ciphertextDistribution_eq L383-L388](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean)
+
+<h3 id="faq-whole-scheme-secrecy">Does the one-time-pad result cover everything the scheme publishes?</h3>
+
+**Needs clarification.** Not as the paper states it. The paper and its Lean module limit perfect secrecy to the ciphertext alone, for one use of a fresh key. A published digest of the private operator $C_k$ lets an observer test each candidate key with a hash query, and the paper treats that wider view separately, with a commitment that uses a private nonce. The explainer's section heading and its perfect-secrecy sentence do not repeat the ciphertext-only restriction, so they can be read as covering the wider view. Whether the heading should carry the restriction or point to the commitment section is a question for the explainer's author, and the answer will settle the section's wording.
+
+See: [Explainer](homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad) · [Paper 1 TeX, Coupled Hodge Encryption section (03-coupled-encryption.tex), L586-L591, ciphertext-only secrecy](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-coupled-encryption.tex) · [Paper 1 TeX, Coupled Hodge Encryption section (03-coupled-encryption.tex), L640-L645, published operator digest](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-coupled-encryption.tex) · [Lean module Protocol.Transfer.PathSignature.NativeSignSampler, module note L33-L37](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean)
+
+## Beyond One Ciphertext
+
+<h3 id="faq-key-reuse">What happens if a key is reused?</h3>
+
+The one-time-pad guarantee is lost. It assumes one fresh key per message. If two messages $s_1,s_2$ are encrypted under the same sign key, the two public masks multiply to $\tau_1\odot\tau_2=s_1\odot s_2$, which is the bitwise XOR of the messages, and exactly $2^n$ ordered message pairs fit the two ciphertexts. One known message then recovers the key and every other message encrypted under it in the same profile. This is the paper's Proposition 3.10.
+
+See: [Paper 1 TeX, Coupled Hodge Encryption section (03-coupled-encryption.tex), L610-L631, Proposition 3.10 and its proof](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-coupled-encryption.tex) · [Paper 1 PDF, Homotopical Encryption, Hidden Hodge Operators and the Harmonic Cochain Problem, p. 17, Proposition 3.10](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/main.pdf) · [Explainer](homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad)
+
+<h3 id="faq-post-quantum">Is this post-quantum secure?</h3>
+
+**Incomplete.** For a single ciphertext under a fresh key, the secrecy does not depend on the attacker's computing power. The ciphertext has the same probability law for every message, so no decoder that sees only the ciphertext can beat a guess from the prior, however much computation it uses. That includes a quantum computer acting on the ciphertext, and it needs no hardness assumption. Paper 1 makes no post-quantum claim. Sharing the key lies outside the mechanism, so the key-sharing method decides that part. The bound for the wider view with a published commitment counts classical random-oracle queries and gives no guarantee for a concrete hash under quantum queries. A post-quantum claim for a deployed scheme would need an analysis the paper does not supply.
+
+See: [Explainer](homotopical-encryption-paper1-explainer.md#interpretation-for-homotopical-encryption) · [Review](critical-review.md#implications-and-tests-for-future-work) · [Paper 1 TeX, Coupled Hodge Encryption section (03-coupled-encryption.tex), L595-L597, every decoder succeeds with probability exactly 2^-n](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-coupled-encryption.tex) · [Paper 1 TeX, Coupled Hodge Encryption section (03-coupled-encryption.tex), L471-L473, key setup lies outside the mechanism](https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-coupled-encryption.tex)
+=== FAQ headings in faq.html
+<h2 id="what-the-one-time-pad-result-covers">What the One-Time-Pad Result Covers
+<h3 id="faq-one-ciphertext-leak">Does one ciphertext leak anything about the message?
+<h3 id="faq-whole-scheme-secrecy">Does the one-time-pad result cover everything the scheme publishes?
+<h2 id="beyond-one-ciphertext">Beyond One Ciphertext
+<h3 id="faq-key-reuse">What happens if a key is reused?
+<h3 id="faq-post-quantum">Is this post-quantum secure?
+[exit 0]
+
+### 2026-12-02T08:18:54Z  cwd=<pilot>/thinking
+$ echo "=== host deploy workflow vs build.py index.html"; grep -n "index.html\|robots" .github/workflows/pages.yml; ls attic/he/out/edition/index.html; cat attic/he/out/edition/index.html; echo "=== data download binding"; head -6 attic/he/out/edition/data/glossary.yaml; ls attic/he/out/edition/data; echo "=== promote message vs edition.previous"; grep -n "prior edition kept" <pilot>/evidence/transcripts/p7-promote.txt; ls -d attic/he/out/edition.previous 2>&1
+=== host deploy workflow vs build.py index.html
+44:          assert not (source / "index.html").exists()
+50:              assert "<head>" in html and 'name="robots"' not in html, page
+53:                  '<head>\n  <meta name="robots" content="noindex,nofollow">',
+attic/he/out/edition/index.html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0; url=homotopical-encryption-paper1-explainer.html">
+<title>How Homotopical Encryption Hides a Hodge Projection</title>
+</head>
+<body><p><a href="homotopical-encryption-paper1-explainer.html">How Homotopical Encryption Hides a Hodge Projection</a></p></body>
+</html>
+=== data download binding
+# Converted one way from explorations/homotopical-encryption/glossary.yaml (legacy
+# thinking.homotopical_encryption:Glossary/v1) by <pilot>/tools/convert_glossary.py.
+# Lost fields are listed in work/glossary-conversion-p1fs.md.
+softschema:
+  contract: ultimate_explainer:Glossary/v1
+  schema: schemas/glossary.schema.yaml
+faq.yaml
+glossary.yaml
+index.md
+=== promote message vs edition.previous
+7:promoted <pilot>/thinking/attic/he/out/staging-p1p2b -> <pilot>/thinking/attic/he/out/edition; prior edition kept at <pilot>/thinking/attic/he/out/edition.previous
+ls: cannot access 'attic/he/out/edition.previous': No such file or directory
+[exit 2]
+
+### 2026-12-02T08:18:59Z  cwd=<pilot>/thinking/attic/he/out/edition
+$ echo "=== local filesystem paths in the promoted edition"; grep -r -a -n -o "<home-root>/[A-Za-z0-9_./-]*\|<tmp>/[A-Za-z0-9_./-]*\|<home>/[A-Za-z0-9_./-]*" --exclude-dir=_kpress . | sort | uniq -c; for f in *.pdf; do printf "%s: " $f; pdftotext $f - | grep -c "<home-root>/"; done
+=== local filesystem paths in the promoted edition
+      1 ./data/glossary.yaml:2:<pilot>/tools/convert_glossary.py.
+homotopical-encryption-paper1-explainer.pdf: 0
+homotopical-encryption-paper2-explainer.pdf: 0
+[exit 1]

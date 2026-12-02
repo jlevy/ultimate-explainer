@@ -1,0 +1,28 @@
+
+### 2026-12-02T08:09:24Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/editions/build.py <pilot>/thinking/explorations/homotopical-encryption/edition-p1p2.yaml --out <pilot>/thinking/attic/he/out/staging-p1p2 --pdf --chromium /usr/bin/google-chrome 2>&1 | grep -v UV_NATIVE_TLS; ls <pilot>/thinking/attic/he/out/staging-p1p2
+✔︎ built explainer, paper2, review, paper2-review, paper2-crosswalk, glossary, faq into <pilot>/thinking/attic/he/out/staging-p1p2
+_kpress
+build.json
+critical-review.html
+critical-review.md
+data
+edition.css
+faq.html
+faq.md
+figures
+glossary.html
+glossary.md
+homotopical-encryption-paper1-explainer.html
+homotopical-encryption-paper1-explainer.md
+homotopical-encryption-paper1-explainer.pdf
+homotopical-encryption-paper2-explainer.html
+homotopical-encryption-paper2-explainer.md
+homotopical-encryption-paper2-explainer.pdf
+index.html
+lean-crosswalk.html
+paper2-critical-review.html
+paper2-critical-review.md
+paper2-lean-crosswalk.html
+paper2-lean-crosswalk.md
+[exit 0]

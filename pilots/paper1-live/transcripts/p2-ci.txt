@@ -1,0 +1,156 @@
+
+### 2026-12-02T07:04:24Z  cwd=<pilot>
+$ NO_PROXY=api.github.com,github.com no_proxy=api.github.com,github.com ~/.local/bin/gh api repos/what-social-construct/homotopical-encrypt/actions/runs/46356695423 > thinking/attic/he/sources/ci/run-46356695423.json; echo "gh exit $?"; sha256sum thinking/attic/he/sources/ci/run-46356695423.json; python3 -I -c "
+import json
+r=json.load(open(\"thinking/attic/he/sources/ci/run-46356695423.json\"))
+for k in [\"id\",\"name\",\"display_title\",\"event\",\"status\",\"conclusion\",\"head_sha\",\"head_branch\",\"path\",\"run_number\",\"run_attempt\",\"created_at\",\"run_started_at\",\"updated_at\",\"html_url\",\"workflow_id\"]:
+    print(k+\":\", r.get(k))
+"
+gh exit 0
+de213495a7c17717d7aa7da1bba1234e84942b5b98dde6929f2ebbb2b6d882a6  thinking/attic/he/sources/ci/run-46356695423.json
+id: 46356695423
+name: Lean and manuscript review
+display_title: Verify Paper 1's mechanism and exact ciphertext partition across all …
+event: push
+status: completed
+conclusion: success
+head_sha: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+head_branch: main
+path: .github/workflows/ci.yml
+run_number: 67
+run_attempt: 1
+created_at: 2026-11-30T04:59:57Z
+run_started_at: 2026-11-30T04:59:57Z
+updated_at: 2026-11-30T05:14:35Z
+html_url: https://github.com/what-social-construct/homotopical-encrypt/actions/runs/46356695423
+workflow_id: 237538401
+[exit 0]
+
+### 2026-12-02T07:04:30Z  cwd=<pilot>
+$ NO_PROXY=api.github.com,github.com no_proxy=api.github.com,github.com ~/.local/bin/gh api repos/what-social-construct/homotopical-encrypt/actions/runs/46356695423/jobs > thinking/attic/he/sources/ci/run-46356695423-jobs.json; echo "gh exit $?"; sha256sum thinking/attic/he/sources/ci/run-46356695423-jobs.json; python3 -I -c "
+import json
+j=json.load(open(\"thinking/attic/he/sources/ci/run-46356695423-jobs.json\"))
+print(\"total_count:\", j[\"total_count\"])
+for job in j[\"jobs\"]:
+    print(\"JOB\", job[\"id\"], repr(job[\"name\"]), job[\"status\"], job[\"conclusion\"], job[\"head_sha\"], job[\"started_at\"], job[\"completed_at\"])
+    for s in job[\"steps\"]:
+        print(\"   step\", s[\"number\"], repr(s[\"name\"]), s[\"conclusion\"])
+"
+gh exit 0
+23619fd656a70587b47881ce200ab8ce35d99bf2477170709edd3a2b71fb551d  thinking/attic/he/sources/ci/run-46356695423-jobs.json
+total_count: 2
+JOB 141642363940 'manuscripts' completed success eac922d4b54a6375f53bac0bb1522dec5c4dbd09 2026-11-30T04:59:59Z 2026-11-30T05:01:22Z
+   step 1 'Set up job' success
+   step 2 'Run actions/checkout@v4' success
+   step 3 'Install TeX' success
+   step 4 'Build Paper 1' success
+   step 5 'Build Paper 3' success
+   step 6 'Build native construction note' success
+   step 12 'Post Run actions/checkout@v4' success
+   step 13 'Complete job' success
+JOB 141642364171 'lean' completed success eac922d4b54a6375f53bac0bb1522dec5c4dbd09 2026-11-30T04:59:59Z 2026-11-30T05:14:34Z
+   step 1 'Set up job' success
+   step 2 'Run actions/checkout@v4' success
+   step 3 'Install elan' success
+   step 4 'Run actions/cache@v4' success
+   step 5 'Fetch pinned Mathlib cache' success
+   step 6 'Build proofs and transition examples' success
+   step 7 'Check Paper 1 CVP reductions and finite recovery' success
+   step 8 'Run native encryption and byte recovery' success
+   step 15 'Post Run actions/cache@v4' success
+   step 16 'Post Run actions/checkout@v4' success
+   step 17 'Complete job' success
+[exit 0]
+
+### 2026-12-02T07:04:41Z  cwd=<pilot>
+$ NO_PROXY=api.github.com,github.com no_proxy=api.github.com,github.com timeout 120 ~/.local/bin/gh api repos/what-social-construct/homotopical-encrypt/actions/jobs/141642364171/logs > thinking/attic/he/sources/ci/job-141642364171-lean.log 2> thinking/attic/he/sources/ci/job-logs.stderr; echo "gh exit $?"; cat thinking/attic/he/sources/ci/job-logs.stderr | head -5; ls -l thinking/attic/he/sources/ci/; wc -l thinking/attic/he/sources/ci/job-141642364171-lean.log
+gh exit 1
+the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway
+total 28
+-rw-r--r-- 1 root root     0 Dec  2 07:04 job-141642364171-lean.log
+-rw-r--r-- 1 root root    99 Dec  2 07:04 job-logs.stderr
+-rw-r--r-- 1 root root  5104 Dec  2 07:04 run-46356695423-jobs.json
+-rw-r--r-- 1 root root 14687 Dec  2 07:04 run-46356695423.json
+0 thinking/attic/he/sources/ci/job-141642364171-lean.log
+[exit 0]
+
+### 2026-12-02T07:04:48Z  cwd=<pilot>
+$ NO_PROXY=api.github.com,github.com no_proxy=api.github.com,github.com timeout 120 ~/.local/bin/gh api --allow-escape-sequences repos/what-social-construct/homotopical-encrypt/actions/jobs/141642364171/logs > thinking/attic/he/sources/ci/job-141642364171-lean.log 2> thinking/attic/he/sources/ci/job-logs.stderr; echo "gh exit $?"; head -c 300 thinking/attic/he/sources/ci/job-logs.stderr; sha256sum thinking/attic/he/sources/ci/job-141642364171-lean.log; wc -l thinking/attic/he/sources/ci/job-141642364171-lean.log; sed -e "s/\x1b\[[0-9;]*[A-Za-z]//g" thinking/attic/he/sources/ci/job-141642364171-lean.log > thinking/attic/he/sources/ci/job-141642364171-lean.noesc.log; grep -n -E "##\[group\]Run|NativeSignSampler|NativeSignPrivacy|NativeRecovery|declaration uses .sorry|error:|Build completed|Protocol.Transfer\b" thinking/attic/he/sources/ci/job-141642364171-lean.noesc.log | grep -v "^.*warning: .*linter" | head -40
+gh exit 0
+dc65edc36ccfb89000f2fe24a4d450c46c7c32525cc32988dc60e7914ec00558  thinking/attic/he/sources/ci/job-141642364171-lean.log
+1985 thinking/attic/he/sources/ci/job-141642364171-lean.log
+2:2026-11-30T05:00:00.1856383Z ##[group]Runner Image Provisioner
+16:2026-11-30T05:00:00.1867006Z ##[group]Runner Image
+35:2026-11-30T05:00:00.7935435Z ##[group]Run actions/checkout@v4
+108:2026-11-30T05:00:02.2003327Z ##[group]Run curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+114:2026-11-30T05:00:02.5027625Z ##[group]Run actions/cache@v4
+128:2026-11-30T05:00:02.7048994Z ##[group]Run lake exe cache get
+298:2026-11-30T05:01:28.3343457Z ##[group]Run lake build && lake build Protocol.Core Protocol.Ledger.Examples Protocol.Ledger.EvidenceExamples Protocol.Storage.Core Protocol.Storage.Examples Protocol.Storage.AnchorExamples Protocol.Storage.CanonicalRS Protocol.Storage.CanonicalThreeLevel Protocol.Storage.CanonicalCalibration HCP.AxisFamily TCB.HCPAxisFamily Protocol.Ephemeral.Examples Protocol.Ephemeral.HCP Protocol.Transfer Protocol.Storage.Retrieval Palomar.PaperOne.Solution Palomar.PaperThree.Solution Palomar.PaperThree.Application.Solution
+299:2026-11-30T05:01:28.3347751Z lake build && lake build Protocol.Core Protocol.Ledger.Examples Protocol.Ledger.EvidenceExamples Protocol.Storage.Core Protocol.Storage.Examples Protocol.Storage.AnchorExamples Protocol.Storage.CanonicalRS Protocol.Storage.CanonicalThreeLevel Protocol.Storage.CanonicalCalibration HCP.AxisFamily TCB.HCPAxisFamily Protocol.Ephemeral.Examples Protocol.Ephemeral.HCP Protocol.Transfer Protocol.Storage.Retrieval Palomar.PaperOne.Solution Palomar.PaperThree.Solution Palomar.PaperThree.Application.Solution
+1044:2026-11-30T05:08:14.4196006Z ✔ [9344/9434] Built Protocol.Transfer.PathSignature.NativeCircuit (5.8s)
+1092:2026-11-30T05:08:36.3895586Z ✔ [9363/9434] Built Protocol.Transfer.Signing (2.9s)
+1095:2026-11-30T05:08:38.1935424Z ✔ [9366/9436] Built Protocol.Transfer.Operational (3.8s)
+1101:2026-11-30T05:08:41.9205872Z ✔ [9368/9436] Built Protocol.Transfer.PathSignature.NativeRelation (5.3s)
+1103:2026-11-30T05:08:45.1245826Z ✔ [9370/9436] Built Protocol.Transfer.Issuance (3.3s)
+1104:2026-11-30T05:08:45.2242784Z ✔ [9371/9436] Built Protocol.Transfer.PathSignature.Codec (3.4s)
+1105:2026-11-30T05:08:47.4315657Z ✔ [9372/9436] Built Protocol.Transfer.Certificates.Codec (4.5s)
+1109:2026-11-30T05:08:52.0405883Z ✔ [9376/9437] Built Protocol.Transfer.Owned (3.0s)
+1110:2026-11-30T05:08:52.3446185Z ✔ [9377/9437] Built Protocol.Transfer.Certificates.SampledMCA (3.7s)
+1115:2026-11-30T05:08:57.1576973Z ✔ [9382/9437] Built Protocol.Transfer.PathSignature.NativeSampler (4.1s)
+1116:2026-11-30T05:08:59.4675832Z ✔ [9383/9437] Built Protocol.Transfer.PathSignature.NativeCircuitBounds (6.5s)
+1117:2026-11-30T05:09:00.5733658Z ✔ [9384/9437] Built Protocol.Transfer.PathSignature.NativeSignSampler (4.9s)
+1118:2026-11-30T05:09:00.9795732Z ✔ [9385/9437] Built Protocol.Transfer.Certificates.Calibration (3.8s)
+1119:2026-11-30T05:09:01.3830826Z ✔ [9386/9437] Built Protocol.Transfer.PathSignature.NativeProgram (4.8s)
+1120:2026-11-30T05:09:03.1867952Z ✔ [9387/9437] Built Protocol.Transfer.Certificates.Evidence (3.8s)
+1122:2026-11-30T05:09:04.8965616Z ✔ [9389/9440] Built Protocol.Transfer.Anchored (3.4s)
+1125:2026-11-30T05:09:06.6980124Z ✔ [9392/9440] Built Protocol.Transfer.PublicView (3.5s)
+1128:2026-11-30T05:09:09.7057473Z ✔ [9395/9440] Built Protocol.Transfer.Owned.Executable (3.7s)
+1129:2026-11-30T05:09:10.8105736Z ✔ [9396/9440] Built Protocol.Transfer.PathSignature.NativeRecovery (4.1s)
+1130:2026-11-30T05:09:12.2135988Z ✔ [9397/9440] Built Protocol.Transfer.PathSignature.NativeNoiseRefresh (4.0s)
+1131:2026-11-30T05:09:13.3152206Z ✔ [9398/9440] Built Protocol.Transfer.PathSignature.NativeCircuitRanges (5.2s)
+1132:2026-11-30T05:09:13.4153825Z ✔ [9399/9440] Built Protocol.Transfer.PathSignature.NativeSignPrivacy (3.8s)
+1133:2026-11-30T05:09:15.0285585Z ✔ [9400/9440] Built Protocol.Transfer.PathSignature.NativeOperatorGuessing (4.2s)
+1135:2026-11-30T05:09:16.3295948Z ✔ [9402/9442] Built Protocol.Transfer.PathSignature.NativeCommitted (4.1s)
+1136:2026-11-30T05:09:17.5315630Z ✔ [9403/9442] Built Protocol.Transfer.Certificates.Bundle (4.2s)
+1138:2026-11-30T05:09:18.6315784Z ✔ [9405/9442] Built Protocol.Transfer.Native (3.6s)
+1139:2026-11-30T05:09:19.4325747Z ✔ [9406/9442] Built Protocol.Transfer.Security (3.1s)
+1140:2026-11-30T05:09:20.7355916Z ✔ [9407/9442] Built Protocol.Transfer.Confidentiality (3.1s)
+1141:2026-11-30T05:09:21.1371812Z ✔ [9408/9442] Built Protocol.Transfer.PublicAssembly (3.2s)
+1145:2026-11-30T05:09:23.5435922Z ✔ [9412/9444] Built Protocol.Transfer.PathSignature.NativeSignSampler.Recovery (2.9s)
+1147:2026-11-30T05:09:24.5536003Z ✔ [9414/9444] Built Protocol.Transfer.PathSignature.NativeSignSampler.CheckedRecovery (3.4s)
+1148:2026-11-30T05:09:26.1586069Z ✔ [9415/9444] Built Protocol.Transfer.PathSignature.NativeCommittedPrivacy (3.9s)
+[exit 0]
+
+### 2026-12-02T07:04:55Z  cwd=<pilot>
+$ L=thinking/attic/he/sources/ci/job-141642364171-lean.noesc.log; sha256sum $L; echo "--- sorry mentions:"; grep -c -i "sorry" $L; grep -n -i "sorry" $L | head -5; echo "--- toolchain lines:"; grep -n -i -E "leanprover/lean4|info: installing|lean4:v|Lean \(version" $L | head -8; echo "--- warnings mentioning the three modules:"; grep -n -E "warning: .*(NativeSignSampler|NativeSignPrivacy|NativeRecovery)\.lean" $L | head; echo "--- build summary lines:"; grep -n -E "Build completed successfully|##\[error\]" $L | head; echo "--- #print axioms in log:"; grep -c "print axioms" $L
+4a523c2fd19018aadd698ba33c5071f0dc877949c3f097a5bb22f30ef57afadc  thinking/attic/he/sources/ci/job-141642364171-lean.noesc.log
+--- sorry mentions:
+16
+1794:2026-11-30T05:13:07.9965530Z warning: Palomar/PaperOne/Mechanism/Challenge.lean:36:8: declaration uses `sorry`
+1795:2026-11-30T05:13:07.9995067Z warning: Palomar/PaperOne/Mechanism/Challenge.lean:137:8: declaration uses `sorry`
+1796:2026-11-30T05:13:08.0063345Z warning: Palomar/PaperOne/Mechanism/Challenge.lean:161:8: declaration uses `sorry`
+1797:2026-11-30T05:13:08.0129417Z warning: Palomar/PaperOne/Mechanism/Challenge.lean:172:8: declaration uses `sorry`
+1798:2026-11-30T05:13:08.0135346Z warning: Palomar/PaperOne/Mechanism/Challenge.lean:274:8: declaration uses `sorry`
+--- toolchain lines:
+133:2026-11-30T05:00:06.4031027Z info: installing <ci-runner-home>/.elan/toolchains/leanprover--lean4---v4.35.0
+168:2026-11-30T05:00:40.1347930Z info: Cli: fetching revision 'c24fe6078c630e89b489bffe59b3e20ac30d12c8' from https://github.com/leanprover/lean4-cli
+--- warnings mentioning the three modules:
+--- build summary lines:
+1362:2026-11-30T05:12:30.0109643Z Build completed successfully (9637 jobs).
+1778:2026-11-30T05:12:53.2386854Z Build completed successfully (4411 jobs).
+1938:2026-11-30T05:13:43.8756417Z Build completed successfully (4158 jobs).
+--- #print axioms in log:
+0
+[exit 1]
+
+### 2026-12-02T07:12:43Z  cwd=<pilot>
+$ L=thinking/attic/he/sources/ci/job-141642364171-lean.noesc.log; echo "--- all sorry lines, file part only:"; grep -i "sorry" $L | sed -E "s/^[0-9TZ:.-]+ //" | sed -E "s/:[0-9]+:[0-9]+:.*//" | sort | uniq -c; echo "--- Built lines for the three modules:"; grep -n -E "Built Protocol\.Transfer\.PathSignature\.(NativeSignSampler|NativeRecovery|NativeSignPrivacy) " $L; echo "--- Built Protocol.Transfer (target itself):"; grep -n -E "Built Protocol\.Transfer( |$)" $L | head
+--- all sorry lines, file part only:
+     16 warning: Palomar/PaperOne/Mechanism/Challenge.lean
+--- Built lines for the three modules:
+1117:2026-11-30T05:09:00.5733658Z ✔ [9384/9437] Built Protocol.Transfer.PathSignature.NativeSignSampler (4.9s)
+1129:2026-11-30T05:09:10.8105736Z ✔ [9396/9440] Built Protocol.Transfer.PathSignature.NativeRecovery (4.1s)
+1132:2026-11-30T05:09:13.4153825Z ✔ [9399/9440] Built Protocol.Transfer.PathSignature.NativeSignPrivacy (3.8s)
+--- Built Protocol.Transfer (target itself):
+1360:2026-11-30T05:12:26.7970220Z ✔ [9635/9637] Built Protocol.Transfer (1.9s)
+[exit 0]

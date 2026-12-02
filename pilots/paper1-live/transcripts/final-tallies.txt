@@ -1,0 +1,32 @@
+
+### 2026-12-02T07:30:01Z  cwd=<pilot>/thinking/explorations/homotopical-encryption/work
+$ python3 -I -c "
+import yaml
+from collections import Counter
+c=yaml.safe_load(open(\"claims.yaml\"))[\"claims\"][\"items\"]
+print(\"claims\", len(c))
+print(\"evidence_status\", dict(Counter(x[\"evidence_status\"] for x in c)))
+print(\"rung\", dict(Counter(x[\"rung\"] for x in c)))
+print(\"attributed_to\", dict(Counter(x[\"attributed_to\"] for x in c)))
+print(\"reproduced with limits\", sum(1 for x in c if x[\"evidence_status\"]==\"reproduced\" and x.get(\"limits\")))
+k=yaml.safe_load(open(\"citation-checks.yaml\"))[\"citation_checks\"][\"items\"]
+print(\"checks\", len(k), dict(Counter((x[\"purpose\"],x[\"verdict\"]) for x in k)), dict(Counter(x[\"method\"] for x in k)))
+s=yaml.safe_load(open(\"sources.yaml\"))[\"sources\"][\"items\"]
+print(\"sources\", len(s), \"p1fs-src\", sum(x[\"id\"].startswith(\"p1fs-src-\") for x in s), \"p1fs-gsrc\", sum(x[\"id\"].startswith(\"p1fs-gsrc-\") for x in s))
+g=yaml.safe_load(open(\"glossary.yaml\"))[\"glossary\"][\"terms\"]
+print(\"glossary terms\", len(g), \"with exception\", sum(1 for t in g if t.get(\"exception\")))
+m=yaml.safe_load(open(\"manifest.yaml\"))[\"manifest\"]
+print(\"manifest inputs\", len(m[\"inputs\"]), \"artifacts\", len(m[\"artifacts\"]), \"checks\", dict(Counter(x[\"status\"] for x in m[\"checks\"])))
+print(\"recipes\", [(r[\"id\"], r[\"status\"]) for r in m[\"recipes\"]])
+"
+claims 11
+evidence_status {'source-reported': 6, 'reproduced': 4, 'derived': 1}
+rung {'observation': 9, 'interpretation': 1, 'implication': 1}
+attributed_to {'original': 7, 'explainer': 4}
+reproduced with limits 4
+checks 31 {('evidence', 'supported'): 20, ('evidence', 'partial'): 5, ('navigation', 'reaches'): 6} {'self-review': 17, 'tool-run': 8, 'resolver': 6}
+sources 47 p1fs-src 19 p1fs-gsrc 28
+glossary terms 93 with exception 6
+manifest inputs 35 artifacts 9 checks {'passed': 11, 'not-run': 2}
+recipes [('prepare-sources', 'done'), ('read-a-repository', 'partial'), ('research-context-and-evidence', 'partial'), ('build-a-glossary', 'partial'), ('track-clarifications', 'partial'), ('write-the-explainer', 'skipped')]
+[exit 0]

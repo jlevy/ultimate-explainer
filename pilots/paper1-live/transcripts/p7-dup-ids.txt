@@ -1,0 +1,34 @@
+
+### 2026-12-02T08:15:20Z  cwd=<tmp>
+$ echo "=== promoted edition"; python3 -I <pilot>/tools/p7_dup_ids.py <pilot>/thinking/attic/he/out/edition; echo "=== build 1 (Paper 1 only) staging copy"; python3 -I <pilot>/tools/p7_dup_ids.py <pilot>/thinking/attic/he/check/staging-p7-build1; echo "=== live v0.1.4 web/ (reference)"; python3 -I <pilot>/tools/p7_dup_ids.py <pilot>/thinking/explorations/homotopical-encryption/web
+=== promoted edition
+critical-review.html: 77 id attributes, 77 distinct, 0 duplicated
+faq.html: 28 id attributes, 28 distinct, 0 duplicated
+glossary.html: 121 id attributes, 121 distinct, 0 duplicated
+homotopical-encryption-paper1-explainer.html: 180 id attributes, 180 distinct, 0 duplicated
+homotopical-encryption-paper2-explainer.html: 102 id attributes, 102 distinct, 0 duplicated
+index.html: 0 id attributes, 0 distinct, 0 duplicated
+lean-crosswalk.html: 58 id attributes, 58 distinct, 0 duplicated
+paper2-critical-review.html: 42 id attributes, 42 distinct, 0 duplicated
+paper2-lean-crosswalk.html: 36 id attributes, 36 distinct, 0 duplicated
+TOTAL duplicated ids across files: 0
+=== build 1 (Paper 1 only) staging copy
+critical-review.html: 77 id attributes, 77 distinct, 0 duplicated
+faq.html: 28 id attributes, 28 distinct, 0 duplicated
+glossary.html: 121 id attributes, 121 distinct, 0 duplicated
+homotopical-encryption-paper1-explainer.html: 180 id attributes, 180 distinct, 0 duplicated
+index.html: 0 id attributes, 0 distinct, 0 duplicated
+TOTAL duplicated ids across files: 0
+=== live v0.1.4 web/ (reference)
+critical-review.html: 77 id attributes, 77 distinct, 0 duplicated
+glossary.html: 124 id attributes, 124 distinct, 0 duplicated
+homotopical-encryption-paper1-explainer-standalone.html: 178 id attributes, 178 distinct, 0 duplicated
+homotopical-encryption-paper1-explainer.html: 191 id attributes, 191 distinct, 0 duplicated
+homotopical-encryption-paper2-explainer-standalone.html: 100 id attributes, 100 distinct, 0 duplicated
+homotopical-encryption-paper2-explainer.html: 102 id attributes, 102 distinct, 0 duplicated
+lean-crosswalk.html: 58 id attributes, 58 distinct, 0 duplicated
+paper2-critical-review.html: 42 id attributes, 42 distinct, 0 duplicated
+paper2-lean-crosswalk.html: 36 id attributes, 36 distinct, 0 duplicated
+recovery-demo.html: 0 id attributes, 0 distinct, 0 duplicated
+TOTAL duplicated ids across files: 0
+[exit 0]

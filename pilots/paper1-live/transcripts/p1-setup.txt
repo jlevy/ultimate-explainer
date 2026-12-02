@@ -1,0 +1,28 @@
+
+### 2026-12-02T07:02:35Z  cwd=<pilot>
+$ git clone --local --no-hardlinks <thinking-ref> <pilot>/thinking && git -C <pilot>/thinking switch -c ue-pilot/p1-fresh-sign && git -C <pilot>/thinking log --oneline -1 && git -C <pilot>/thinking remote -v
+Cloning into '<pilot>/thinking'...
+warning: source repository is shallow, ignoring --local
+warning: --local is ignored
+Switched to a new branch 'ue-pilot/p1-fresh-sign'
+31334f0 Publish the Homotopical Encryption Paper 2 companion
+origin	<thinking-ref> (fetch)
+origin	<thinking-ref> (push)
+[exit 0]
+
+### 2026-12-02T07:02:40Z  cwd=<pilot>
+$ git -C <pilot>/thinking remote set-url --push origin NO-PUSH-ue-pilot-local-only && git -C <pilot>/thinking remote -v && git -C <pilot>/thinking rev-parse HEAD && git -C <pilot>/thinking check-ignore -v attic/he/x && mkdir -p <pilot>/thinking/attic/he/sources <pilot>/thinking/attic/he/check <pilot>/thinking/attic/he/out && git -C <pilot>/thinking status --porcelain --ignored
+origin	<thinking-ref> (fetch)
+origin	NO-PUSH-ue-pilot-local-only (push)
+31334f09f77b1e7ebb1e3668f180f76bb82afd28
+.gitignore:5:/attic/	attic/he/x
+[exit 0]
+
+### 2026-12-02T07:02:46Z  cwd=<pilot>
+$ git clone --no-checkout https://github.com/what-social-construct/homotopical-encrypt <pilot>/upstream 2>&1 | grep -v "^Receiving objects\|^Resolving deltas\|^remote: Counting\|^remote: Compressing" ; git -C <pilot>/upstream checkout --detach eac922d4b54a6375f53bac0bb1522dec5c4dbd09 && git -C <pilot>/upstream rev-parse HEAD && git -C <pilot>/upstream log -1 --format="%H %ad %s" --date=iso-strict && du -sh <pilot>/upstream
+Cloning into '<pilot>/upstream'...
+HEAD is now at eac922d Verify Paper 1's mechanism and exact ciphertext partition across all four sections
+eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+eac922d4b54a6375f53bac0bb1522dec5c4dbd09 2026-11-29T23:57:18-05:00 Verify Paper 1's mechanism and exact ciphertext partition across all four sections
+38M	<pilot>/upstream
+[exit 0]

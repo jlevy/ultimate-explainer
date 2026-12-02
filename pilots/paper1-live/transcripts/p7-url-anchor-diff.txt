@@ -1,0 +1,121 @@
+
+### 2026-12-02T08:15:45Z  cwd=<tmp>
+$ python3 -I <pilot>/tools/p7_url_anchor_diff.py <pilot>/thinking/explorations/homotopical-encryption/web <pilot>/thinking/attic/he/out/edition
+files in OLD: 111; in NEW: 117; OLD files missing from NEW: 11
+  MISSING FILE _kpress/js/tooltips.f339466e30f029e3.js
+  MISSING FILE _kpress/licenses/LICENSE
+  MISSING FILE _kpress/licenses/NOTICE.txt
+  MISSING FILE contrast-icon.svg
+  MISSING FILE definition-previews.css
+  MISSING FILE definition-previews.js
+  MISSING FILE glossary.schema.json
+  MISSING FILE glossary.yaml
+  MISSING FILE homotopical-encryption-paper1-explainer-standalone.html
+  MISSING FILE homotopical-encryption-paper2-explainer-standalone.html
+  MISSING FILE recovery-demo.html
+NEW files not in OLD: 17 (e.g. ['_kpress/css/mono-planetaire-400-italic.34bd1d5b7aa5a794.css', '_kpress/css/mono-planetaire-400-normal.9a5f82ca54019902.css', '_kpress/css/mono-planetaire-700-italic.8fe04148a6caac2d.css', '_kpress/css/mono-planetaire-700-normal.c5232ad5d38dc5a6.css', '_kpress/fonts/planetaire-mono-text-latin-400-italic.woff2', '_kpress/fonts/planetaire-mono-text-latin-400-normal.woff2', '_kpress/fonts/planetaire-mono-text-latin-700-italic.woff2', '_kpress/fonts/planetaire-mono-text-latin-700-normal.woff2'])
+critical-review.html: OLD ids 77, NEW ids 77, OLD ids missing from NEW 0
+glossary.html: OLD ids 124, NEW ids 121, OLD ids missing from NEW 3
+  MISSING ANCHOR glossary.html#find-a-term
+  MISSING ANCHOR glossary.html#start-with-the-decoding-problem
+  MISSING ANCHOR glossary.html#structured-glossary
+homotopical-encryption-paper1-explainer.html: OLD ids 191, NEW ids 180, OLD ids missing from NEW 11
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-minus-drop
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-minus-label
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-minus-point
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-plot-description
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-plot-title
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-plus-drop
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-plus-label
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-plus-point
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-target
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-target-label
+  MISSING ANCHOR homotopical-encryption-paper1-explainer.html#recovery-tip
+homotopical-encryption-paper2-explainer.html: OLD ids 102, NEW ids 102, OLD ids missing from NEW 0
+lean-crosswalk.html: OLD ids 58, NEW ids 58, OLD ids missing from NEW 0
+paper2-critical-review.html: OLD ids 42, NEW ids 42, OLD ids missing from NEW 0
+paper2-lean-crosswalk.html: OLD ids 36, NEW ids 36, OLD ids missing from NEW 0
+TOTAL missing anchors on pages present in both: 14
+[exit 0]
+
+### 2026-12-02T08:15:55Z  cwd=<pilot>/thinking/explorations/homotopical-encryption
+$ echo "--- _kpress/licenses old vs new:"; ls web/_kpress/licenses; echo "|"; ls <pilot>/thinking/attic/he/out/edition/_kpress/licenses; head -5 web/_kpress/licenses/NOTICE.txt; echo "--- are the lost anchors linked anywhere in the live edition or sources?"; for a in find-a-term start-with-the-decoding-problem structured-glossary recovery-tip recovery-target recovery-plot-title; do printf "%s: " $a; grep -l -r --include=*.html --include=*.md "#$a\b" web/ *.md 2>/dev/null | tr "\n" " "; echo; done; echo "--- where recovery-* ids live in the live page:"; grep -o "<[a-z]* [^>]*id=\"recovery-[^\"]*\"" web/homotopical-encryption-paper1-explainer.html | head -3; grep -n "recovery-demo" homotopical-encryption-paper1-explainer.md build_reading_edition.py | head -5; echo "--- live glossary headings lost:"; grep -o "<h[1-6][^>]*id=\"\(find-a-term\|start-with-the-decoding-problem\|structured-glossary\)\"[^>]*>[^<]*" web/glossary.html
+--- _kpress/licenses old vs new:
+LICENSE
+NOTICE.txt
+github-slugger.txt
+katex.txt
+lucide.txt
+pt-serif.txt
+source-sans-3.txt
+source-serif-4.txt
+source.txt
+|
+github-slugger.txt
+katex.txt
+lucide.txt
+pt-serif.txt
+source-sans-3.txt
+source-serif-4.txt
+source.txt
+# KPress Notices
+
+KPress’s own license is AGPL-3.0-or-later, declared in `LICENSE`. This file records the
+third-party components KPress vendors or bundles, each under its own license,
+independent of KPress’s license.
+--- are the lost anchors linked anywhere in the live edition or sources?
+find-a-term: web/glossary.html 
+start-with-the-decoding-problem: web/glossary.html 
+structured-glossary: web/glossary.html 
+recovery-tip: web/homotopical-encryption-paper1-explainer.html 
+recovery-target: 
+recovery-plot-title: 
+--- where recovery-* ids live in the live page:
+<title id="recovery-plot-title"
+<desc id="recovery-plot-description"
+<marker id="recovery-tip"
+build_reading_edition.py:142:            demo = (SOURCE / "recovery-demo.html").read_text(encoding="utf-8")
+build_reading_edition.py:324:    (output / "recovery-demo.html").write_text(
+--- live glossary headings lost:
+<h2 id="start-with-the-decoding-problem">Start With the Decoding Problem
+<h2 id="find-a-term">Find a Term
+<h2 id="structured-glossary">Structured Glossary
+[exit 0]
+
+### 2026-12-02T08:16:01Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q --with kpress==0.3.13 python3 -c "
+from importlib.resources import files
+from importlib import metadata
+d=files(\"kpress\").joinpath(\"licenses\"); print(\"kpress/licenses:\", sorted(p.name for p in d.iterdir()) if d.is_dir() else \"(none)\")
+print(\"dist license files:\", [str(f) for f in metadata.distribution(\"kpress\").files if \"LICEN\" in str(f).upper() or \"NOTICE\" in str(f).upper()])
+" 2>&1 | grep -v UV_NATIVE_TLS
+kpress/licenses: ['b612-mono-epl-2.0.txt', 'b612-mono.txt', 'github-slugger.txt', 'hack.txt', 'katex.txt', 'lucide.txt', 'nerd-fonts.txt', 'planetaire-mono.txt', 'pt-serif.txt', 'source-sans-3.txt', 'source-serif-4.txt']
+dist license files: ['kpress-0.3.13.dist-info/licenses/LICENSE', 'kpress-0.3.13.dist-info/licenses/NOTICE.md', 'kpress/licenses/b612-mono-epl-2.0.txt', 'kpress/licenses/b612-mono.txt', 'kpress/licenses/github-slugger.txt', 'kpress/licenses/hack.txt', 'kpress/licenses/katex.txt', 'kpress/licenses/lucide.txt', 'kpress/licenses/nerd-fonts.txt', 'kpress/licenses/planetaire-mono.txt', 'kpress/licenses/pt-serif.txt', 'kpress/licenses/source-sans-3.txt', 'kpress/licenses/source-serif-4.txt']
+[exit 0]
+
+### 2026-12-02T08:16:06Z  cwd=<pilot>/thinking/attic/he/out/edition
+$ echo "--- font families shipped under _kpress/fonts:"; ls _kpress/fonts | sed -E "s/-(latin|text-latin).*//" | sort | uniq -c; echo "--- license files shipped:"; ls _kpress/licenses; grep -n "KPRESS_LICENSES = (" -A 8 <skill>/assets/editions/build.py
+--- font families shipped under _kpress/fonts:
+     12 kpress-print-sans
+      1 kpress-quotes.woff2
+      4 planetaire-mono
+      4 pt-serif
+      2 source-sans-3
+--- license files shipped:
+github-slugger.txt
+katex.txt
+lucide.txt
+pt-serif.txt
+source-sans-3.txt
+source-serif-4.txt
+source.txt
+58:KPRESS_LICENSES = (
+59-    "github-slugger",
+60-    "katex",
+61-    "lucide",
+62-    "pt-serif",
+63-    "source-sans-3",
+64-    "source-serif-4",
+65-)
+66-
+[exit 0]

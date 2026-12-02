@@ -1,0 +1,33 @@
+
+### 2026-12-02T07:16:52Z  cwd=<pilot>/thinking/explorations/homotopical-encryption
+$ git -C <pilot>/thinking rev-parse HEAD; sha256sum <pilot>/tools/check_nav.py; echo "--- source links as authored (Markdown):"; grep -n -o "(glossary.md#[a-z-]*)" homotopical-encryption-paper1-explainer.md | sed -n "/^49[0-9]:\|^5[0-5][0-9]:/p"; grep -n -o "(critical-review.md#exact-arithmetic-replay)" homotopical-encryption-paper1-explainer.md; grep -n "explainer_section: the-fresh-sign-family-is-a-one-time-pad" figures/data/claim-audit.yaml; grep -n -o "href=\"homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad\"" lean-crosswalk.html; echo "--- resolve against authored sources:"; python3 -I <pilot>/tools/check_nav.py . glossary.md#fresh-sign-profile glossary.md#posterior-distribution glossary.md#sign-mask critical-review.md#exact-arithmetic-replay homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad; echo "exit $?"; echo "--- resolve against the built web edition:"; python3 -I <pilot>/tools/check_nav.py web glossary.html#fresh-sign-profile glossary.html#posterior-distribution glossary.html#sign-mask critical-review.html#exact-arithmetic-replay homotopical-encryption-paper1-explainer.html#the-fresh-sign-family-is-a-one-time-pad; echo "exit $?"; grep -c "id=\"fresh-sign-profile\"" web/glossary.html
+31334f09f77b1e7ebb1e3668f180f76bb82afd28
+0c2c3d223a7b785523a9d4823721b3daafd7cdd4eda1482d27fae4513456b560  <pilot>/tools/check_nav.py
+--- source links as authored (Markdown):
+497:(glossary.md#fresh-sign-profile)
+503:(glossary.md#posterior-distribution)
+513:(glossary.md#sign-mask)
+694:(critical-review.md#exact-arithmetic-replay)
+1134:(critical-review.md#exact-arithmetic-replay)
+281:      explainer_section: the-fresh-sign-family-is-a-one-time-pad
+313:      explainer_section: the-fresh-sign-family-is-a-one-time-pad
+567:      explainer_section: the-fresh-sign-family-is-a-one-time-pad
+249:href="homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad"
+267:href="homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad"
+439:href="homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad"
+--- resolve against authored sources:
+REACHES glossary.md#fresh-sign-profile: id="fresh-sign-profile" at line 741
+REACHES glossary.md#posterior-distribution: id="posterior-distribution" at line 968
+REACHES glossary.md#sign-mask: id="sign-mask" at line 756
+REACHES critical-review.md#exact-arithmetic-replay: heading slug at line 43: ### Exact-Arithmetic Replay
+REACHES homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad: heading slug at line 490: ### The Fresh-Sign Family Is a One-Time Pad
+exit 0
+--- resolve against the built web edition:
+REACHES glossary.html#fresh-sign-profile: id="fresh-sign-profile" at line 1534
+REACHES glossary.html#posterior-distribution: id="posterior-distribution" at line 1630
+REACHES glossary.html#sign-mask: id="sign-mask" at line 1540
+REACHES critical-review.html#exact-arithmetic-replay: id="exact-arithmetic-replay" at line 1277
+REACHES homotopical-encryption-paper1-explainer.html#the-fresh-sign-family-is-a-one-time-pad: id="the-fresh-sign-family-is-a-one-time-pad" at line 1727
+exit 0
+1
+[exit 0]

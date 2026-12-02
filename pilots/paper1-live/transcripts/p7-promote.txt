@@ -1,0 +1,16 @@
+
+### 2026-12-02T08:13:42Z  cwd=<tmp>
+$ echo "Deviation: --browser omitted because its only failures are the 13 deep-link timing errors in p7-check-promote3.txt (see p7-deeplink-probe.txt)."; <tools>/uv12/bin/uv run -q <skill>/assets/editions/check.py <pilot>/thinking/explorations/homotopical-encryption/edition-p1p2.yaml <pilot>/thinking/attic/he/out/staging-p1p2b --work <pilot>/thinking/attic/he/work --sentinel UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN --promote <pilot>/thinking/attic/he/out/edition 2>&1 | grep -v UV_NATIVE_TLS; ls <pilot>/thinking/attic/he/out/
+Deviation: --browser omitted because its only failures are the 13 deep-link timing errors in p7-check-promote3.txt (see p7-deeplink-probe.txt).
+⚠ 43 files under _kpress/ the scan cannot read as text match files KPress 0.3.13 ships, byte for byte, so they were not scanned
+✔︎ edition checks for <pilot>/thinking/attic/he/out/staging-p1p2b: 0 errors, 1 warnings
+promoted <pilot>/thinking/attic/he/out/staging-p1p2b -> <pilot>/thinking/attic/he/out/edition; prior edition kept at <pilot>/thinking/attic/he/out/edition.previous
+✔︎ promote: 0 errors, 0 warnings
+edition
+glossary-conversion-p1fs.preformat.md
+glossary-sources-append.yaml
+source-map-p1fs.preformat.md
+sources.before-p4.yaml
+staging
+staging-p1p2
+[exit 0]

@@ -1,0 +1,497 @@
+# Sources considered for the fresh-sign slice (ue-pilot, IDs p1fs-*), including access results.
+softschema:
+  contract: ultimate_explainer:SourceRegister/v1
+  schema: schemas/sources.schema.yaml
+  envelope: sources
+  status: enforced
+sources:
+  cutoff: 'Slice inventory as of 2026-12-02; no literature search beyond sources the slice already cites.'
+  queries:
+    - 'Selection rationale: every source cited by claim-audit group one-use-ciphertext, by explainer section #the-fresh-sign-family-is-a-one-time-pad (L490-L559), and by Paper 1 parity row P1-N05.'
+  items:
+    - id: p1fs-src-paper-pdf
+      title: Paper 1 PDF, Homotopical Encryption, Hidden Hodge Operators and the Harmonic Cochain Problem
+      kind: paper
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/main.pdf
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:0d54fa923241153960eedbbaad24ccba7cb4a8cc9441708d60621fe668951520'
+      extraction_status: extracted
+      reading_status: read
+      locators:
+        - 'p. 14: §3.6 heading, A finite private carrier and canonical relation'
+        - 'p. 15: Scalar sampling diagnostic, "exactly 7/9" and "21 of the 27 equally likely triples"'
+        - 'p. 15: §3.7 heading, The fresh-sign encryption profile; Proposition 3.8'
+        - 'p. 16: §3.8 heading, Public ciphertext, integrity and key reuse; one-time pad paragraph'
+        - 'p. 17: exact 2^-n guess paragraph; Proposition 3.10'
+        - 'p. 30: parity table row P1-N05, Fresh one-use family'
+      relevance: Pinned full text of the manuscript; the claim audit cites its pages.
+      reason: >-
+        37 pages, extracted with pdftotext 24.02.0 -layout; printed page numbers equal PDF
+        page indices on pp. 14-17 and 30. Exponents are flattened in the extracted text
+        (2^-n reads 2−n, 2^n reads 2n), so the TeX source is authoritative for them.
+    - id: p1fs-src-tex-coupled
+      title: Paper 1 TeX, Coupled Hodge Encryption section (03-coupled-encryption.tex)
+      kind: paper
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-coupled-encryption.tex
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:682719c647ad3380394c9ac62fe0145954c0277e365d3e54f3f965641b9e8df4'
+      extraction_status: native
+      reading_status: read
+      locators:
+        - 'L404-L458: §3.6 A finite private carrier and canonical relation'
+        - 'L444-L457: Scalar sampling diagnostic (7/9 at L447, 21 of the 27 at L451)'
+        - 'L459-L580: §3.7 The fresh-sign encryption profile'
+        - 'L462-L474: parameters and key generation; key distribution outside the mechanism at L471-L473'
+        - 'L581-L656: §3.8 Public ciphertext, integrity and key reuse'
+        - 'L584-L593: disclosure of a, u and the mask; one-time pad; perfect ciphertext-only secrecy'
+        - 'L595-L600: exact 2^-n guess probability under a uniform message'
+        - 'L610-L631: Proposition 3.10 and proof'
+      relevance: Native source of every manuscript claim in the slice.
+    - id: p1fs-src-tex-appendices
+      title: Paper 1 TeX, Statement-Lean parity tables (appendices.tex)
+      kind: paper
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/appendices.tex
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:7c47b4554c4c8096c341b1e0cb7a7fa18109783b0cd021b7fb0e62e79ec6e3b7'
+      extraction_status: native
+      reading_status: read
+      locators:
+        - 'L10-L11: "Write HE for HomotopicalEncryption"'
+        - 'L89-L95: row P1-N05 naming the three Lean declarations'
+      relevance: The paper's own correspondence between the slice and Lean.
+    - id: p1fs-src-lean-signsampler
+      title: Lean module Protocol.Transfer.PathSignature.NativeSignSampler
+      kind: lean-project
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:100a7eef7309f2c0273269dea39e87ad26dda62453b92706ae5718e7bf6e59de'
+      extraction_status: native
+      reading_status: read
+      locators:
+        - 'L44: namespace HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler'
+        - 'L383-L388: ciphertextDistribution_eq'
+        - 'L366-L368: ciphertextDistribution'
+        - 'L404-L411: digestDistribution_eq'
+      relevance: States the one-use ciphertext-law equality.
+      reason: Read as source; not built or run in this pilot.
+    - id: p1fs-src-lean-signprivacy
+      title: Lean module Protocol.Transfer.PathSignature.NativeSignPrivacy
+      kind: lean-project
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:5e52608ebb2ed8a7fb46c08b9b62ae1168e4620da453bdb2f07b59cf04e304e6'
+      extraction_status: native
+      reading_status: read
+      locators:
+        - 'L39: namespace HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy'
+        - 'L105-L111: ciphertext_guess_probability'
+        - 'L48-L51: jointLaw'
+        - 'L221-L229: randomized_guess_probability'
+      relevance: States the exact 2^-n whole-message guess probability.
+      reason: Read as source; not built or run in this pilot.
+    - id: p1fs-src-lean-recovery
+      title: Lean module Protocol.Transfer.PathSignature.NativeRecovery
+      kind: lean-project
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Protocol/Transfer/PathSignature/NativeRecovery.lean
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:48bea2f29ef50c335bee83be6f240a2b42a8f139f1d535e94fa01bae491b3e6d'
+      extraction_status: native
+      reading_status: read
+      locators:
+        - 'L27: namespace HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeRecovery'
+        - 'L217-L237: uniformSeed_recovery'
+        - 'L40-L43: scalarGuess'
+        - 'L84: successfulCores_card = 21; L86: scalarCore_card = 27'
+      relevance: States the exact 7/9 scalar recovery for the bound-one sampler.
+      reason: Read as source; not built or run in this pilot.
+    - id: p1fs-src-lean-transfer
+      title: Lean module Protocol.Transfer (import surface)
+      kind: lean-project
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Protocol/Transfer.lean
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:3137e33dcdbb88af88b0cde6bdf9688592164e7a66e4060f72400e40d455a61a'
+      extraction_status: native
+      reading_status: skimmed
+      locators: ['L26', 'L27', 'L30']
+      relevance: Imports the three modules, which ties them to the upstream CI build target.
+    - id: p1fs-src-lean-toolchain
+      title: Lean toolchain pin (lean/lean-toolchain)
+      kind: lean-project
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/lean-toolchain
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c'
+      extraction_status: native
+      reading_status: read
+      locators: ['L1: leanprover/lean4:v4.35.0']
+      relevance: Requested toolchain; recorded because the build was not run here.
+    - id: p1fs-src-lean-lakefile
+      title: Lake configuration (lean/lakefile.lean) and dependency lock (lean/lake-manifest.json)
+      kind: lean-project
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/lakefile.lean
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:b23224565f7213176c0b9886e0231d70059a3376d7af1f40901888b224418490'
+      extraction_status: native
+      reading_status: skimmed
+      locators: ['lakefile.lean L79-L80: lean_lib Protocol, srcDir "."', 'lake-manifest.json: mathlib 56a005855ea17e0b0958f73ec801ae140b0a1679']
+      relevance: Module roots and dependency revisions for the source map.
+      reason: >-
+        One record for two files because the register has one checksum field per item;
+        lake-manifest.json is sha256:3ebdaeb272440ad7239ce04727cc29e6960435ffdf5570de7f1d83937c8a7593.
+    - id: p1fs-src-ci-workflow
+      title: Upstream CI workflow (.github/workflows/ci.yml)
+      kind: repository
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/.github/workflows/ci.yml
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      checksum: 'sha256:676b1d623ecc3b92f45de655b85d07df12d1109e6c7e9810b26907095700a405'
+      extraction_status: native
+      reading_status: read
+      locators: ['L21-L23: lake build ... Protocol.Transfer ...', 'L30-L32: native encryption and byte recovery demo']
+      relevance: The commands the upstream run executed.
+    - id: p1fs-src-ci-run
+      title: Upstream GitHub Actions run 46356695423, Lean and manuscript review
+      kind: other
+      url: https://github.com/what-social-construct/homotopical-encrypt/actions/runs/46356695423
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      accessed: '2026-12-02'
+      checksum: 'sha256:de213495a7c17717d7aa7da1bba1234e84942b5b98dde6929f2ebbb2b6d882a6'
+      extraction_status: native
+      reading_status: read
+      locators:
+        - 'run: head_sha eac922d4b54a6375f53bac0bb1522dec5c4dbd09, event push, conclusion success, 2026-11-30T04:59:57Z to 05:14:35Z'
+        - 'job 141642364171 (lean): success; log lines 1117, 1129, 1132 build the three modules; log line 1360 builds Protocol.Transfer'
+        - 'job 141642363940 (manuscripts): success'
+      relevance: Upstream evidence that the three modules compiled at the pinned revision.
+      reason: >-
+        Inspected through the GitHub API, not rerun. The checksum is of the run JSON as
+        fetched; the jobs JSON is sha256:23619fd656a70587b47881ce200ab8ce35d99bf2477170709edd3a2b71fb551d
+        and the lean job log is sha256:dc65edc36ccfb89000f2fe24a4d450c46c7c32525cc32988dc60e7914ec00558.
+    - id: p1fs-src-replay-script
+      title: Exploration replay script for bounded Paper 1 checks (replay-paper1-checks.py)
+      kind: repository
+      url: https://github.com/jlevy/thinking/blob/31334f09f77b1e7ebb1e3668f180f76bb82afd28/explorations/homotopical-encryption/figures/data/replay-paper1-checks.py
+      revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      checksum: 'sha256:c6f967b9c4054a5f5c96d34338bc63ca8f84357dcb98614d54028be986bc2864'
+      extraction_status: native
+      reading_status: read
+      locators: ['L18-L35: scalar_box', 'L38-L41: optimum', 'L44-L102: fresh_sign_disclosures']
+      relevance: Exact bounded replay behind the explainer's 21/27 optimum and the mask uniformity tables.
+    - id: p1fs-src-replay-data
+      title: Committed replay output (paper1-checks.json)
+      kind: dataset
+      url: https://github.com/jlevy/thinking/blob/31334f09f77b1e7ebb1e3668f180f76bb82afd28/explorations/homotopical-encryption/figures/data/paper1-checks.json
+      revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      checksum: 'sha256:1730c0e891a637f6e8cfe5e836597c12ad6b8081bcb35eee0c286b9b7f18bb67'
+      extraction_status: native
+      reading_status: read
+      locators: ['$.scalar_box', '$.scalar_box.fibers[information_and_parity=[1,1]]', '$.fresh_sign_disclosures.sizes']
+      relevance: Values the explainer cites; the pilot replay reproduced this file byte for byte.
+    - id: p1fs-src-claim-audit
+      title: Exploration claim audit, group one-use-ciphertext (claim-audit.yaml)
+      kind: dataset
+      url: https://github.com/jlevy/thinking/blob/31334f09f77b1e7ebb1e3668f180f76bb82afd28/explorations/homotopical-encryption/figures/data/claim-audit.yaml#L277-L309
+      revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      checksum: 'sha256:d91ffdf75076e2e5ad89787214e7a1038a5a2b0b5415df702bb6fe4fc5557526'
+      extraction_status: native
+      reading_status: read
+      locators: ['L277-L309: one-use-ciphertext', 'L310-L336: checked-sign (same explainer section, not in this slice)']
+      relevance: The bundled legacy claim group this run splits into atomic claims.
+    - id: p1fs-src-explainer
+      title: Paper 1 explainer v0.1.4, section The Fresh-Sign Family Is a One-Time Pad
+      kind: documentation
+      url: https://github.com/jlevy/thinking/blob/31334f09f77b1e7ebb1e3668f180f76bb82afd28/explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md#L490-L559
+      revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      checksum: 'sha256:07fe8df7ecbdd98d2559b516275c157d0f9136d2a7bdcd9241d42754db5b1c5d'
+      extraction_status: native
+      reading_status: read
+      locators: ['L490-L559: section body', 'L1115-L1136: footnotes cite-box, cite-sign, cite-sign-2, cite-reuse, cite-box-optimum, cite-public-opening']
+      relevance: The citing artifact whose statements the claims and checks cover.
+    - id: p1fs-src-shannon-virginia
+      title: Shannon, Communication Theory of Secrecy Systems (1949), copy hosted at the University of Virginia
+      kind: paper
+      url: https://www.cs.virginia.edu/~evans/greatworks/shannon1949.pdf
+      accessed: '2026-12-02'
+      checksum: 'sha256:2b9fee6a15fade84f35c378e645f3d1c397ebc9954deb345e7e32de88716390a'
+      extraction_status: extracted
+      reading_status: skimmed
+      locators: ['§10 Perfect Secrecy, PDF p. 24 (journal p. 679) to p. 25']
+      relevance: Defines perfect secrecy; cited by explainer footnote cite-reuse and by the legacy glossary.
+      reason: 60-page scan with a text layer; only §10 was read.
+      relationships:
+        - { relation: same-work, source_id: p1fs-src-shannon-wisc, note: 'Same title, 60 pages, and identical page hits for "Perfect Secrecy" and "Vernam" in pdftotext output; different files.' }
+    - id: p1fs-src-shannon-wisc
+      title: Shannon, Communication Theory of Secrecy Systems (1949), copy hosted at the University of Wisconsin
+      kind: paper
+      url: https://pages.cs.wisc.edu/~rist/642-fall-2014/shannon-secrecy.pdf
+      accessed: '2026-12-02'
+      checksum: 'sha256:a5d14830f62a4dbfe92d32a86077d7a5ee30c70c76588618f9c7b15505ca8f23'
+      extraction_status: extracted
+      reading_status: skimmed
+      locators: ['§10 Perfect Secrecy, PDF p. 24']
+      relevance: The copy the claim audit's sources block cites as shannon.
+      reason: pdftotext reported font errors but extracted text; only the §10 location was checked.
+      relationships:
+        - { relation: same-work, source_id: p1fs-src-shannon-virginia }
+    - id: p1fs-src-critical-review
+      title: Exploration critical review, Exact-Arithmetic Replay section (critical-review.md)
+      kind: documentation
+      url: https://github.com/jlevy/thinking/blob/31334f09f77b1e7ebb1e3668f180f76bb82afd28/explorations/homotopical-encryption/critical-review.md#L43-L65
+      revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      checksum: 'sha256:7bb6b8d9b64acf10fbecc0260ba2ae5511970f4f3a8562b8f963611da306f172'
+      extraction_status: native
+      reading_status: read
+      locators: ['L43: ### Exact-Arithmetic Replay', 'L58-L65: scalar integer-box bullet']
+      relevance: The local verification record that explainer footnote cite-box-optimum links to.
+    - id: p1fs-src-pilot-predictor-check
+      title: Pilot enumeration of the paper's scalar predictor (check_scalar_predictor.py)
+      kind: repository
+      local_path: explorations/homotopical-encryption/work/checks/check_scalar_predictor.py
+      revision: ue-pilot/p1-fresh-sign working tree (uncommitted)
+      checksum: 'sha256:bc7cda00ab2e09e3db77082b116ddfad36cc9780057dee7ef80ab73f6cb1e378'
+      extraction_status: native
+      reading_status: read
+      locators: ['L20-L23: the predictor rule', 'L26-L41: enumeration of (B, z, u) in {-1, 0, 1}^3']
+      relevance: Applies the printed predictor rule to all 27 triples; the exploration replay computes only the optimum.
+      reason: >-
+        Written for this pilot. python3 -I (3.13.18) output sha256
+        0cde4c0089be1ebede7e493512f646495367f6ec5bdbc2adc0c82d59489d4c5b: 21 of 27 correct,
+        Bayes optimum over (x, y) also 21.
+    - id: p1fs-gsrc-primitives
+      title: "Paper 1 (legacy glossary source primitives)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/02-primitives.tex"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-hcp
+      title: "Paper 1 (legacy glossary source hcp)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/02-harmonic-cochain-problem.tex"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-commitment
+      title: "Paper 1 (legacy glossary source commitment)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/operator-commitment.tex"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-oracle
+      title: "Paper 1 (legacy glossary source oracle)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/operator-random-oracle.tex"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-cvp
+      title: "Paper 1 (legacy glossary source cvp)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/03-cvp-comparison.tex"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-palomar
+      title: "Paper 1 repository (legacy glossary source palomar)"
+      kind: lean-project
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Palomar/PaperOne/README.md"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-sheaves
+      title: "Hansen and Ghrist (legacy glossary source sheaves)"
+      kind: paper
+      url: "https://arxiv.org/html/1808.01513v2"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-helfer
+      title: "Helfer (legacy glossary source helfer)"
+      kind: paper
+      url: "https://arxiv.org/abs/1908.08944v2"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-micciancio
+      title: "Micciancio (legacy glossary source micciancio)"
+      kind: paper
+      url: "https://cseweb.ucsd.edu/~daniele/papers/CVPP.pdf"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-karp
+      title: "Karp (legacy glossary source karp)"
+      kind: paper
+      url: "https://doi.org/10.1007/978-1-4684-2001-2_9"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-regev
+      title: "Regev (legacy glossary source regev)"
+      kind: paper
+      url: "https://cims.nyu.edu/~regev/papers/qcrypto.pdf"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-rom
+      title: "Bellare and Rogaway (legacy glossary source rom)"
+      kind: paper
+      url: "https://www.cs.ucdavis.edu/~rogaway/papers/ro-abstract.html"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-gentry
+      title: "Gentry (legacy glossary source gentry)"
+      kind: paper
+      url: "https://crypto.stanford.edu/craig/craig-thesis.pdf"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-lean
+      title: "Lean Language Reference (legacy glossary source lean)"
+      kind: documentation
+      url: "https://lean-lang.org/doc/reference/latest/ValidatingProofs/"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-nist-pqc
+      title: "NIST (legacy glossary source nist-pqc)"
+      kind: standard
+      url: "https://csrc.nist.gov/pubs/fips/203/final"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-qif
+      title: "Smith (legacy glossary source qif)"
+      kind: paper
+      url: "https://cs.au.dk/~askarov/lbs-course/2017/reading/fossacs09.pdf#page=10"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-complexes
+      title: "Stacks Project (legacy glossary source complexes)"
+      kind: web
+      url: "https://stacks.math.columbia.edu/tag/010V"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-quasi
+      title: "Stacks Project (legacy glossary source quasi)"
+      kind: web
+      url: "https://stacks.math.columbia.edu/tag/0115"
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-protocol-artifacts
+      title: "Paper 2 (legacy glossary source protocol-artifacts)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper2/sections/coupled-construction.tex#L57-L149"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-protocol-delivery
+      title: "Paper 2 (legacy glossary source protocol-delivery)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper2/sections/coupled-construction.tex#L150-L234"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-protocol-transfer
+      title: "Paper 2 (legacy glossary source protocol-transfer)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper2/sections/owned-transfer.tex#L1-L71"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-protocol-certificates
+      title: "Paper 2 (legacy glossary source protocol-certificates)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper2/sections/coupled-construction.tex#L239-L319"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-protocol-sample
+      title: "Paper 2 (legacy glossary source protocol-sample)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper2/sections/coupled-construction.tex#L321-L373"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-protocol-profiles
+      title: "Paper 2 (legacy glossary source protocol-profiles)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper2/sections/coupled-construction.tex#L377-L501"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-protocol-security
+      title: "Paper 2 (legacy glossary source protocol-security)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper2/sections/coupled-construction.tex#L509-L595"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-pair-metric
+      title: "Paper 3 (legacy glossary source pair-metric)"
+      kind: paper
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper3/sections/07-application-interface.tex#L1-L20"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-artifact-context
+      title: "Lean formalization (legacy glossary source artifact-context)"
+      kind: lean-project
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Protocol/Storage/Context.lean#L40-L47"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.
+    - id: p1fs-gsrc-intent-fields
+      title: "Lean formalization (legacy glossary source intent-fields)"
+      kind: lean-project
+      url: "https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Protocol/Evidence/TransferTranscript.lean#L159-L179"
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: not-needed
+      reading_status: cited-only
+      relevance: Cited by converted glossary entries.
+      reason: Imported from the legacy glossary sources block; not opened or re-read in this run.

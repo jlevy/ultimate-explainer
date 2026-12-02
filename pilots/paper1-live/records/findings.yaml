@@ -1,0 +1,575 @@
+# Review findings for the fresh-sign slice of the Paper 1 explainer (ue-pilot P6, bead ue-ur55).
+#
+# Sources of these findings:
+# - Newcomer pass: evidence/reviews/newcomer-p1fs.md (sha256 82af7685...3bf1c), items N1-N17
+#   and Part B (glossary heading-hidden check).
+# - Correctness pass: evidence/reviews/correctness-p1fs.md (sha256 ca974ab8...bdb60), items C1-C8.
+# - Technical pass: one row imported from the exploration's own critical-review.md (L39).
+#
+# Review method. Both new reviews are MODEL reviews: Claude, each in a fresh sub-agent context
+# that did not see the other review. Neither is an independent human specialist, and every
+# reader-experience statement in the newcomer pass is a model observation, not observed human
+# evidence. They are recorded as method fresh-context-model. The imported critical-review row is
+# recorded as self-review: the critical review belongs to the same exploration as the explainer
+# and names no separate reviewer.
+#
+# Target artifact. ReviewFindings/v1 has no field naming the artifact a finding is about. Here
+# the locator starts with the repository-relative path of the reviewed file, `revision` names
+# its repository commit, and the first `affected` ID is the source record of that file where one
+# exists (p1fs-src-explainer, p1fs-src-tex-appendices, p1fs-src-critical-review). Every finding
+# is about the published explainer at thinking 31334f0 except p1fs-f-c3b-p1n05-randomized (the
+# upstream paper at eac922d4), p1fs-f-gloss-fresh-sign-profile (the converted glossary record,
+# whose definition is the published glossary's text), and p1fs-f-cr-bare-ciphertext (the
+# published critical review).
+#
+# Severity. The skill defines no scale for review passes. Mapping used: newcomer "Blocks" ->
+# major, "Slows" -> minor, "Minor" -> note; correctness C1-C2 (most consequential, scope
+# missing a condition) -> major, C3-C7 -> minor, C8 (marked minor by the reviewer) -> note.
+#
+# Duplicates merged: C7 and N11 (same sentence, same repair) are one finding. N15's key-reuse
+# bullet is folded into C2; N15 keeps its result-versus-assumptions point. N2 and C4 overlap
+# on the unstated observation and baseline and are kept separate because their consequences
+# differ; each names the other. C3 is split: C3a about the explainer, C3b about the paper's
+# P1-N05 row. Skill-level items S1-S7 and the correctness review's recipe notes are in
+# evidence/gaps.md, not here. Lines are explainer lines at 31334f0 unless a file is named.
+softschema:
+  contract: ultimate_explainer:ReviewFindings/v1
+  schema: schemas/findings.schema.yaml
+  envelope: findings
+  status: enforced
+findings:
+  snapshot: >-
+    thinking 31334f09f77b1e7ebb1e3668f180f76bb82afd28 (explainer L490-L559 and footnotes
+    L1115-L1136); upstream eac922d4b54a6375f53bac0bb1522dec5c4dbd09 for
+    the P1-N05 row
+  items:
+    # ---- Correctness pass (evidence/reviews/correctness-p1fs.md) ----
+    - id: p1fs-f-c1-ciphertext-only
+      pass: correctness
+      affected: [p1fs-src-explainer, p1fs-claim-otp-reading, p1fs-claim-sign-law-equal, p1fs-cc-08, p1fs-cc-01]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: >-
+        explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L490
+        (heading #the-fresh-sign-family-is-a-one-time-pad) and L552-L555
+      issue: >-
+        Overbroad, missing condition (review item C1). The heading and the sentence "This is
+        Shannon's perfect secrecy for a one-time pad" drop the paper's "ciphertext-only"
+        qualifier, so they read as a property of everything the scheme publishes.
+      consequence: >-
+        A reader can take the one-time-pad result to cover a published digest of the private
+        operator C_k or other key-dependent data, which the paper and Lean exclude; with C_k
+        public the reviewer's model gives a best whole-message guess of 1, not 1/4.
+      severity: major
+      evidence: >-
+        TeX 03-coupled-encryption.tex L586-L591 ("ciphertext-only mechanism", "perfect
+        ciphertext-only secrecy") and L640-L645 (a published raw operator digest lets an
+        observer test both candidates); NativeSignSampler.lean L33-L37 module note
+        ("ciphertext-only, one-use calculation"; presentation, its hash, key reuse excluded);
+        reviewer script enum_conditions.py case 6 (integer model, A = H_2). The claim records
+        already carry the restriction (p1fs-claim-otp-reading scope "ciphertext-only, one
+        use"); the explainer text does not. The reviewer did not check whether the commitment
+        section's random-oracle argument covers the larger view.
+      proposed_repair: >-
+        Retitle to "The Fresh-Sign Ciphertext Is a One-Time Pad"; at L552-L555 say "observing
+        only the ciphertext bytes" and "in the paper's ciphertext-only view", and point to the
+        commitment section for a published digest of C_k.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-c2-key-reuse
+      pass: correctness
+      affected: [p1fs-src-explainer, p1fs-claim-otp-reading, p1fs-claim-key-shared-per-bit, p1fs-cc-08]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: >-
+        explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L512,
+        L554-L559, footnote [^cite-reuse] (L1123)
+      issue: >-
+        Condition implicit, consequence omitted (review item C2; also newcomer N15, key-reuse
+        bullet). The section says "fresh" but never says a key serves one message or what
+        reuse does; the footnote labelled cite-reuse supports no sentence about reuse, and the
+        word "reuse" occurs only in footnote labels.
+      consequence: >-
+        A reader cannot tell that reusing the sign key reveals the XOR of the two messages and
+        that one known message exposes the key and every other message under it, so the
+        one-use condition reads as optional.
+      severity: major
+      evidence: >-
+        Proposition 3.10, "Exact consequences of sign-key reuse", TeX 03-coupled-encryption.tex
+        L610-L619, PDF p. 17 (the review calls it Proposition 3.9; the PDF numbers it 3.10,
+        transcript p6-sources.txt); TeX L468-L469 ("for one encryption"); introduction
+        01-introduction.tex L45-L47; Lean module note excludes key reuse; reviewer script
+        enum_conditions.py case 2 (all 64 triples for A = H_2, 4 compatible ordered message
+        pairs per ciphertext pair). Newcomer N15 independently found no answer to key reuse in
+        the section.
+      proposed_repair: >-
+        After L555 add: each key is used for one message; two ciphertexts under the same key
+        reveal s1 ⊙ s2, the XOR of the messages, and one known message reveals the key and
+        every other message sent under it (Proposition 3.10, TeX L610-L631).
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-c3a-guess-scope
+      pass: correctness
+      affected: [p1fs-src-explainer, p1fs-claim-guess-2-n, p1fs-cc-10]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L556-L557
+      issue: >-
+        Imprecise (review item C3, explainer part). "The best whole-message guess succeeds with
+        probability 2^-n" is weaker than the source, which says every decoder succeeds with
+        probability exactly 2^-n, and it omits what the decoder sees.
+      consequence: >-
+        "Best" hides that no decoder does better or worse, and the reader is not told the
+        statement is limited to the ciphertext bytes plus independent coins.
+      severity: minor
+      evidence: >-
+        TeX L595-L597 ("every total decoder ... given only the ciphertext and independent
+        randomness, succeeds with probability exactly 2^-n"); Lean
+        NativeSignPrivacy.ciphertext_guess_probability (L105-L109, deterministic decoders) and
+        randomized_guess_probability (L221-L227); reviewer script enum_freshsign.py (all
+        deterministic decoders for n <= 2, 300 random decoders for n = 3, 4, and mixtures).
+      proposed_repair: >-
+        "If the message is also uniform, every decoder that sees only the ciphertext bytes,
+        with or without independent random coins, recovers the whole message with probability
+        exactly 2^-n."
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-c3b-p1n05-randomized
+      pass: correctness
+      affected: [p1fs-src-tex-appendices, p1fs-src-lean-signprivacy, p1fs-claim-guess-2-n, p1fs-cc-11]
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      locator: >-
+        what-social-construct/homotopical-encrypt papers/paper1/sections/appendices.tex
+        L89-L95, parity row P1-N05 (Fresh one-use family)
+      issue: >-
+        The paper's own parity row names NativeSignPrivacy.ciphertext_guess_probability, which
+        takes a deterministic decoder, for a sentence (03-coupled-encryption.tex L595-L597)
+        that also covers decoders with independent randomness; the randomized case is
+        randomized_guess_probability (NativeSignPrivacy.lean L221-L229), which the row omits.
+      consequence: >-
+        A reader who follows the paper's statement-Lean table to check the 2^-n sentence finds
+        a formal statement that covers only part of it.
+      severity: minor
+      evidence: >-
+        Review item C3 (Lean binders and laws read in full); earlier pilot check p1fs-cc-11
+        (verdict partial) and crosswalk link analysis in P5. Source inspection only: the Lean
+        files were not built here (private check-blocked item for the build).
+      proposed_repair: Add randomized_guess_probability to row P1-N05, or narrow the row's description to deterministic decoders.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-c4-optimum-observer
+      pass: correctness
+      affected: [p1fs-src-explainer, p1fs-claim-scalar-optimum-21, p1fs-claim-scalar-7-9, p1fs-cc-17]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L495-L496 and L506-L507
+      issue: >-
+        Imprecise (review item C4). "Exact optimum 21/27" does not say the optimum is among
+        predictors that see only the ciphertext, and the section does not say that the
+        paper's printed rule (21 of 27) is itself such an optimal rule. The paper makes no
+        optimality claim. See also newcomer finding p1fs-f-n02-scalar-example.
+      consequence: >-
+        The optimum is false for an observer who also sees B (27 of 27), and readers cannot
+        tell whether the paper's 21 and the optimum's 21 are the same predictor.
+      severity: minor
+      evidence: >-
+        TeX L446-L452 (printed predictor, 7/9, 21 of 27; no optimality claim); Lean
+        NativeRecovery.successfulCores_card (L84) and uniformSeed_recovery (L217-L222);
+        reviewer script enum_scalar.py: printed rule picks a most frequent value in all 13
+        observations; optimum over (x, y) 21 of 27; with B observed 27 of 27; prior-only 1/3.
+      proposed_repair: >-
+        At L506-L507: "Among predictors that see only the ciphertext, choosing the most
+        frequent message at each observed pair is optimal and is right on 21 of 27. The
+        paper's rule makes such a choice at every pair, so its 7/9 is the best possible from
+        the ciphertext alone." Optionally add the prior-only baseline of 1/3.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-c5-lean-route
+      pass: correctness
+      affected: [p1fs-src-explainer, p1fs-src-lean-signsampler, p1fs-src-lean-signprivacy, p1fs-src-lean-recovery, p1fs-src-tex-appendices]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: >-
+        explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+        footnotes of L490-L559 and the crosswalk table row at L1038
+      issue: >-
+        Citation issue (review item C5). No footnote in the section, and no Lean reference in
+        the explainer, reaches the three declarations that the paper's row P1-N05 names for
+        this result; only the separate lean-crosswalk.html lists them.
+      consequence: >-
+        An expert cannot reach the exact formal statements from the section, or learn which
+        step (posterior equals prior) is Bayes and not a Lean statement.
+      severity: minor
+      evidence: >-
+        appendices.tex L89-L95 (P1-N05 names NativeSignSampler.ciphertextDistribution_eq,
+        NativeSignPrivacy.ciphertext_guess_probability, NativeRecovery.uniformSeed_recovery);
+        explainer L1038 links CoupledRecoverySeparation, FiniteRecovery/Native and
+        NativeCommittedRandomOracle only; reviewer read the three Lean files in full (not
+        built).
+      proposed_repair: >-
+        Add one footnote at L553 or L557 naming the three declarations with line ranges and
+        randomized_guess_probability, marked "read but not built here", and say the step to an
+        unchanged prior is Shannon's Theorem 6; add the three modules to the row at L1038.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-c6-optimum-footnote
+      pass: correctness
+      affected: [p1fs-src-explainer, p1fs-claim-scalar-optimum-21, p1fs-cc-17, p1fs-cc-18, p1fs-nav-04]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: >-
+        explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L507,
+        footnote [^cite-box-optimum] (L1131-L1134)
+      issue: >-
+        Citation issue (review item C6). The footnote cites TeX L435-L454, which states no
+        optimum, and sends the reader to critical-review.md for the computation instead of to
+        the replay script and its JSON field.
+      consequence: >-
+        The optimality statement looks paper-backed when it is a local exact computation; the
+        newcomer reviewer also noted that this link leads readers into review records (skill
+        note S4).
+      severity: minor
+      evidence: >-
+        TeX L435-L454 (sampler, printed predictor, 7/9; no optimality); replay script
+        figures/data/replay-paper1-checks.py L17-L33 and JSON $.scalar_box.optimal_correct_guesses
+        = 21; replay rerun byte-identical (reviewer and pilot transcript p3-replay.txt).
+      proposed_repair: >-
+        State that the paper reports this predictor but does not claim optimality, and cite the
+        local computation: python3 -I figures/data/replay-paper1-checks.py, field
+        scalar_box.optimal_correct_guesses = 21 of 27.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-c7-n11-projection-contrast
+      pass: correctness
+      affected: [p1fs-src-explainer, p1fs-claim-public-openings, p1fs-cc-23]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L540-L543
+      issue: >-
+        Meaning risk (review item C7, merged with newcomer N11). "The hidden information is
+        which message goes with that mask, even though the recipient removes the opening by
+        projection" draws a contrast that suggests the projection or a hidden opening adds
+        secrecy; "the same for every compatible key" implies incompatible keys that do not
+        exist here.
+      consequence: >-
+        Readers may credit the Hodge projection with secrecy that comes entirely from the key;
+        the newcomer reader could not tell what the contrast meant and had to guess.
+      severity: minor
+      evidence: >-
+        TeX L584-L587 (ciphertext discloses a, u and the mask) and L602-L605 (every sign key
+        decrypts to a distinct message; exactly 2^n compatible pairs); reviewer script
+        enum_freshsign.py (2^n compatible pairs per ciphertext, identical a and u). Newcomer
+        N11 reached the same reading independently.
+      proposed_repair: >-
+        "All of the secrecy is in the key. The ciphertext fixes the mask, and only the key says
+        which of the 2^n messages goes with it. The opening that projection removes is public
+        here, so projection adds no secrecy."
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-c8-support-placement
+      pass: correctness
+      affected: [p1fs-src-explainer, p1fs-src-shannon-virginia, p1fs-cc-06, p1fs-cc-09, p1fs-cc-23]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: >-
+        explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L514-L515,
+        L554-L559, footnotes [^cite-sign], [^cite-reuse], [^cite-public-opening]
+      issue: >-
+        Citation placement (review item C8). The XOR reading cites §3.7, which never reads the
+        mask as XOR; "the manuscript assumes the sender and receiver already share the fresh
+        signs" cites §3.8 and Shannon, though the passage is §3.7 L471-L473; the Shannon link
+        has no locator; cite-public-opening starts at the blank line L580; the per-bit cost
+        has a closer source in main.tex L27-L29.
+      consequence: Each statement is correct, but a checker following its footnote lands on a passage that does not state it.
+      severity: note
+      evidence: >-
+        TeX L478-L479, L615-L616 (XOR convention only in Proposition 3.10), L471-L473; Shannon
+        local copy (sha256 2b9fee6a..., matches sources.yaml): definition p. 24, Theorem 6
+        p. 25, Vernam p. 27; main.tex L27-L29.
+      proposed_repair: >-
+        Mark the XOR reading as derived or add TeX L615-L616; add L471-L473 to cite-reuse; add
+        "§10, Theorem 6 (PDF pp. 24-27)" to the Shannon link; tighten cite-public-opening to
+        L584-L605; cite main.tex L27-L29 for the per-bit cost.
+      disposition: sent-to-author
+      method: fresh-context-model
+    # ---- Newcomer pass (evidence/reviews/newcomer-p1fs.md) ----
+    - id: p1fs-f-n01-opening-recap
+      pass: newcomer
+      affected: [p1fs-src-explainer]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L492-L493
+      issue: >-
+        "The general equations specify a decoder for a known B" opens with four symbols and an
+        unnamed set of equations, with no recap or link (N1).
+      consequence: >-
+        A reader arriving from the contents cannot say what B, z, a, u are, or whether the
+        encryption map (L312) or the normal equations (L322) are meant.
+      severity: minor
+      evidence: Model observation; the reader had to go back to L312 (180 lines earlier).
+      proposed_repair: Add one recap sentence with a link, b = M_B(a, z, u) = (a, z - B^T u, Bz + u), naming B, z, a, u and the equations.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n02-scalar-example
+      pass: newcomer
+      affected: [p1fs-src-explainer, p1fs-claim-scalar-7-9]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L495-L496
+      issue: >-
+        The 21-of-27 example does not say what the scalar ciphertext is, why a is left out of
+        the triple, or what a guess without the ciphertext achieves (N2). See also
+        p1fs-f-c4-optimum-observer.
+      consequence: Without the observation and the 9-of-27 baseline, the example does not show that the message is poorly hidden.
+      severity: minor
+      evidence: >-
+        Model observation; after importing M_B from L312 the reader reproduced 13 observations,
+        21 of 27, and the (1, 1) fiber with an enumeration script.
+      proposed_repair: Add "Here the observation is (z - Bu, Bz + u), with a fixed" and "versus 9 of 27 for a guess made without the ciphertext".
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n03-law-together
+      pass: newcomer
+      affected: [p1fs-src-explainer]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L497-L498
+      issue: >-
+        "Chooses the matrix and the openings together to obtain a different law" uses "law"
+        for distribution and does not say what "together" contrasts with (N3).
+      consequence: The sentence reads as a promise the reader cannot evaluate until the construction 11 lines later.
+      severity: minor
+      evidence: Model observation.
+      proposed_repair: '"...chooses the opening from the key and the message, not independently, which gives a different probability distribution of ciphertexts."'
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n04-posterior-placement
+      pass: newcomer
+      affected: [p1fs-src-explainer, p1fs-claim-scalar-posterior-1-1]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L500-L507
+      issue: >-
+        The posterior paragraph sits between the announcement (L497) and the definition (L509)
+        of the fresh-sign family, and "counting two possibilities" is not tied to anything in
+        the section (N4).
+      consequence: >-
+        The reader loses the thread and is not told the lesson: two possible messages, as in
+        Figure 1, is not secrecy without equal posteriors.
+      severity: minor
+      evidence: Model observation.
+      proposed_repair: Move the paragraph above the announcement and end it with the link to Figure 1 and to equal posteriors.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n05-exact-opening-name
+      pass: newcomer
+      affected: [p1fs-src-explainer]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L510 and L540
+      issue: The same a is called "exact coordinate" at L510 and "opening" at L540, and the section never says why it is fixed (N5).
+      consequence: Within the section the reader cannot tell whether a is a parameter, a coordinate, or noise.
+      severity: note
+      evidence: Model observation; answered only at L263 and L272.
+      proposed_repair: '"Also fix the exact opening a, which the map copies unchanged into the first ciphertext coordinate."'
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n06-shape-of-a
+      pass: newcomer
+      affected: [p1fs-src-explainer]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L509
+      issue: The shape of A is never stated and the only example is A = [1] (N6).
+      consequence: The reader has to invent an example with d > 1 to see the general case.
+      severity: note
+      evidence: Model observation.
+      proposed_repair: Say "an m x n integer matrix, for example I (d = 1) or [[1, 1], [1, -1]] (d = 2)".
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n07-sign-conventions
+      pass: newcomer
+      affected: [p1fs-src-explainer, sign-mask]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L511-L515
+      issue: The message reads -1 as bit zero, while the mask reads +1 as zero, within three sentences, with no flag (N7).
+      consequence: The reader checked the XOR claim case by case to rule out a typo.
+      severity: minor
+      evidence: Model observation; the correctness reviewer verified the XOR reading for every (k, s) in 14 runs (C8).
+      proposed_repair: Flag the reversal, or give the four cases in a 2 x 2 table.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n08-coupling-undefined
+      pass: newcomer
+      affected: [p1fs-src-explainer]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L517-L518
+      issue: >-
+        "The private coupling flips the signs of the columns of A" uses an undefined term,
+        does not say which columns, and "message" switches from s to z; the reason for z = ds
+        comes only after the display (N8).
+      consequence: The reader must infer that the coupling is the role B plays, now filled by C_k.
+      severity: minor
+      evidence: Model observation.
+      proposed_repair: Define C_k = A diag(k) as the coupling B, say it negates column j when k_j = -1, and give z = ds and u = C_k s with their purpose.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n09-substitution-step
+      pass: newcomer
+      affected: [p1fs-src-explainer]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L526
+      issue: >-
+        "Substitute into M_{C_k}" cannot be checked without L312, the block names first appear
+        here, and C_k^T C_k = dI silently uses k_j^2 = 1 (N9).
+      consequence: The reader cannot verify the step in place.
+      severity: minor
+      evidence: Model observation.
+      proposed_repair: Display M_{C_k}(a, ds, C_k s) = (a, ds - C_k^T C_k s, C_k ds + C_k s) and add "since diag(k)^2 = I".
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n10-checked-decoder
+      pass: newcomer
+      affected: [p1fs-src-explainer]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L538-L539
+      issue: '"The checked sign decoder" is not defined, and its role in the secrecy argument is not stated (N10).'
+      consequence: The reader cannot tell whether to keep it in mind.
+      severity: note
+      evidence: Model observation; the correctness review notes the checked decoder is Proposition 3.8 (TeX L507-L519) and has no claim record.
+      proposed_repair: Add a clause saying it is the paper's byte-level decoder, with a link to the exact-bytes section.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n12-figure-link
+      pass: newcomer
+      affected: [p1fs-src-explainer]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: >-
+        explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L545,
+        with Figure 1 at L56-L61 (anchor #one-bit-example in the live edition)
+      issue: >-
+        The values for Figure 1 are given without saying what to look at; the section never
+        says that key k's line is the graph y = C_k x or that projecting onto it reads off the
+        message (N12).
+      consequence: >-
+        The section's algebraic decoder and the figure's geometric one are never connected;
+        the reader could answer the figure question only by combining L546 with the old
+        caption.
+      severity: minor
+      evidence: Model observation; Figure 1 read from its SVG source (the SVG would not render in the review tool).
+      proposed_repair: Link the figure and add "The two lines in Figure 1 are the graphs y = kx. Projecting the public point onto each reads off s = k, so one ciphertext fits both messages, each under one key."
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n13-transport-remark
+      pass: newcomer
+      affected: [p1fs-src-explainer, p1fs-claim-fresh-target-opening, p1fs-cc-24, p1fs-cc-25]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L546-L548
+      issue: >-
+        "A transport that keeps u fixed can preserve a message while leaving this special
+        profile" uses "transport" (defined at L401-L417), a new name "special profile", and an
+        italic "fresh target key" defined nowhere, and does not say why it matters (N13).
+      consequence: >-
+        The reader could reproduce the numbers only after reading L424-L428 and could not tell
+        whether the remark limits the result's scope.
+      severity: major
+      evidence: >-
+        Model observation; the reader computed (0, 1, 1) under k = +1 transported to (0, 2, 0)
+        versus the profile ciphertext (0, 0, -2) under k' = -1. The correctness review found
+        the sentence correct but unrecorded (information block d s ⊙ (1 - k ⊙ k')).
+      proposed_repair: Give the two numbers and one sentence of consequence, or move both sentences to the transport subsection (L424-L428).
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n14-naming-drift
+      pass: newcomer
+      affected: [p1fs-src-explainer, fresh-sign-profile]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: >-
+        explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L389,
+        L497, L540, L547 and glossary anchor #fresh-sign-profile
+      issue: '"Fresh-sign family", "this profile", "this special profile", "fresh-sign example", and the glossary''s "fresh-sign profile" name one thing (N14).'
+      consequence: The reader wondered whether a profile is a sub-case of the family.
+      severity: note
+      evidence: Model observation.
+      proposed_repair: Use one term throughout, or define "profile" once if it is narrower; keep the glossary anchor ID.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n15-result-assumptions
+      pass: newcomer
+      affected: [p1fs-src-explainer, p1fs-claim-otp-reading, p1fs-claim-sign-law-equal]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L550-L559
+      issue: >-
+        The result is never stated in one sentence; its assumptions are spread over L509-L512,
+        L553 and L558-L559 and mixed with construction choices; what the result does not show
+        appears only at L1004; the paper's label for it appears only in a footnote title (N15;
+        its key-reuse bullet is in p1fs-f-c2-key-reuse).
+      consequence: The reader could only partly separate the result from its assumptions (paired-read question ii).
+      severity: minor
+      evidence: Model observation; the reader's own scoped statement is in the review under question iii.
+      proposed_repair: >-
+        Close with a "What this shows" box: result (ciphertext independent of the message);
+        assumes (public A with A^T A = dI and fixed a; uniform k shared in advance and used
+        once; message independent of k); does not show (key establishment, security under
+        reuse, hardness beyond the one-time pad).
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n16-takeaway
+      pass: newcomer
+      affected: [p1fs-src-explainer, p1fs-claim-otp-reading]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L554
+      issue: >-
+        After "This is Shannon's perfect secrecy for a one-time pad", the section does not say
+        what this means for the scheme: the geometry supplies decoding and all of the secrecy
+        comes from the key (N16). Compare p1fs-f-c7-n11-projection-contrast.
+      consequence: The reader had to reconstruct whether the reduction is good news or deflating.
+      severity: minor
+      evidence: Model observation; the opening (L71-L73) says this, the section does not repeat it.
+      proposed_repair: '"In this family the homotopical structure supplies the decoding geometry; all of the secrecy comes from the key."'
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-n17-glossary-links
+      pass: newcomer
+      affected: [p1fs-src-explainer, perfect-secrecy, one-time-pad]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md L554
+      issue: '"Perfect secrecy" and "one-time pad" are not linked to their glossary entries, although the section links "posterior distribution" and "mask" (N17).'
+      consequence: A reader without the background has no route to the definitions at the point of use.
+      severity: note
+      evidence: Model observation; both glossary IDs exist in work/glossary.yaml.
+      proposed_repair: Link both terms at their first use in the section.
+      disposition: sent-to-author
+      method: fresh-context-model
+    - id: p1fs-f-gloss-fresh-sign-profile
+      pass: newcomer
+      affected: [fresh-sign-profile]
+      revision: >-
+        work/glossary.yaml in the ue-pilot working tree; definition text unchanged from
+        explorations/homotopical-encryption/glossary.yaml at 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      locator: glossary.yaml term fresh-sign-profile, definition
+      issue: >-
+        Heading-hidden check failed (newcomer review Part B). The defining sentence lists
+        ingredients (public A with A^T A = dI, a public exact coordinate, a per-payload sign
+        key) but not the construction B = A diag(k), z = ds, u = C_k s, and relies on "exact
+        coordinate" and "profile", which it does not define.
+      consequence: From the definition alone a reader cannot tell what the profile does or build a ciphertext.
+      severity: minor
+      evidence: >-
+        Model observation with definitions shuffled under anonymous labels; the reviewer notes
+        the check is weak because each definition bolds its own term (skill note S6). The other
+        five slice terms passed.
+      proposed_repair: State the construction in the defining sentence and replace "exact coordinate" with "exact opening a".
+      disposition: sent-to-author
+      method: fresh-context-model
+    # ---- Technical pass imported from the exploration's critical review ----
+    - id: p1fs-f-cr-bare-ciphertext
+      pass: technical
+      affected: [p1fs-src-critical-review, p1fs-claim-sign-law-equal, p1fs-claim-guess-2-n]
+      revision: '31334f09f77b1e7ebb1e3668f180f76bb82afd28'
+      locator: >-
+        explorations/homotopical-encryption/critical-review.md L39, row "One bare ciphertext
+        leaves all messages equally likely", footnote [^one-use-proof] (L292)
+      issue: >-
+        The critical review accepts the claim only within a boundary: it requires a fresh
+        independent uniform key, and the exact 2^-n guessing rate also uses a uniform n-bit
+        message.
+      consequence: >-
+        Read without its boundary, the claim would cover reused keys and non-uniform messages,
+        where it fails (key reuse: Proposition 3.10; biased prior: best guess equals the
+        prior's largest mass).
+      severity: note
+      evidence: >-
+        Row text at critical-review.md L39. Its footnote cites 03-cvp-comparison.tex
+        L438-L554 (strict recovery separation; L524-L536 give one equally likely compatible
+        pair per key and optimal 2^-n recovery); the law equality and the 2^-n rate for every
+        decoder are stated in 03-coupled-encryption.tex L587-L600 (transcript p6-sources.txt).
+      proposed_repair: None needed for the boundary; it is the result's scope and the claim records carry it.
+      disposition: accepted-limit
+      method: self-review

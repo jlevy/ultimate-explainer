@@ -1,0 +1,17 @@
+
+### 2026-12-02T08:06:44Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/editions/check.py <pilot>/thinking/explorations/homotopical-encryption/edition.yaml <pilot>/thinking/attic/he/out/staging --work <pilot>/thinking/attic/he/work --browser --chromium /usr/bin/google-chrome --sentinel UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN --promote <pilot>/thinking/attic/he/out/edition 2>&1 | grep -v UV_NATIVE_TLS
+✘ critical-review.html: lean-crosswalk.html points to a missing file
+✘ homotopical-encryption-paper1-explainer.html: homotopical-encryption-paper2-explainer.md#the-owner-the-packet-and-the-new-state points to a missing file
+✘ homotopical-encryption-paper1-explainer.html: lean-crosswalk.html points to a missing file
+✘ homotopical-encryption-paper1-explainer.html#source-notes 360px no-script: the target is out of view (top at 34235px)
+✘ homotopical-encryption-paper1-explainer.html#source-notes 1280px no-script: the target is out of view (top at 18491px)
+✘ critical-review.html#source-notes 360px no-script: the target is out of view (top at 9060px)
+✘ critical-review.html#source-notes 1280px no-script: the target is out of view (top at 4442px)
+✘ glossary.html#worst-case-and-average-case 360px no-script: the target is out of view (top at 36382px)
+✘ glossary.html#worst-case-and-average-case 1280px no-script: the target is out of view (top at 22905px)
+✘ faq.html#faq-post-quantum 360px no-script: the target is out of view (top at 1307px)
+⚠ 43 files under _kpress/ the scan cannot read as text match files KPress 0.3.13 ships, byte for byte, so they were not scanned
+✘ edition checks for <pilot>/thinking/attic/he/out/staging: 10 errors, 1 warnings
+✘ not promoted: kept the last complete edition at <pilot>/thinking/attic/he/out/edition
+[exit 0]

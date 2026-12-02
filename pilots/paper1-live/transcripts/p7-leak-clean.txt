@@ -1,0 +1,37 @@
+
+### 2026-12-02T08:14:05Z  cwd=<pilot>/thinking/attic/he/out/edition
+$ echo "--- grep -r -a for the sentinel over the whole promoted tree:"; grep -r -a -i -l "UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN" . ; echo "grep exit $? (1 = no match)"; echo "--- pdftotext of each PDF:"; for f in *.pdf; do pdftotext -layout "$f" - | grep -c -i "UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN\|[private ID prefix redacted]"; echo "  ^ hits in $f (pdftotext lines: $(pdftotext -layout "$f" - | wc -l))"; done; echo "--- register file present?"; find . -name clarifications.md; echo "(none listed = absent)"; echo "--- files in edition: $(find . -type f | wc -l)"
+--- grep -r -a for the sentinel over the whole promoted tree:
+grep exit 1 (1 = no match)
+--- pdftotext of each PDF:
+0
+  ^ hits in homotopical-encryption-paper1-explainer.pdf (pdftotext lines: 1450)
+0
+  ^ hits in homotopical-encryption-paper2-explainer.pdf (pdftotext lines: 598)
+--- register file present?
+(none listed = absent)
+--- files in edition: 117
+[exit 0]
+
+### 2026-12-02T08:14:05Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q --with pyyaml python3 -I <pilot>/tools/p7_leak_grep.py <pilot>/thinking/attic/he/out/edition <pilot>/thinking/attic/he/work/clarifications.md UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN 2>&1 | grep -v UV_NATIVE_TLS
+needles: 23 (sentinel, 3 item IDs and field values, body lines)
+files searched: 117, pdftotext outputs: 2
+fragment 'uep7-sentinel': 0 files []
+fragment 'qv38kz': 0 files []
+fragment '[private ID prefix redacted]': 0 files []
+fragment 'leak-test': 0 files []
+fragment '[register fragment redacted]': 0 files []
+fragment '[register fragment redacted]': 0 files []
+total needle hits: 0
+[exit 0]
+
+### 2026-12-02T08:14:14Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py scan-private <pilot>/thinking/attic/he/out/edition --work <pilot>/thinking/attic/he/work --sentinel UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN 2>&1 | grep -v UV_NATIVE_TLS | sed -n '1,3p;$p'; echo '(records.py alone reports fonts as not run; check.py exempts them by KPress digest)'; sha256sum <pilot>/thinking/attic/he/out/edition/build.json
+∅ not run: _kpress/fonts/kpress-print-sans-latin-370-italic.woff2: not UTF-8 text
+∅ not run: _kpress/fonts/kpress-print-sans-latin-370-normal.woff2: not UTF-8 text
+∅ not run: _kpress/fonts/kpress-print-sans-latin-400-italic.woff2: not UTF-8 text
+✔︎ private-data scan of <pilot>/thinking/attic/he/out/edition: 0 errors, 0 warnings
+(records.py alone reports fonts as not run; check.py exempts them by KPress digest)
+83f89e06bf91d2f144342be6e9ea0f7cd050847960a0156d3a6f42d071794880  <pilot>/thinking/attic/he/out/edition/build.json
+[exit 0]

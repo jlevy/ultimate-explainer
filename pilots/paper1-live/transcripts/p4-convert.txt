@@ -1,0 +1,185 @@
+
+### 2026-12-02T07:24:05Z  cwd=<pilot>
+$ EX=thinking/explorations/homotopical-encryption; T=thinking/attic/he/check/glossary-trial; rm -rf $T; mkdir -p $T; cp -r $EX/work/schemas $T/; sha256sum tools/convert_glossary.py $EX/glossary.yaml; <tools>/uv12/bin/uv run tools/convert_glossary.py $EX/glossary.yaml $T/glossary.yaml $T/sources-append.yaml $T/losses.json 2> >(grep -v UV_NATIVE_TLS >&2); echo "convert exit $?"; { cat $EX/work/sources.yaml; cat $T/sources-append.yaml; } > $T/sources.yaml; rm $T/sources-append.yaml; echo "--- trial run WITHOUT exceptions:"; <pilot>/tools/validate-work.sh p4-trial-noexc <pilot>/$T glossary.yaml sources.yaml
+f54eb2f72968d59ac42c265035adbe23c6ce2a965d21b9165aa1c5ba67500a2c  tools/convert_glossary.py
+d47e421524cd38b63eeefa0323d40d614bb7e635a9de08218155cdf4e8e629ca  thinking/explorations/homotopical-encryption/glossary.yaml
+terms 93; legacy sources 31 (3 mapped to slice sources, 28 appended); terms with lost fields 93; upgraded terms 6; exceptions off
+Installed 1 package in 1ms
+convert exit 0
+--- trial run WITHOUT exceptions:
+$ (cd <pilot>/thinking/attic/he/check/glossary-trial && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate glossary.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p4-trial-noexc--glossary.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:Glossary/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/glossary-trial && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate sources.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p4-trial-noexc--sources.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:SourceRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/glossary-trial && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✘ glossary kernel-and-image: bold exactly **Kernel and Image** in the defining sentence (found **kernel**, **image**)
+✘ glossary exact-and-coexact: bold exactly **Exact and Coexact** in the defining sentence (found **exact**, **coexact**)
+✘ glossary lossiness-and-kernel-ambiguity: bold exactly **Lossiness and Kernel Ambiguity** in the defining sentence (found **Lossiness**, **Kernel ambiguity**)
+✘ glossary commitment-binding-and-hiding: bold exactly **Commitment Binding and Hiding** in the defining sentence (found **Commitment binding**, **Hiding**)
+✘ glossary residual-and-closest-point-gap: bold exactly **Residual and Closest-Point Gap** in the defining sentence (found **residual**, **closest-point gap**)
+✘ glossary worst-case-and-average-case: bold exactly **Worst Case and Average Case** in the defining sentence (found **worst-case**, **average-case**)
+✘ cross-record checks in .: 6 errors, 0 warnings
+  records.py exit 1
+[exit 0]
+
+### 2026-12-02T07:24:29Z  cwd=<pilot>/thinking/explorations/homotopical-encryption
+$ python3 -I <pilot>/tools/verify_glossary_conversion.py glossary.yaml <pilot>/thinking/attic/he/check/glossary-trial/glossary.yaml homotopical-encryption-paper1-explainer.md homotopical-encryption-paper2-explainer.md; echo "exit $?"
+legacy terms 93 converted terms 93 same IDs in same order: True
+term -> label: identical 93/93; whitespace-only differences 0; other differences 0
+definition -> definition: identical 93/93; whitespace-only differences 0; other differences 0
+detail -> detail: identical 93/93; whitespace-only differences 0; other differences 0
+group -> group: identical 93/93; whitespace-only differences 0; other differences 0
+related -> related: identical 93/93; whitespace-only differences 0; other differences 0
+aliases -> synonyms: identical 93/93; whitespace-only differences 0; other differences 0
+abbreviation -> abbreviation: identical 93/93; whitespace-only differences 0; other differences 0
+see_in_paper -> first_use: 14/14
+citations 153 -> source entries 155
+exceptions on 0 terms: []
+distinct glossary anchors linked from explainers: 62; missing from converted glossary: []
+   homotopical-encryption-paper1-explainer.md: 49 distinct anchors
+   homotopical-encryption-paper2-explainer.md: 14 distinct anchors
+problems 0
+exit 0
+[exit 0]
+
+### 2026-12-02T07:24:37Z  cwd=<pilot>
+$ EX=thinking/explorations/homotopical-encryption; O=thinking/attic/he/out; mkdir -p $O; <tools>/uv12/bin/uv run tools/convert_glossary.py $EX/glossary.yaml $EX/work/glossary.yaml $O/glossary-sources-append.yaml <pilot>/evidence/glossary-losses.json --exceptions 2> >(grep -v UV_NATIVE_TLS >&2); echo "convert exit $?"; cp $EX/work/sources.yaml $O/sources.before-p4.yaml; cat $O/glossary-sources-append.yaml >> $EX/work/sources.yaml; sha256sum $EX/work/glossary.yaml $EX/work/sources.yaml <pilot>/evidence/glossary-losses.json $O/glossary-sources-append.yaml; diff <(grep -c "^    - id:" $O/sources.before-p4.yaml) <(echo 18) && echo "sources before: 18"; grep -c "^    - id:" $EX/work/sources.yaml; python3 -I tools/verify_glossary_conversion.py $EX/glossary.yaml $EX/work/glossary.yaml $EX/homotopical-encryption-paper1-explainer.md $EX/homotopical-encryption-paper2-explainer.md; echo "verify exit $?"
+terms 93; legacy sources 31 (3 mapped to slice sources, 28 appended); terms with lost fields 93; upgraded terms 6; exceptions on
+convert exit 0
+10edc69a67181ce6327e66238289cc8f85b558f7176543d01f5daa4885e1f158  thinking/explorations/homotopical-encryption/work/glossary.yaml
+c051385a9bc753eecaa4c55964461e77003454bdbe7597db8461a50dac3446fa  thinking/explorations/homotopical-encryption/work/sources.yaml
+f5db7ce768f825256754acaeeb948261bdc50a70464f126143d4dfa87455cffc  <pilot>/evidence/glossary-losses.json
+ca8775532e69a4f8c1fdf6deec2089e8134fda2042c5de6a9565bca7c8f7c57a  thinking/attic/he/out/glossary-sources-append.yaml
+1c1
+< 19
+---
+> 18
+47
+legacy terms 93 converted terms 93 same IDs in same order: True
+term -> label: identical 93/93; whitespace-only differences 0; other differences 0
+definition -> definition: identical 93/93; whitespace-only differences 0; other differences 0
+detail -> detail: identical 93/93; whitespace-only differences 0; other differences 0
+group -> group: identical 93/93; whitespace-only differences 0; other differences 0
+related -> related: identical 93/93; whitespace-only differences 0; other differences 0
+aliases -> synonyms: identical 93/93; whitespace-only differences 0; other differences 0
+abbreviation -> abbreviation: identical 93/93; whitespace-only differences 0; other differences 0
+see_in_paper -> first_use: 14/14
+citations 153 -> source entries 155
+exceptions on 6 terms: ['kernel-and-image', 'exact-and-coexact', 'lossiness-and-kernel-ambiguity', 'commitment-binding-and-hiding', 'residual-and-closest-point-gap', 'worst-case-and-average-case']
+distinct glossary anchors linked from explainers: 62; missing from converted glossary: []
+   homotopical-encryption-paper1-explainer.md: 49 distinct anchors
+   homotopical-encryption-paper2-explainer.md: 14 distinct anchors
+problems 0
+verify exit 0
+[exit 0]
+
+### 2026-12-02T07:25:29Z  cwd=<pilot>
+$ python3 -I tools/loss_report.py evidence/glossary-losses.json > thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md; echo "exit $?"; sha256sum tools/loss_report.py thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md; cat thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md
+exit 0
+79023c30e12a18c0ac9aba7158395a35a0504155d8822de375f0a95bd45c4677  tools/loss_report.py
+e1eba582fa8309be602113817b12c5520e409a10c65bd0ce4eade8d4b38044ed  thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md
+# Glossary Conversion Record (ue-pilot)
+
+This records a one-way conversion of `explorations/homotopical-encryption/glossary.yaml`
+(legacy contract `thinking.homotopical_encryption:Glossary/v1`, 93 terms) to
+`work/glossary.yaml` (`ultimate_explainer:Glossary/v1`).
+It was generated from the converter’s loss file by `tools/loss_report.py`.
+The converter is `<pilot>/tools/convert_glossary.py` in the pilot workspace.
+
+## Kept Without Change
+
+Term IDs and order, labels (legacy `term`), definitions, details, groups, related
+terms, and abbreviations are identical for all 93 terms.
+Legacy `aliases`, which the legacy builder displays in the bold parenthetical, became
+`synonyms`, which Glossary/v1 also displays. Glossary/v1 `aliases` are hidden search
+aliases, so none were written. Legacy `see_in_paper` became `first_use` for 14 terms.
+All 49 distinct glossary anchors linked from the Paper 1 explainer, and the 14 linked
+from the Paper 2 explainer, remain term IDs.
+
+## Lost Fields
+
+| Field | Entries | What is lost |
+| --- | --- | --- |
+| `glossary.checked_on` | 1 | The legacy last-check date `2026-12-01`; Glossary/v1 has no date field. |
+| `scope` | 93 | 52 `standard` and 41 `paper-specific`; the legacy builder prints *Paper usage* for paper-specific terms. |
+| `see_in_paper2` | 13 | Links to sections of the Paper 2 explainer; `first_use` holds one locator and is used for Paper 1. |
+| `defined_terms` | 6 | The list of terms a joint entry defines; these entries now carry a temporary `exception`. |
+| source `label` | 31 | The short display label of each legacy source (for example `Paper 1`, `Shannon`); sources moved to `work/sources.yaml`, where the label is folded into `title`. |
+
+### Terms With `see_in_paper2`
+
+- `checked-transfer`: `homotopical-encryption-paper2-explainer.md#why-a-fresh-packet-still-cannot-spend-resource-0`
+- `common-reference-string`: `homotopical-encryption-paper2-explainer.md#a-forgery-bound-for-the-raw-matrix-hash`
+- `content-addressed-record`: `homotopical-encryption-paper2-explainer.md#what-the-recipient-needs-after-a-restart`
+- `exact-artifact`: `homotopical-encryption-paper2-explainer.md#one-exact-component-three-ciphertexts`
+- `modular-cochain-distance`: `homotopical-encryption-paper2-explainer.md#the-optional-paper-3-challenge`
+- `original-observation-certificate`: `homotopical-encryption-paper2-explainer.md#two-slots-give-the-owner-something-precise-to-sign`
+- `predecessor-gate`: `homotopical-encryption-paper2-explainer.md#what-the-proof-verifier-checks`
+- `proof-subject`: `homotopical-encryption-paper2-explainer.md#what-the-proof-verifier-checks`
+- `release-simulation`: `homotopical-encryption-paper2-explainer.md#can-an-observer-recover-the-whole-message`
+- `scalar-fold`: `homotopical-encryption-paper2-explainer.md#the-optional-paper-3-challenge`
+- `scoped-delivery-token`: `homotopical-encryption-paper2-explainer.md#which-bytes-the-recipient-can-read`
+- `signed-intent`: `homotopical-encryption-paper2-explainer.md#what-the-owner-authorizes`
+- `two-slot-manifest`: `homotopical-encryption-paper2-explainer.md#two-slots-give-the-owner-something-precise-to-sign`
+
+### Joint Entries Given Temporary Exceptions
+
+- `kernel-and-image`: defines **kernel**, **image**
+- `exact-and-coexact`: defines **exact**, **coexact**
+- `lossiness-and-kernel-ambiguity`: defines **lossiness**, **kernel ambiguity**
+- `commitment-binding-and-hiding`: defines **commitment binding**, **hiding**
+- `residual-and-closest-point-gap`: defines **residual**, **closest-point gap**
+- `worst-case-and-average-case`: defines **worst-case**, **average-case**
+
+Without the exception, `records.py check` reports one error per entry, for example
+`bold exactly **Kernel and Image** in the defining sentence (found **kernel**, **image**)`.
+A recorded exception switches off every style check for the entry, including the check
+that keeps bold out of `detail`.
+
+## Sources
+
+Three legacy sources are the same documents as slice sources and map to them:
+`construction` to `p1fs-src-tex-coupled`;
+`appendix` to `p1fs-src-tex-appendices`;
+`shannon` to `p1fs-src-shannon-virginia`;
+
+The other 28 became `p1fs-gsrc-*` entries with `reading_status: cited-only`.
+This run did not open them, so their citations are carried over, not rechecked.
+
+## Locators Upgraded for the Six Slice Terms
+
+| Term | Legacy citation | New locators |
+| --- | --- | --- |
+| `chordal-distance` | `construction`: Proposition 3.9 | `construction` L538-L559 (Proposition 3.9 and proof) |
+| `fresh-sign-profile` | `construction`: §3.7 | `construction` L462-L474 (§3.7 parameters and key generation) |
+| `sign-mask` | `construction`: §3.7 and Equation (3) | `construction` L478-L487 (§3.7 encryption: the mask and the normal form); `construction` L502-L506 (Equation (3)) |
+| `one-time-pad` | `shannon`: §10 | `shannon` §10 Perfect Secrecy, PDF pp. 24-27 |
+| `one-time-pad` | `construction`: §§3.7–3.8 | `construction` L584-L593 (§3.8 one-time pad paragraph) |
+| `ciphertext-fiber` | `cvp`: Propositions 4.10 and 4.12 | `cvp` L440-L446 (Proposition 4.10); `cvp` L501-L512 (Proposition 4.12) |
+| `perfect-secrecy` | `shannon`: §10 | `shannon` §10 Perfect Secrecy, PDF pp. 24-25 |
+| `perfect-secrecy` | `construction`: §§3.7–3.8 | `construction` L587-L591 (§3.8 equal laws and perfect secrecy) |
+| `perfect-secrecy` | `oracle`: Theorem 3.13 | `oracle` L41-L55 (Theorem 3.13) |
+
+Each new TeX range was printed from the pinned source before use.
+The recipe’s heading-hidden reading of each definition by a fresh reviewer was not run.
+
+<!-- This document follows common-doc-guidelines.md.
+See github.com/jlevy/practical-prose and review guidelines before editing.
+-->
+[exit 0]
+
+### 2026-12-02T07:25:38Z  cwd=<pilot>
+$ python3 -I tools/loss_report.py evidence/glossary-losses.json > thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md; echo "exit $?"; sha256sum tools/loss_report.py thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md; grep -n "Three legacy" thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md
+exit 0
+10aeffeeaf74fc3a72f0984b57f96d1acf740f96f58ff8e3ac96a33d985fd51a  tools/loss_report.py
+8506e4cadb2f19d41878127f9afee2e065fb9d933327e14834d13e280f3614ff  thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md
+61:Three legacy sources are the same documents as slice sources and map to them: `construction` to `p1fs-src-tex-coupled`, `appendix` to `p1fs-src-tex-appendices`, and `shannon` to `p1fs-src-shannon-virginia`.
+[exit 0]
+
+### 2026-12-02T07:25:45Z  cwd=<pilot>
+$ python3 -I tools/loss_report.py evidence/glossary-losses.json > thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md; echo "exit $?"; sha256sum tools/loss_report.py thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md; grep -n "Each new TeX" thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md
+exit 0
+f6b71fd7ccbdbd11f49f43f079e51e100128027828be9e3bd4ee5ec45ea78a53  tools/loss_report.py
+f670cb8e900e7278421b2231aba122c143d4d55ac9eb6daa707604ad77242de0  thinking/explorations/homotopical-encryption/work/glossary-conversion-p1fs.md
+80:Each new TeX range and Shannon page range was printed from the pinned or fetched source in transcripts p3-targets.txt and p4-locators.txt.
+[exit 0]

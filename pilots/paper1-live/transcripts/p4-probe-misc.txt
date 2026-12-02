@@ -1,0 +1,41 @@
+
+### 2026-12-02T07:27:47Z  cwd=<pilot>
+$ echo 'Probe A: sources relationship pointing at a nonexistent source ID:'; grep -n 'p1fs-src-does-not-exist' <pilot>/thinking/attic/he/check/probe-misc/work/sources.yaml; cd <pilot>/thinking/attic/he/check/probe-misc/work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check . 2> >(grep -v UV_NATIVE_TLS >&2); echo "records.py exit $?"; echo; echo 'Probe B: promote with an empty staging directory and this manifest (expect refusal):'; <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py promote <pilot>/thinking/attic/he/check/probe-misc/staging <pilot>/thinking/attic/he/check/probe-misc/edition --manifest <pilot>/thinking/attic/he/check/probe-misc/work/manifest.yaml 2> >(grep -v UV_NATIVE_TLS >&2); echo "promote exit $?"; ls <pilot>/thinking/attic/he/check/probe-misc
+Probe A: sources relationship pointing at a nonexistent source ID:
+220:        - { relation: same-work, source_id: p1fs-src-does-not-exist, note: 'Same title, 60 pages, and identical page hits for "Perfect Secrecy" and "Vernam" in pdftotext output; different files.' }
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+records.py exit 0
+
+Probe B: promote with an empty staging directory and this manifest (expect refusal):
+✘ checks not passed: p1fs-chk-lean-build, p1fs-chk-glossary-heading-hidden
+✘ artifact p1fs-art-sources: explorations/homotopical-encryption/work/sources.yaml is missing from staging
+✘ artifact p1fs-art-source-map: explorations/homotopical-encryption/work/source-map-p1fs.md is missing from staging
+✘ artifact p1fs-art-claims: explorations/homotopical-encryption/work/claims.yaml is missing from staging
+✘ artifact p1fs-art-citation-checks: explorations/homotopical-encryption/work/citation-checks.yaml is missing from staging
+✘ artifact p1fs-art-predictor-check: explorations/homotopical-encryption/work/checks/check_scalar_predictor.py is missing from staging
+✘ artifact p1fs-art-glossary: explorations/homotopical-encryption/work/glossary.yaml is missing from staging
+✘ artifact p1fs-art-glossary-report: explorations/homotopical-encryption/work/glossary-conversion-p1fs.md is missing from staging
+✘ kept the last complete edition at <pilot>/thinking/attic/he/check/probe-misc/edition
+✘ promote: 9 errors, 0 warnings
+promote exit 1
+staging
+work
+[exit 0]
+
+### 2026-12-02T07:27:59Z  cwd=<pilot>
+$ echo "occurrences of relationships in records.py:"; grep -c "relationships" skill/skills/ultimate-explainer/assets/scripts/records.py; echo "lines in records.py that return early when no record file is found (G-P1-1):"; grep -n "no record files found\|MANIFEST = \|RECORD_FILES = {" skill/skills/ultimate-explainer/assets/scripts/records.py; echo "lines that build the known ID space (G-P2-1):"; grep -n "known = set(owner)\|ref(where, a, known | GATE_IDS\|ref(where, b, known | GATE_IDS" skill/skills/ultimate-explainer/assets/scripts/records.py; echo "exception short-circuit (G-P4-1):"; grep -n "if term.get(\"exception\")" -A1 skill/skills/ultimate-explainer/assets/scripts/records.py
+occurrences of relationships in records.py:
+0
+lines in records.py that return early when no record file is found (G-P1-1):
+40:RECORD_FILES = {
+50:MANIFEST = "manifest.yaml"
+245:        res.error(f"{work}: no record files found ({', '.join(RECORD_FILES)})")
+lines that build the known ID space (G-P2-1):
+263:    known = set(owner)
+365:            ref(where, a, known | GATE_IDS, "record")
+381:            ref(where, a, known | GATE_IDS, "record")
+385:            ref(where, b, known | GATE_IDS, "record or gate")
+exception short-circuit (G-P4-1):
+233:    if term.get("exception"):
+234-        return []  # A recorded editorial exception replaces the style checks.
+[exit 0]

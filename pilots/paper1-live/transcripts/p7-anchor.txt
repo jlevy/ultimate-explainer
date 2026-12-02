@@ -1,0 +1,25 @@
+
+### 2026-12-02T08:06:12Z  cwd=<pilot>/thinking/explorations/homotopical-encryption
+$ sha256sum homotopical-encryption-paper1-explainer.md; python3 -I - <<"PY"
+p="homotopical-encryption-paper1-explainer.md"
+s=open(p,encoding="utf-8").read()
+old="![Two diagonal lines through the origin with the two perpendicular projections of the same ciphertext point.](figures/hidden-lines.svg)"
+assert s.count(old)==1
+s=s.replace(old,"<a id=\"one-bit-example\"></a>\n\n"+old)
+open(p,"w",encoding="utf-8").write(s)
+PY
+git diff --stat; git diff -U1 homotopical-encryption-paper1-explainer.md; sha256sum homotopical-encryption-paper1-explainer.md
+07fe8df7ecbdd98d2559b516275c157d0f9136d2a7bdcd9241d42754db5b1c5d  homotopical-encryption-paper1-explainer.md
+ .../homotopical-encryption/homotopical-encryption-paper1-explainer.md   | 2 ++
+ 1 file changed, 2 insertions(+)
+diff --git a/explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md b/explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+index c9ae225..30744bd 100644
+--- a/explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
++++ b/explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+@@ -55,2 +55,4 @@ ciphertext and that public description.[^cite-intro]
+ 
++<a id="one-bit-example"></a>
++
+ ![Two diagonal lines through the origin with the two perpendicular projections of the same ciphertext point.](figures/hidden-lines.svg)
+fb87dbdaff1a639c10c983b01151983ceb2266e7aa5ceb6b73d3d25923b59899  homotopical-encryption-paper1-explainer.md
+[exit 0]

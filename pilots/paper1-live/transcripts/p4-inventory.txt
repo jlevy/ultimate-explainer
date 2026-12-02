@@ -1,0 +1,32 @@
+
+### 2026-12-02T07:22:36Z  cwd=<pilot>/thinking/explorations/homotopical-encryption
+$ python3 -I -c "
+import yaml
+from collections import Counter
+g=yaml.safe_load(open(\"glossary.yaml\",encoding=\"utf-8\"))[\"glossary\"]
+print(\"top-level keys:\", list(g))
+T=g[\"terms\"]
+print(\"terms:\", len(T), \"sources:\", len(g[\"sources\"]), \"groups:\", len(g[\"groups\"]))
+fields=Counter(k for t in T.values() for k in t)
+print(\"field counts:\", dict(sorted(fields.items())))
+print(\"scope:\", Counter(t[\"scope\"] for t in T.values()))
+print(\"defined_terms entries:\", [k for k,t in T.items() if \"defined_terms\" in t])
+print(\"aliases entries:\", {k:t[\"aliases\"] for k,t in T.items() if \"aliases\" in t})
+print(\"abbreviation entries:\", {k:t[\"abbreviation\"] for k,t in T.items() if \"abbreviation\" in t})
+print(\"multi-alias without abbreviation:\", [k for k,t in T.items() if len(t.get(\"aliases\",[]))>1 and \"abbreviation\" not in t])
+print(\"citation source keys used:\", sorted(Counter(s for t in T.values() for s in t[\"citations\"]).items()))
+print(\"source keys colliding with term ids:\", sorted(set(g[\"sources\"]) & set(T)))
+print(\"group keys colliding with term ids:\", sorted(set(g[\"groups\"]) & set(T)))
+"
+top-level keys: ['title', 'paper_revision', 'checked_on', 'groups', 'sources', 'terms']
+terms: 93 sources: 31 groups: 6
+field counts: {'abbreviation': 4, 'aliases': 2, 'citations': 93, 'defined_terms': 6, 'definition': 93, 'detail': 89, 'group': 93, 'related': 93, 'scope': 93, 'see_in_paper': 14, 'see_in_paper2': 13, 'term': 93}
+scope: Counter({'standard': 52, 'paper-specific': 41})
+defined_terms entries: ['kernel-and-image', 'exact-and-coexact', 'lossiness-and-kernel-ambiguity', 'commitment-binding-and-hiding', 'residual-and-closest-point-gap', 'worst-case-and-average-case']
+aliases entries: {'closed-cochain': ['cocycle'], 'proof-subject': ['Proof Subject']}
+abbreviation entries: {'harmonic-cochain-problem': 'HCP', 'learning-with-errors': 'LWE', 'closest-vector-problem': 'CVP', 'common-reference-string': 'CRS'}
+multi-alias without abbreviation: []
+citation source keys used: [('appendix', 3), ('artifact-context', 1), ('commitment', 8), ('complexes', 1), ('construction', 32), ('cvp', 15), ('gentry', 1), ('hcp', 13), ('helfer', 2), ('intent-fields', 1), ('karp', 3), ('lean', 2), ('micciancio', 3), ('nist-pqc', 1), ('oracle', 10), ('pair-metric', 1), ('palomar', 1), ('primitives', 20), ('protocol-artifacts', 2), ('protocol-certificates', 2), ('protocol-delivery', 3), ('protocol-profiles', 1), ('protocol-sample', 1), ('protocol-security', 1), ('protocol-transfer', 2), ('qif', 1), ('quasi', 1), ('regev', 3), ('rom', 1), ('shannon', 2), ('sheaves', 15)]
+source keys colliding with term ids: []
+group keys colliding with term ids: []
+[exit 0]
