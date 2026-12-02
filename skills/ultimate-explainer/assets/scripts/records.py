@@ -845,8 +845,10 @@ class Haystack:
         # The raw form keeps tags, attributes, and link targets, so a leak in any of them
         # shows; the second form also drops tags and link targets, so text a tag or link
         # interrupts still matches.
-        self.bounded = [f" {' '.join(_WORD_RE.findall(v))} " for v in (raw, link_text(raw))]
-        self.squashed = [b.replace(" ", "") for b in self.bounded]
+        self.bounded: list[str] = [
+            f" {' '.join(_WORD_RE.findall(v))} " for v in (raw, link_text(raw))
+        ]
+        self.squashed: list[str] = [b.replace(" ", "") for b in self.bounded]
 
     def holds(self, needle: Needle) -> bool:
         if len(needle.key) >= LONG_NEEDLE:
