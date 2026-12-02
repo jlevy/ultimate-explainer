@@ -1,0 +1,33 @@
+# Claims with scope, evidence, evidence status, and inference rung.
+softschema:
+  contract: ultimate_explainer:ClaimRegister/v1
+  schema: schemas/claims.schema.yaml
+  envelope: claims
+  status: enforced
+claims:
+  items:
+    - id: claim-observed-order
+      statement: sort_records keeps tied keys in input order for the documented example.
+      attributed_to: explainer
+      scope: The example input in the guide, at the pinned revision.
+      evidence:
+        - source_id: src-sort-entry
+          locator: src/sort.py#L10-L42
+          role: supports
+          note: Delegates to Python's stable sorted().
+      evidence_status: derived
+      rung: observation
+    - id: claim-api-order
+      statement: Callers can rely on stable ordering of tied keys.
+      attributed_to: explainer
+      scope: The public API.
+      evidence:
+        - source_id: doc-api-contract
+          locator: '§Ordering'
+          role: context
+          note: The contract does not mention ties.
+      evidence_status: unresolved
+      rung: implication
+      warrant: Would follow only if the guide promised stability.
+      depends_on: [claim-observed-order]
+      remaining_check: Ask the maintainer whether tie order is part of the API.

@@ -1,0 +1,245 @@
+\section{The Harmonic Cochain Problem}\label{sec:hcp-definition}
+
+\begin{definition}[Public observation]\label{def:public-observation}
+  A public HCP observation is a pair \((\alpha,b)\) consisting of a realized
+  public classifier value \(\alpha\in\image(\pi)\) and an observed degree-one
+  cochain \(b\in V\) in the fixed comparison coordinates.
+\end{definition}
+
+\begin{definition}[Hidden Hodge witness]\label{def:hidden-hodge-witness}
+  A hidden Hodge witness for a public observation \((\alpha,b)\) is a hidden
+  representative \(x\in A_\alpha\), satisfying \(\pi(x)=\alpha\). Its
+  presentation data select the operative operator \(\Delta_x\). The witness
+  and \(b\) determine the coordinates
+  \[
+    h_x(b):=P_{\mathcal H_x}b,
+    \qquad
+    e_x(b):=b-h_x(b).
+  \]
+  The Hodge decomposition in \cref{prop:hodge-decomposition} gives
+  \[
+    h_x(b)\in\ker(\Delta_x),\qquad
+    e_x(b)\in
+      \image(\delta_{0,x})\oplus\image(\delta_{1,x}^\ast),\qquad
+    b=h_x(b)+e_x(b).
+  \]
+\end{definition}
+
+\begin{definition}[Harmonic Cochain Problem]\label{def:hcp}
+  An instance has an operative hidden witness \(x\in A_\alpha\).
+  The \emph{Harmonic Cochain Problem} (HCP) asks for
+  \[
+    h=h_x(b)\in\mathcal H_x,
+  \]
+  from the public observation \((\alpha,b)\). The target is unique for the
+  operative witness used to generate the instance. Different witnesses
+  compatible with the same observation can give different targets.
+\end{definition}
+
+\begin{definition}[HCP solution]\label{def:hcp-solution}
+  Relative to an operative hidden witness \(x\), a solution to an
+  HCP instance \((\alpha,b)\) is the cochain
+  \(h'=h_x(b)=P_{\ker(\Delta_x)}b\). A public-data-only solver is
+  \emph{uniformly exact}
+  if the same output has this value for every hidden witness compatible with
+  its public input.
+\end{definition}
+
+\subsection{Public Classes and Hidden Operators}\label{sec:mathematical-framework}
+
+\begin{definition}[Hidden-operator public projection]\label{def:hidden-operator-public-projection}
+  For a public class type \(P\), a public projection is a map
+  \[
+    \pi_\Delta:\{\text{hidden Hodge operators }\Delta\}\longrightarrow P.
+  \]
+  Two hidden operators are publicly equivalent when
+  \(\pi_\Delta(\Delta)=\pi_\Delta(\Delta')\). The hidden operator fiber over
+  \(\alpha\in P\) is
+  \[
+    \operatorname{Fib}_{\pi_\Delta}(\alpha)
+    =\pi_\Delta^{-1}(\alpha)
+    =\{\Delta:\pi_\Delta(\Delta)=\alpha\},
+  \]
+  and the hidden class of \(\Delta\) is
+  \(\operatorname{Fib}_{\pi_\Delta}(\pi_\Delta(\Delta))\).
+\end{definition}
+
+\begin{definition}[Lossiness and kernel ambiguity]\label{def:kernel-ambiguity}
+  The public projection \(\pi_\Delta\) is \emph{lossy} if there exist
+  \(\Delta\ne\Delta'\) with
+  \(\pi_\Delta(\Delta)=\pi_\Delta(\Delta')\). The two
+  operators have the same harmonic kernel if
+  \[
+    \forall v,\quad \Delta v=0\Longleftrightarrow \Delta'v=0.
+  \]
+  The projection is \emph{kernel-ambiguous} if there are publicly equivalent
+  operators \(\Delta,\Delta'\) whose harmonic kernels are not the same.
+\end{definition}
+
+\begin{definition}[Public-compatible Hodge ambiguity]\label{def:public-compatible-hodge-ambiguity}
+  Public-compatible Hodge ambiguity means that there exist publicly equivalent
+  operators \(\Delta,\Delta'\) and a cochain \(b\) such that
+  \[
+    \Delta b=0
+    \qquad\text{but}\qquad
+    \Delta'b\ne 0.
+  \]
+\end{definition}
+
+\begin{definition}[Typed HCP semantic realization]\label{def:typed-hcp-realization}
+  Fix a multi-sorted algebraic signature \(\sigma\), a model category
+  \(\mathcal C\) with terminal object and binary products, and an
+  interpretation \(M_x\) of \(\sigma\) in \(\mathcal C\) for each hidden
+  representative \(x\in A\). Fix a type \(\Phi\) of closed tests and a
+  satisfaction relation \(M\models\varphi\) on these interpretations. The
+  theory of \(M\) for the declared tests is
+  \[
+    \operatorname{Th}_{\Phi}(M)=\{\varphi\in\Phi : M\models\varphi\}.
+  \]
+  In the cochain model, \(\Phi=\mathbb Z\), and \(M\models i\) means that
+  the cohomology object \(H^i(M)\) is nonzero. A typed HCP semantic
+  realization also specifies maps
+  \[
+  \begin{aligned}
+    x&\longmapsto\Delta_x\in\operatorname{End}(V),\\
+    \kappa&:\mathcal P(\Phi)\longrightarrow P,\\
+    \pi_\Delta&:\{\text{Hodge operators}\}\longrightarrow P,
+  \end{aligned}
+  \]
+  satisfying the two factorization identities
+  \[
+    \pi(x)=\kappa(\operatorname{Th}_{\Phi}(M_x)),
+    \qquad
+    \pi_\Delta(\Delta_x)=\pi(x).
+  \]
+  The semantic signature describes \(M_x\). The Laplacian \(\Delta_x\)
+  is additional data of the presentation.
+\end{definition}
+
+\begin{proposition}[Helfer-to-HCP classifier bridge]\label{prop:helfer-hcp-bridge}
+  Let \(x,y\in A\) belong to a typed HCP semantic realization whose closed
+  tests are invariant under the declared equivalences. If \(M_x\) and
+  \(M_y\) are homotopy equivalent in the sense of Helfer, then
+  \[
+    \pi(x)=\pi(y)
+    \qquad\text{and}\qquad
+    \pi_\Delta(\Delta_x)=\pi_\Delta(\Delta_y).
+  \]
+  If, independently, there is a cochain \(b\) for which
+  \[
+    \Delta_xb=0,
+    \qquad
+    \Delta_yb\ne0,
+  \]
+  then \(\pi_\Delta\) has public-compatible Hodge ambiguity. It is therefore
+  kernel-ambiguous and lossy.
+\end{proposition}
+
+\begin{proof}
+  The invariance premise gives, for every \(\varphi\in\Phi\),
+  \[
+    M_x\vDash\varphi
+    \quad\Longleftrightarrow\quad
+    M_y\vDash\varphi.
+  \]
+  For homotopical first-order interpretations in a suitable model category,
+  this invariance follows from Helfer's theorem
+  \cite[Theorem~12.3]{helfer2019fol}. In the cochain model it follows
+  directly because a quasi-isomorphism induces an isomorphism on \(H^i\)
+  in each degree. For the coupled family, \cref{thm:coupled-public-class}
+  constructs a strict cochain isomorphism between any two presentations
+  of the same dimensions. The displayed equivalences give
+  \(\operatorname{Th}_{\Phi}(M_x)=\operatorname{Th}_{\Phi}(M_y)\). Applying
+  \(\kappa\) and then the two factorization identities gives
+  \[
+    \pi(x)=\pi(y),
+    \qquad
+    \pi_\Delta(\Delta_x)=\pi_\Delta(\Delta_y).
+  \]
+  The additional displayed harmonicity and non-harmonicity conditions now
+  exhibit \((\Delta_x,\Delta_y,b)\) as a public-compatible Hodge-ambiguity
+  witness. Kernel ambiguity and lossiness follow by
+  \cref{prop:ambiguity-hierarchy}.
+\end{proof}
+
+Under closed-test invariance and classifier completeness,
+\cref{prop:helfer-hcp-bridge} gives
+\[
+  \pi(x)=\pi(y)\quad\Longleftrightarrow\quad x\simeq y,
+  \qquad
+  A_{\pi(x)}=\{y\in A:y\simeq x\}.
+\]
+The implication from label equality uses completeness; the other uses
+invariance. The fiber identity follows from the definition of \(A_{\pi(x)}\).
+The family in \cref{prop:cellular-axis-ambiguity} has a complete classifier.
+Completeness concerns the semantic class; it does not select its operative
+embedded harmonic kernel. Kernel disagreement remains an independent condition.
+If the declared tests included harmonicity at a common named cochain
+\(b\), their invariance would force agreement on harmonicity at \(b\).
+
+Suppose an equivalence of hidden presentations induces degreewise linear
+isometric equivalences
+\(U_0,U_1,U_2\) satisfying
+\[
+  U_1\delta_{0,x}=\delta_{0,y}U_0,
+  \qquad
+  U_2\delta_{1,x}=\delta_{1,y}U_1.
+\]
+In the fixed coordinate charts, \(U_1\) is an isometry of \(V\). The
+isometries transport adjoints, giving
+\[
+  \Delta_yU_1=U_1\Delta_x,
+  \qquad
+  U_1(\ker\Delta_x)=\ker\Delta_y.
+\]
+The corresponding orthogonal projections commute with transport:
+\[
+  U_1P_{\ker\Delta_x}b
+  =
+  P_{\ker\Delta_y}U_1b.
+\]
+Thus \(U_1\) carries the operative target to the target of the transported
+observation. It also preserves harmonicity.
+\[
+  \Delta_xb=0
+  \quad\Longleftrightarrow\quad
+  \Delta_y(U_1b)=0.
+\]
+The ambiguity witness in \cref{prop:helfer-hcp-bridge} uses a fixed public
+coordinate \(b\in V\). Under the displayed conjugacy, its separation condition is
+equivalently
+\[
+  b\in\ker\Delta_x,
+  \qquad
+  b\notin U_1(\ker\Delta_x).
+\]
+Kernel separation compares the same \(b\) in the two presentations.
+Transporting \(b\) by \(U_1\) instead preserves harmonicity.
+
+\begin{proposition}[Kernel ambiguity and lossiness]\label{prop:ambiguity-hierarchy}
+  Public-compatible Hodge ambiguity is equivalent to kernel ambiguity.
+  Either condition implies that the public projection is lossy.
+\end{proposition}
+
+\begin{proof}
+  A witness \(b\) of public-compatible Hodge ambiguity belongs to exactly one
+  of the two kernels. Conversely, if two publicly equivalent operators have
+  different kernels, take \(b\) in their symmetric difference and order the
+  operators with the one annihilating \(b\) first. This gives a witness of
+  public-compatible Hodge ambiguity. The kernels differ, so the two operators
+  are distinct and have the same public value.
+\end{proof}
+
+Lossiness alone allows all operators in a public class to have the same
+kernel. For example, the classifier \(\pi_\Delta(\Delta)=\ker\Delta\)
+assigns both \(\operatorname{diag}(0,1)\) and \(\operatorname{diag}(0,2)\)
+the span of the first coordinate vector in \(\mathbb R^2\).
+
+\subsection{Computational Scope}\label{sec:computational-scope}
+
+A public observation with two compatible witnesses and different targets
+already rules out uniform exact recovery. A fixed oracle independent of the
+witness gives the same answers in both cases. The probability of recovering
+the operative target is a separate question about sampling and disclosure.
+\Cref{sec:native-random-oracle} specifies that experiment for the coupled
+family.

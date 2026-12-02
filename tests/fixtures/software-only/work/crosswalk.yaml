@@ -1,0 +1,45 @@
+softschema:
+  contract: ultimate_explainer:Crosswalk/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/crosswalk.schema.yaml
+  envelope: crosswalk
+  status: enforced
+crosswalk:
+  links:
+    - id: xw-api
+      claim_id: claim-implemented-order
+      from:
+        kind: prose-claim
+        locator: explainer.md#how-ordering-works
+        level: informal
+      to:
+        kind: code
+        locator: repo/src/demo_sort/api.py::demo_sort.api.sort_records
+        revision: fixture-0001
+        source_id: src-api
+        level: implementation
+      relation: implements
+      direction: both
+      basis: The package exports demo_sort.api.sort_records; demo_sort.legacy.sort_records is not exported.
+      explicitness: explicit
+      coverage: full
+      status: source-inspected
+    - id: xw-test
+      claim_id: claim-observed-ties
+      from:
+        kind: prose-claim
+        locator: explainer.md#ties
+        level: informal
+      to:
+        kind: test
+        locator: repo/tests/test_api.py::test_sorts_by_key
+        revision: fixture-0001
+        source_id: src-tests
+        level: observation
+      relation: tests
+      direction: forward
+      basis: The only project test of sort_records.
+      explicitness: explicit
+      coverage: missing
+      scope_difference: The test uses distinct keys, so it does not exercise ties or case.
+      status: checked
+      check_ids: [chk-test-scope]

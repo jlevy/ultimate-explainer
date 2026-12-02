@@ -186,3 +186,6 @@ cython_debug/
 # Local edition builds and pilot scratch output (retained records live under pilots/):
 out/
 .pytest_cache/
+
+# Lean build output in fixtures:
+.lake/

@@ -5,3 +5,5 @@
 .agents/
 .codex/
 # The reviewed skill copy is format-clean and must stay byte-identical; tests check it.
+# Fixture inputs: cited line numbers must not move.
+tests/fixtures/

@@ -1,0 +1,28 @@
+softschema:
+  contract: ultimate_explainer:Glossary/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/glossary.schema.yaml
+  envelope: glossary
+  status: enforced
+glossary:
+  source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+  terms:
+    - id: hodge-projection
+      label: Hodge projection
+      definition: >-
+        The **Hodge projection** takes a cochain to the harmonic part of its orthogonal
+        decomposition.
+      sources:
+        - source_id: src-p1-primitives
+          locator: def:projection-laplacian (L66-L71)
+      related: [harmonic-cochain-problem]
+    - id: harmonic-cochain-problem
+      label: Harmonic Cochain Problem
+      abbreviation: HCP
+      definition: >-
+        The **Harmonic Cochain Problem (HCP)** asks for the harmonic projection of an
+        observed cochain in the hidden presentation that generated the observation, given
+        only the cochain and its public label.
+      sources:
+        - source_id: src-p1-hcp
+          locator: def:hcp (L28-L37)
+      related: [hodge-projection]

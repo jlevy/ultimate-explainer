@@ -1,0 +1,6 @@
+$ lake build Extra
+⚠ [4/8] Built Extra.Hidden (212ms)
+warning: Extra/Hidden.lean:6:8: declaration uses `sorry`
+✔ [6/8] Built Extra (179ms)
+Build completed successfully (8 jobs).
+exit 0

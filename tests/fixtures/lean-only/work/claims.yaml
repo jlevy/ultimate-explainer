@@ -1,0 +1,47 @@
+softschema:
+  contract: ultimate_explainer:ClaimRegister/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/claims.schema.yaml
+  envelope: claims
+  status: enforced
+claims:
+  items:
+    - id: claim-five-lt-pow
+      statement: Demo.five_lt_pow is proved, but only from the project's own axiom Demo.pow_bound.
+      attributed_to: explainer
+      scope: Demo.five_lt_pow at fixture-lean-1.
+      assumptions: [Demo.pow_bound (custom axiom, unproved)]
+      evidence:
+        - source_id: lean-demo-basic
+          locator: project/Demo/Basic.lean#L6-L10
+          role: supports
+        - source_id: run-axioms
+          locator: runs/axioms.txt#L3
+          role: check
+      evidence_status: formally-checked
+      rung: observation
+    - id: claim-pow-twenty
+      statement: Demo.pow_twenty is checked by compiled native evaluation, not by the kernel alone.
+      attributed_to: explainer
+      scope: Demo.pow_twenty at fixture-lean-1 with Lean 4.36.0.
+      evidence:
+        - source_id: run-axioms
+          locator: runs/axioms.txt#L4
+          role: check
+          note: The axiom report lists a native_decide axiom for this declaration.
+      evidence_status: formally-checked
+      rung: observation
+    - id: claim-le-square
+      statement: Every natural number is at most its square.
+      attributed_to: explainer
+      scope: The prose claim a reader might draw from Extra.
+      evidence:
+        - source_id: lean-extra-hidden
+          locator: project/Extra/Hidden.lean#L5-L9
+          role: context
+          note: The only checked statement is the weaker n ≤ n * n + 1, and it relies on sorry.
+        - source_id: run-axioms
+          locator: runs/axioms.txt#L5
+          role: context
+      evidence_status: unresolved
+      rung: observation
+      remaining_check: Prove Extra.helper without sorry, or narrow the prose claim.
