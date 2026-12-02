@@ -10,9 +10,9 @@
 """
 Check a built edition before promotion.
 
-    uv run check.py edition.yaml out/staging --work work/
-    uv run check.py edition.yaml out/staging --work work/ --browser --chromium /path/to/chrome
-    uv run check.py edition.yaml out/staging --work work/ --browser --promote out/edition
+    uv run check.py edition.yaml out/staging
+    uv run check.py edition.yaml out/staging --browser --chromium /path/to/chrome
+    uv run check.py edition.yaml out/staging --browser --promote out/edition
 
 Static checks: every enabled view has HTML and Markdown, tabs mark exactly the current
 view, no page repeats an id, relative links and fragments resolve, no root-absolute
@@ -20,8 +20,11 @@ URLs break a project base path, a disabled FAQ leaves no page, tab, Markdown, or
 file, `noindex` is present when configured, build digests match and cover every file,
 PDFs have pages, an outline, every section and the final text of their Markdown, and a
 link annotation for every external URL in it, and no PDF link points at a private
-origin or local file. With `--work`, the private-data scan from
-`../scripts/records.py` runs too.
+origin or local file.
+
+The private-data scan from `../scripts/records.py` always runs, against the working
+records in `--work`, else in the config's `records` directory, else, for an edition
+with no records, for the `--sentinel` strings alone.
 
 Browser checks (`--browser`) serve the bundle under `base_path` without a server and
 check each view at phone and wide widths in light and dark themes, with and without
@@ -139,6 +142,23 @@ def enabled_views(cfg: dict[str, Any]) -> list[dict[str, Any]]:
 def disabled_stems(cfg: dict[str, Any]) -> set[str]:
     on = {v["stem"] for v in enabled_views(cfg)}
     return {Path(v.get("source") or f"{cfg['slug']}-{v['id']}.md").stem for v in cfg["views"]} - on
+
+
+def records_dir(cfg: dict[str, Any]) -> Path | None:
+    """The config's working records directory, resolved as build.py resolves it."""
+    return cfg["_root"] / cfg["records"] if cfg.get("records") else None
+
+
+def private_scan(out: Path, work: Path | None, sentinels: list[str]) -> records.Result:
+    """Scan the output for private working text and the sentinels.
+
+    `work` None means a sentinel-only scan. A `work` that does not exist is an error,
+    and anything the scan could not read is reported as not run, so a mistyped path or
+    a missing tool can never pass as a clean scan.
+    """
+    # records.scan_private takes None for a sentinel-only scan; the ignore covers a
+    # records.py whose annotation still says Path.
+    return records.scan_private(out, work, sentinels)  # pyright: ignore[reportArgumentType]
 
 
 def check_static(cfg: dict[str, Any], out: Path) -> records.Result:
@@ -444,7 +464,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("config", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--work", type=Path, help="working records, for the private-data scan")
+    parser.add_argument(
+        "--work",
+        type=Path,
+        help="working records for the private-data scan (default: the config's `records`)",
+    )
     parser.add_argument("--sentinel", action="append", help="extra private string; repeatable")
     parser.add_argument(
         "--browser", action="store_true", help="also run layout and no-script checks"
@@ -463,10 +487,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     cfg = load_config(args.config)
     res = check_static(cfg, args.out)
-    if args.work:
-        scan = records.scan_private(args.out, args.work, args.sentinel or [])
-        res.errors.extend(scan.errors)
-        res.not_run.extend(scan.not_run)
+    # The scan runs on every call, with or without --work and --promote.
+    work = args.work or records_dir(cfg)
+    scan = private_scan(args.out, work, args.sentinel or [])
+    res.errors.extend(scan.errors)
+    res.warnings.extend(scan.warnings)
+    res.not_run.extend(scan.not_run)
     if args.browser:
         b = check_browser(cfg, args.out, args.chromium, args.screenshots)
         res.errors.extend(b.errors)
@@ -476,11 +502,12 @@ def main(argv: list[str] | None = None) -> int:
     if code != 0 or res.not_run:
         print(f"✘ not promoted: kept the last complete edition at {args.promote}")
         return 1
-    # These checks ran here, so promotion does not rely on statuses recorded elsewhere.
+    # Every check above ran in this call, the private-data scan included, and none
+    # failed or was left unrun; promotion does not rely on statuses recorded elsewhere.
     manifest = (
         records.load_payload(args.manifest) if args.manifest else {"checks": [], "artifacts": []}
     )
-    return records.promote(args.out, args.promote, manifest, args.work).report("promote")
+    return records.promote(args.out, args.promote, manifest, work).report("promote")
 
 
 if __name__ == "__main__":

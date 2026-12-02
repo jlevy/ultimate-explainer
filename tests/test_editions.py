@@ -52,7 +52,10 @@ def config(tmp_path: Path, **changes: Any) -> Path:
     """
     doc = yaml.load((DEMO / "edition.yaml").read_text(encoding="utf-8"))
     doc.update(changes)
-    doc["records"] = absolute(doc["records"])
+    if doc.get("records"):
+        doc["records"] = absolute(doc["records"])
+    else:
+        doc.pop("records", None)
     for view in doc["views"]:
         view["source"] = (
             absolute(view["source"]) if not Path(view["source"]).is_absolute() else view["source"]
@@ -563,3 +566,68 @@ def test_promote_runs_checks_instead_of_trusting_the_manifest(built: Path, tmp_p
     )
     assert code == 1
     assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
+
+
+PRIVATE_QUESTION = "Is preserving input order for tied keys part of the public API?"
+needs_layer2_scan = pytest.mark.xfail(
+    strict=True, reason="needs layer-2 records.scan_private contract (ue-ryid)"
+)
+
+
+def small_edition(
+    tmp_path: Path, cfg_path: Callable[..., Path], body: str, **changes: Any
+) -> tuple[Path, Path, Path]:
+    """Build a one-view edition from `body`; return its config, output, and an edition dir."""
+    src = tmp_path / "small-demo.md"
+    src.write_text(f"# A Small Demo\n\n## Ties\n\n{body}\n", encoding="utf-8")
+    views = [{"id": "explainer", "label": "Explainer", "source": str(src)}]
+    cfg = cfg_path(slug="small-demo", faq_enabled=False, views=views, data=[], **changes)
+    out = tmp_path / "out"
+    build.build(cfg, out, pdf=False, chromium=None)
+    assert static_errors(cfg, out) == []
+    edition = tmp_path / "edition"
+    edition.mkdir()
+    (edition / "index.html").write_text("prior", encoding="utf-8")
+    return cfg, out, edition
+
+
+def test_promote_without_work_scans_the_config_records(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, out, edition = small_edition(tmp_path, cfg_path, f"We still ask: {PRIVATE_QUESTION}")
+    assert check.main([str(cfg), str(out), "--promote", str(edition)]) == 1
+    assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
+    assert (
+        "small-demo.md: contains private text 'Is preserving input order" in capsys.readouterr().out
+    )
+
+
+def test_sentinel_without_work_is_scanned(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, out, _ = small_edition(tmp_path, cfg_path, "Filed as ticket ACME-1234 internally.")
+    assert check.main([str(cfg), str(out), "--sentinel", "ACME-1234"]) == 1
+    assert "contains private text 'ACME-1234'" in capsys.readouterr().out
+
+
+@needs_layer2_scan
+def test_mistyped_work_blocks_promotion(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+    cfg, out, edition = small_edition(tmp_path, cfg_path, "Records with equal keys keep order.")
+    code = check.main(
+        [str(cfg), str(out), "--work", str(tmp_path / "work-typo"), "--promote", str(edition)]
+    )
+    assert code == 1
+    assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
+
+
+@needs_layer2_scan
+def test_sentinel_only_scan_runs_without_any_records(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg, out, edition = small_edition(
+        tmp_path, cfg_path, "Filed as ticket ACME-1234 internally.", records=None
+    )
+    code = check.main([str(cfg), str(out), "--sentinel", "ACME-1234", "--promote", str(edition)])
+    assert code == 1
+    assert (edition / "index.html").read_text(encoding="utf-8") == "prior"
+    assert "contains private text 'ACME-1234'" in capsys.readouterr().out
