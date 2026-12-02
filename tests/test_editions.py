@@ -522,6 +522,30 @@ def test_browser_catches_a_covered_deep_link_target(
     ), res.errors
 
 
+@needs_chromium
+def test_a_first_landing_that_misses_is_a_warning(
+    built: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When only the retry lands the target, the cold-load miss stays visible (N6)."""
+    if shutil.which("pdftotext") is None:
+        pytest.skip("pdftotext is not installed, so the PDF private-data scan cannot run")
+    monkeypatch.setattr(
+        check, "follow_deep_link", lambda *_args: ("is out of view (top at 999px)", None)
+    )
+    out = copy(built, tmp_path)
+    args = [str(DEMO / "edition.yaml"), str(out), "--work", str(WORK)]
+    code = check.main([*args, "--browser", "--chromium", str(CHROMIUM)])
+    printed = capsys.readouterr().out
+    assert code == 0, printed
+    assert (
+        "⚠ glossary.html#stable-sort 360px no-script: the first landing is out of view"
+        " (top at 999px); the target landed when the link was followed again" in printed
+    ), printed
+
+
 @pytest.fixture(scope="module")
 def long_view(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     """A one-view edition long enough that its last heading sits far below the viewport."""

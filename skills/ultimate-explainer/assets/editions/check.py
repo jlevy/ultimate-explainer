@@ -590,8 +590,9 @@ def wait_until_settled(page: Any, target: str) -> None:
         last = now
 
 
-def follow_deep_link(page: Any, url: str, target: str) -> str | None:
-    """Open `url` at `target` in a fresh page; return why the target is not readable.
+def follow_deep_link(page: Any, url: str, target: str) -> tuple[str | None, str | None]:
+    """Open `url` at `target` in a fresh page; return why the target was not readable at
+    the first landing, and why it is not readable in the end, each None when it was.
 
     The page waits until scrolling stops, then the target must exist, be displayed, be
     in view, and be uncovered. Routing disables the browser cache, so each load fetches
@@ -603,12 +604,13 @@ def follow_deep_link(page: Any, url: str, target: str) -> str | None:
     link = f"{url}#{quote(target)}"
     page.goto(link, wait_until="load")
     wait_until_settled(page, target)
-    if not page.evaluate(TARGET_PROBLEM, target):
-        return None
+    first = page.evaluate(TARGET_PROBLEM, target)
+    if not first:
+        return None, None
     page.evaluate("() => document.fonts.ready.then(() => true)")
     page.goto(link, wait_until="load")
     wait_until_settled(page, target)
-    return page.evaluate(TARGET_PROBLEM, target)
+    return first, page.evaluate(TARGET_PROBLEM, target)
 
 
 def check_browser(
@@ -709,10 +711,17 @@ def check_browser(
                             ):
                                 deep = ctx.new_page()
                                 deep.route("**/*", serve)
-                                problem = follow_deep_link(deep, f"{ORIGIN}{base}{name}", target)
+                                first, problem = follow_deep_link(
+                                    deep, f"{ORIGIN}{base}{name}", target
+                                )
+                                where = f"{name}#{target} {width}px no-script"
                                 if problem:
-                                    res.error(
-                                        f"{name}#{target} {width}px no-script: the target {problem}"
+                                    res.error(f"{where}: the target {problem}")
+                                elif first:
+                                    # Keep a cold-load miss visible though the retry landed.
+                                    res.warnings.append(
+                                        f"{where}: the first landing {first}; the target"
+                                        " landed when the link was followed again"
                                     )
                             ctx.close()
         finally:
@@ -774,6 +783,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.browser:
         b = check_browser(cfg, args.out, args.chromium, args.screenshots)
         res.errors.extend(b.errors)
+        res.warnings.extend(b.warnings)
     code = res.report(f"edition checks for {args.out}")
     if args.promote is None:
         return code
