@@ -1096,6 +1096,15 @@ def public_records(
 _YAML_COMMENT_RE = re.compile(r"(?:^|\s)#(.*)$", re.MULTILINE)
 
 
+def label_like(word: str) -> bool:
+    """Whether a word reads as a label, such as `draft-v3-private` or `rc2-final`: two or
+    more parts, or letters with digits, and at least six letters and digits."""
+    parts = words(word).split()
+    key = "".join(parts)
+    mixed = any(c.isdigit() for c in key) and any(c.isalpha() for c in key)
+    return len(key) >= 6 and (len(parts) > 1 or mixed)
+
+
 def register_text(
     path: Path, public: PublicRecords, res: Result
 ) -> tuple[list[Private], list[str]]:
@@ -1111,9 +1120,9 @@ def register_text(
     entries that name a public record (or, for `affects` and `blocks`, a gate), and a
     reader note only when `reader_note_approved` is the boolean true. A snapshot is
     looked for as a whole unless every word in it belongs to a public identifier; each
-    word that does not is looked for too. Each declared quote must appear in public
-    source text, or it is an error and stays private. YAML comments, the title, and the
-    Markdown body are private too.
+    label-like word that does not, such as `draft-v3-private`, is looked for too. Each
+    declared quote must appear in public source text, or it is an error and stays
+    private. YAML comments, the title, and the Markdown body are private too.
     """
     found: list[Private] = []
     quotes: list[str] = []
@@ -1191,8 +1200,11 @@ def register_text(
                 f" {text[:60]!r}"
             )
             return
-        # The whole snapshot stays a needle; words that name nothing public add their own.
-        add(text, *(w for w in text.split() if not public.names_run([w])), always=True)
+        # The whole snapshot stays a needle. A label-like word that names nothing public,
+        # such as `draft-v3-private`, is looked for alone too; a plain word or number
+        # alone, such as `guide` or `2`, would match ordinary text everywhere.
+        labels = [w for w in text.split() if label_like(w) and not public.names_run([w])]
+        add(text, *labels, always=True)
 
     def declared_quotes(where: str, value: Any) -> None:
         if not isinstance(value, list) or not all(isinstance(q, str) for q in value):

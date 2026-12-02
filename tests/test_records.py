@@ -1162,6 +1162,20 @@ def test_snapshot_of_public_words_is_private(work: Path, tmp_path: Path) -> None
     )
 
 
+def test_snapshot_adds_needles_only_for_label_like_words(work: Path, tmp_path: Path) -> None:
+    """Every word of a private snapshot used to become a needle of its own, so `2` and
+    `guide` matched KPress's own styles and blocked any edition. Only label-like words,
+    such as `draft-v3-private`, are looked for alone; the whole snapshot always is."""
+    edit_register(work, ("snapshot: source-demo-v1", "snapshot: API guide draft-v3-private 2"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text("<p>See the API guide, step 2, and the draft.</p>")
+    assert leaks(out, work) == []
+    (out / "faq.md").write_text("Checked against draft-v3-private.\n", encoding="utf-8")
+    assert any(
+        e.startswith("faq.md: contains private text 'draft-v3-private'") for e in leaks(out, work)
+    )
+
+
 def test_snapshot_held_by_a_public_snapshot_is_not_private(work: Path, tmp_path: Path) -> None:
     """A compound snapshot, such as a repository, revision, file, and line range, is public
     when a public record's own snapshot holds it with its revision (G-P7-2)."""

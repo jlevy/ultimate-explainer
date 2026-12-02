@@ -100,7 +100,8 @@ Only two kinds of text go unscanned, and the scan names each in a warning:
 
 A snapshot is looked for as a whole unless every word in it belongs to a public
 identifier, such as a source and its revision, or to a run that a public record’s own
-snapshot holds together with a revision or line range.
+snapshot holds together with a revision or line range; a label-like word in it that
+names nothing public, such as `draft-v3-private`, is looked for alone too.
 IDs and sentinels are always looked for.
 Put anything shorter but sensitive in a record field or pass it as `--sentinel`.
 
