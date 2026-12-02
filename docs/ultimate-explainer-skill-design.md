@@ -164,6 +164,12 @@ Structured values live in YAML and reader-facing reasoning in Markdown, followin
 [Softschema](https://github.com/jlevy/softschema) conventions.
 [Evidence and Run Records](../skills/ultimate-explainer/references/evidence-and-run-records.md)
 lists the fields each record keeps.
+The bundle ships them as nine compiled contracts (`ultimate_explainer:*/v1`) with a
+working-directory template in
+[`assets/work/`](../skills/ultimate-explainer/assets/work/) and a guide in
+[`assets/README.md`](../skills/ultimate-explainer/assets/README.md).
+Compiled schemas need no executable model, so structural validation runs nothing from
+the project under explanation.
 
 | Record | Purpose |
 | --- | --- |
@@ -192,8 +198,13 @@ interpretation.
 
 **Three kinds of checking.** Structural validation (`softschema validate --require
 structural`) checks payload shape.
-Separate cross-record checks cover ID uniqueness, reference integrity, glossary
-emphasis, and private-data leaks.
+Separate cross-record checks, in the packaged
+[`records.py`](../skills/ultimate-explainer/assets/scripts/records.py), cover ID
+uniqueness across files, reference integrity, glossary emphasis grammar, status rules,
+code and Lean locator shape, the import-versus-proof-dependency distinction, and
+private-data leaks.
+The script declares its pinned dependencies inline, so `uv run` works
+from an installed copy.
 Judgment, by a model or a human, decides whether a located passage supports the claim at
 its stated strength.
 Citation checks can be batched by source revision for efficiency, but verdicts are
@@ -237,7 +248,9 @@ not use it.
 ### Revisions and Failure Behavior
 
 Every output and check is tracked by the source, record, guidance, and build inputs it
-used.
+used, recorded as `depends_on` edges in the run manifest.
+`records.py invalidate` compares input fingerprints with a prior manifest and lists the
+artifacts and checks that are stale, following edges transitively.
 On revision, changed dependencies and their consumers are invalidated transitively.
 A new source revision puts every prior check under reconciliation, and a prior result
 carries forward only when its inputs are equivalent at the necessary scope, its locators
@@ -247,7 +260,10 @@ rechecked, and if the affected set cannot be bounded, the whole revised source i
 reread.
 
 Replacement is safe: the last complete edition is preserved until a full rebuild passes
-its checks. A failed rebuild leaves the prior bundle usable.
+its checks. `records.py promote` replaces the edition only when every recorded check
+passed, every public artifact exists, and the private-data scan is clean, and it keeps
+the replaced edition beside the new one.
+A failed rebuild leaves the prior bundle usable.
 Source revision, edition version, and build revision are separate fields, so a layout or
 metadata change can rebuild without implying a new edition.
 
@@ -286,13 +302,19 @@ Maintainer tooling (validators, fixtures, build acceptance) stays under
 
 ### Acceptance
 
-Deterministic checks run in CI and locally with `make`:
+Deterministic checks run in CI and locally with `make`. The
+[fixtures](../tests/fixtures/) are a Paper 1 slice (MIT-licensed source excerpts with
+their notice), a software-only package with two same-named functions and an out-of-date
+guide, and a Lean-only Lake project whose recorded `#print axioms` output came from Lean
+4.36.0. Lean replay tests skip when no Lean toolchain is installed.
 
 | Check | Where |
 | --- | --- |
 | Frontmatter, expected file set, boundaries, links and anchors, reachability, bundled license | [tests/check_bundle.py](../tests/check_bundle.py) |
 | Byte parity with the pinned reviewed copy | [tests/tools/reviewed_copy.py](../tests/tools/reviewed_copy.py) |
 | Checker behavior, including rejection of a partial bundle with a missing reference | [tests/test_bundle.py](../tests/test_bundle.py) |
+| Contracts and cross-record rules on every template and fixture, with one seeded defect per rule, transitive invalidation, failed-rebuild recovery, and private-data sentinels | [tests/test_records.py](../tests/test_records.py) |
+| Paper 1 locators, labels, and equation fidelity; software intended, implemented, and observed behavior; Lean replay and revision | [tests/test_fixtures.py](../tests/test_fixtures.py) |
 | Python lint, types, spelling, and Markdown format | `make lint-check` |
 
 Release evidence keeps four kinds of result separate: deterministic tool and fixture

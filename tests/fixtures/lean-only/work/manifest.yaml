@@ -1,0 +1,32 @@
+softschema:
+  contract: ultimate_explainer:RunManifest/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/manifest.schema.yaml
+  envelope: manifest
+  status: enforced
+manifest:
+  edition:
+    slug: lean-demo
+    version: '0.1'
+    source_revision: fixture-lean-1
+  skill:
+    revision: ultimate-explainer v0.1.0
+  recipes:
+    - { id: read-a-repository, status: done }
+    - { id: build-a-crosswalk, status: done }
+  inputs:
+    - { id: in-basic, kind: source, ref: project/Demo/Basic.lean, fingerprint: 'sha256:c8d9930c4ba43781' }
+    - { id: in-hidden, kind: source, ref: project/Extra/Hidden.lean, fingerprint: 'sha256:33524de8b69033cb' }
+    - { id: in-toolchain, kind: build, ref: project/lean-toolchain, fingerprint: 'leanprover/lean4:v4.36.0' }
+  artifacts:
+    - { id: art-crosswalk, path: crosswalk.md, kind: view, public: true, depends_on: [chk-axioms, chk-build-extra] }
+    - { id: art-explainer, path: lean-demo.md, kind: view, public: true, depends_on: [in-basic, in-hidden, art-crosswalk] }
+  checks:
+    - { id: chk-axioms, name: '#print axioms for central declarations', status: passed, depends_on: [in-basic, in-hidden, in-toolchain], method: deterministic }
+    - { id: chk-build-extra, name: lake build Extra, status: passed, depends_on: [in-hidden, in-toolchain], method: deterministic }
+    - { id: chk-build-default, name: lake build, status: passed, depends_on: [in-basic, in-toolchain], method: deterministic }
+  tools:
+    - { name: lean, version: 4.36.0 }
+    - { name: lake, version: 5.0.0-src+611c117 }
+  publication:
+    mode: local
+  faq_enabled: false

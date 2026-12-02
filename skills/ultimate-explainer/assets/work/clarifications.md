@@ -21,5 +21,6 @@ clarifications:
 ---
 # Unresolved Questions
 
-The example covers the observed ordering. The API contract leaves the guarantee open.
+The example covers the observed ordering.
+The API contract leaves the guarantee open.
 This register is private working material and never ships in an edition.

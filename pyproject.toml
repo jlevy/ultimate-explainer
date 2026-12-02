@@ -28,6 +28,9 @@ dev = [
     "lefthook>=2.0.0",
     # First-party (github.com/jlevy), pinned exactly under the exemption in uv.toml.
     "softschema==0.11.0",
+    # Used directly by tests and the packaged records.py script.
+    "ruamel-yaml>=0.18",
+    "markdown-it-py>=3.0",
 ]
 
 [tool.uv]
@@ -37,7 +40,8 @@ package = false
 [tool.ruff]
 line-length = 100
 # Flowmark owns Markdown formatting; Ruff owns Python source formatting.
-extend-exclude = ["*.md"]
+# Fixture inputs are cited by line number, so formatters must not touch them.
+extend-exclude = ["*.md", "tests/fixtures"]
 
 [tool.ruff.lint]
 select = ["E", "F", "UP", "B", "I"]
@@ -63,10 +67,11 @@ ignore = [
 ]
 
 [tool.basedpyright]
-include = ["tests", "devtools"]
+include = ["tests", "devtools", "skills/ultimate-explainer/assets/scripts"]
+exclude = ["tests/fixtures"]
 # Maintainer scripts run standalone (python3 tests/check_bundle.py), so tests import
 # them by path rather than as a package.
-extraPaths = ["tests", "tests/tools"]
+extraPaths = ["tests", "tests/tools", "skills/ultimate-explainer/assets/scripts"]
 reportImplicitRelativeImport = false
 reportIgnoreCommentWithoutRule = false
 reportUnnecessaryTypeIgnoreComment = false
@@ -76,8 +81,15 @@ reportAny = false
 reportExplicitAny = false
 reportImplicitStringConcatenation = false
 reportUnreachable = false
+# YAML records are untyped data; these flag every access to them.
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportUnknownParameterType = false
+reportUnknownLambdaType = false
 
 [tool.codespell]
+skip = "./tests/fixtures/*/source/*,./uv.lock"
 # Add here as needed:
 # ignore-words-list = "foo,bar"
 

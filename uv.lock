@@ -634,9 +634,11 @@ dev = [
     { name = "codespell" },
     { name = "funlog" },
     { name = "lefthook" },
+    { name = "markdown-it-py" },
     { name = "pytest" },
     { name = "pytest-sugar" },
     { name = "rich" },
+    { name = "ruamel-yaml" },
     { name = "ruff" },
     { name = "softschema" },
 ]
@@ -649,9 +651,11 @@ dev = [
     { name = "codespell", specifier = ">=2.4.1" },
     { name = "funlog", specifier = ">=0.2.1" },
     { name = "lefthook", specifier = ">=2.0.0" },
+    { name = "markdown-it-py", specifier = ">=3.0" },
     { name = "pytest", specifier = ">=9.0.2" },
     { name = "pytest-sugar", specifier = ">=1.1.1" },
     { name = "rich", specifier = ">=14.3.2" },
+    { name = "ruamel-yaml", specifier = ">=0.18" },
     { name = "ruff", specifier = ">=0.15.1" },
     { name = "softschema", specifier = "==0.11.0" },
 ]

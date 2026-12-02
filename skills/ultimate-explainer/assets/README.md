@@ -7,9 +7,9 @@ A run that needs no records, such as a short glossary-only request, can skip the
 
 ## Start a Working Directory
 
-Copy [`work/`](work/) into the project, for example as `work/`, and keep the
-`schemas/` subdirectory beside the records so each file’s `softschema.schema` binding
-resolves. The templates hold one small fictional example that passes every check.
+Copy [`work/`](work/) into the project, for example as `work/`, and keep the `schemas/`
+subdirectory beside the records so each file’s `softschema.schema` binding resolves.
+The templates hold one small fictional example that passes every check.
 Replace its content and delete the files the run does not need.
 
 | File | Contract | Holds |
@@ -64,8 +64,8 @@ register, before release:
 uv run scripts/records.py scan-private out/staging --work work/ --sentinel PRIVATE-SENTINEL
 ```
 
-Replace the last complete edition only after every recorded check passed and the scan
-is clean. On failure the prior edition stays in place:
+Replace the last complete edition only after every recorded check passed and the scan is
+clean. On failure the prior edition stays in place:
 
 ```bash
 uv run scripts/records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/

@@ -221,7 +221,9 @@ def check_definition(term: dict[str, Any]) -> list[str]:
     out = [f"glossary {tid}: {p}" for p in problems]
     if [s.casefold() for s in spans] != [want.casefold()]:
         found = ", ".join(f"**{s}**" for s in spans) or "none"
-        out.append(f"glossary {tid}: bold exactly **{want}** in the defining sentence (found {found})")
+        out.append(
+            f"glossary {tid}: bold exactly **{want}** in the defining sentence (found {found})"
+        )
     for fname in ("detail", "example"):
         extra, _ = bold_spans(str(term.get(fname, "")))
         if extra:
@@ -296,8 +298,13 @@ def check_records(work: Path) -> Result:
                 res.error(f"{where}: an evidence check names its claim_id")
             if chk.get("target_kind") != "internal-anchor" and not chk.get("source_id"):
                 res.error(f"{where}: external evidence names its source_id")
-            if chk.get("method") in {"resolver", "structural"} and verdict in {"supported", "partial"}:
-                res.error(f"{where}: a {chk.get('method')} check establishes reachability, not support")
+            if chk.get("method") in {"resolver", "structural"} and verdict in {
+                "supported",
+                "partial",
+            }:
+                res.error(
+                    f"{where}: a {chk.get('method')} check establishes reachability, not support"
+                )
         elif purpose == "navigation" and verdict not in NAVIGATION_VERDICTS:
             res.error(f"{where}: navigation verdict must be one of {sorted(NAVIGATION_VERDICTS)}")
         if has("claims.yaml"):
@@ -342,7 +349,9 @@ def check_records(work: Path) -> Result:
             res.error(f"{where}: a checked link names the checks that support it")
         for end_name in ("from", "to"):
             end = link.get(end_name) or {}
-            if end.get("kind") in {"code", "test"} and not CODE_LOCATOR_RE.match(str(end.get("locator", ""))):
+            if end.get("kind") in {"code", "test"} and not CODE_LOCATOR_RE.match(
+                str(end.get("locator", ""))
+            ):
                 res.error(
                     f"{where} {end_name}: a {end.get('kind')} locator names a path and a line range "
                     "(path#L10-L20) or qualified symbol (path::module.name)"
@@ -539,7 +548,9 @@ def private_strings(work: Path, sentinels: list[str]) -> list[str]:
     path = work / "clarifications.md"
     if path.is_file():
         for q in load_payload(path).get("items") or []:
-            found += [str(q.get(k)) for k in ("id", "question", "consequence", "request_ref") if q.get(k)]
+            found += [
+                str(q.get(k)) for k in ("id", "question", "consequence", "request_ref") if q.get(k)
+            ]
             res = q.get("resolution") or {}
             if res.get("summary"):
                 found.append(str(res["summary"]))

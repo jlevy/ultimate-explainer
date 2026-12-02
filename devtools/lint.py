@@ -7,7 +7,7 @@ from rich import get_console, reconfigure
 from rich import print as rprint
 
 # Update as needed.
-SRC_PATHS = ["tests", "devtools"]
+SRC_PATHS = ["tests", "devtools", "skills/ultimate-explainer/assets/scripts"]
 DOC_PATHS = ["README.md", "AGENTS.md", "docs"]
 # The reviewed skill copy must stay byte-identical, so spelling is checked but never
 # auto-fixed there. Send any finding upstream to the reviewed plan first.

@@ -1,0 +1,438 @@
+"""
+Contract, cross-record, revision, and private-data tests.
+
+Each fixture's records must pass structural validation and the packaged cross-record
+checker, and a seeded defect of each kind must be caught by the check that owns it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from ruamel.yaml import YAML
+
+REPO = Path(__file__).resolve().parents[1]
+BUNDLE = REPO / "skills" / "ultimate-explainer"
+SCRIPT = BUNDLE / "assets" / "scripts" / "records.py"
+TEMPLATES = BUNDLE / "assets" / "work"
+FIXTURES = REPO / "tests" / "fixtures"
+WORK_DIRS = [TEMPLATES, *(p / "work" for p in sorted(FIXTURES.iterdir()) if (p / "work").is_dir())]
+
+sys.path.insert(0, str(SCRIPT.parent))
+import records  # noqa: E402
+
+SOFTSCHEMA = str(Path(sys.executable).parent / "softschema")
+
+yaml = YAML()
+yaml.preserve_quotes = True
+
+
+def softschema(path: Path) -> dict[str, Any]:
+    out = subprocess.run(
+        [SOFTSCHEMA, "validate", str(path), "--require", "structural"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return json.loads(out.stdout)
+
+
+def record_files(work: Path) -> list[Path]:
+    return sorted(
+        p for p in work.iterdir() if p.name in records.RECORD_FILES or p.name == records.MANIFEST
+    )
+
+
+def edit_yaml(path: Path, fn: Any) -> None:
+    """Apply `fn` to a pure-YAML record's document and write it back."""
+    doc = yaml.load(path.read_text(encoding="utf-8"))
+    fn(doc)
+    with path.open("w", encoding="utf-8") as f:
+        yaml.dump(doc, f)
+
+
+@pytest.fixture
+def work(tmp_path: Path) -> Path:
+    """A writable copy of the template working directory."""
+    dest = tmp_path / "work"
+    shutil.copytree(TEMPLATES, dest)
+    return dest
+
+
+def errors(work_dir: Path) -> list[str]:
+    return records.check_records(work_dir).errors
+
+
+# ---- Every shipped record passes both layers ----
+
+
+@pytest.mark.parametrize(
+    "path",
+    [p for w in WORK_DIRS for p in record_files(w)],
+    ids=lambda p: str(p.relative_to(REPO)),
+)
+def test_structural_validation_completes(path: Path) -> None:
+    result = softschema(path)
+    assert result["structural"]["execution"] == "completed"
+    assert result["outcome"] == "valid", result["structural"]["errors"]
+
+
+@pytest.mark.parametrize("work_dir", WORK_DIRS, ids=lambda p: str(p.relative_to(REPO)))
+def test_cross_record_checks_pass(work_dir: Path) -> None:
+    assert errors(work_dir) == []
+
+
+def test_cli_runs_with_uv_inline_dependencies(tmp_path: Path) -> None:
+    """The packaged script runs from an installed copy with only uv available."""
+    if shutil.which("uv") is None:
+        pytest.skip("uv is not installed")
+    installed = tmp_path / ".claude" / "skills" / "ultimate-explainer"
+    shutil.copytree(BUNDLE, installed)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("UV_CONFIG", "VIRTUAL_ENV"))}
+    out = subprocess.run(
+        [
+            "uv",
+            "run",
+            "--no-project",
+            str(installed / "assets/scripts/records.py"),
+            "check",
+            str(installed / "assets/work"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        cwd=tmp_path,
+    )
+    assert out.returncode == 0, out.stdout + out.stderr
+
+
+# ---- Seeded defects: structural ----
+
+
+def test_schema_rejects_bad_enum_and_missing_field(work: Path) -> None:
+    def seed(doc: Any) -> None:
+        doc["claims"]["items"][0]["evidence_status"] = "probably-true"
+        del doc["claims"]["items"][1]["scope"]
+
+    edit_yaml(work / "claims.yaml", seed)
+    result = softschema(work / "claims.yaml")
+    assert result["outcome"] == "invalid"
+    messages = json.dumps(result["structural"]["errors"])
+    assert "probably-true" in messages and "scope" in messages
+
+
+def test_schema_requires_outstanding_point_for_open_faq(work: Path) -> None:
+    edit_yaml(work / "faq.yaml", lambda d: d["faq"]["entries"][0].pop("outstanding"))
+    assert softschema(work / "faq.yaml")["outcome"] == "invalid"
+
+
+# ---- Seeded defects: cross-record ----
+
+
+def test_duplicate_id_across_files(work: Path) -> None:
+    edit_yaml(
+        work / "glossary.yaml",
+        lambda d: d["glossary"]["terms"][1].__setitem__("id", "src-sort-entry"),
+    )
+    assert any("src-sort-entry is used in both" in e for e in errors(work))
+
+
+def test_unknown_source_reference(work: Path) -> None:
+    edit_yaml(
+        work / "claims.yaml",
+        lambda d: d["claims"]["items"][0]["evidence"][0].__setitem__("source_id", "src-missing"),
+    )
+    assert any("unknown source src-missing" in e for e in errors(work))
+
+
+def test_bad_url_target_id_in_citation_check(work: Path) -> None:
+    edit_yaml(
+        work / "citation-checks.yaml",
+        lambda d: d["citation_checks"]["items"][0].__setitem__("claim_id", "claim-nope"),
+    )
+    assert any("unknown claim claim-nope" in e for e in errors(work))
+
+
+def test_resolver_cannot_establish_support(work: Path) -> None:
+    edit_yaml(
+        work / "citation-checks.yaml",
+        lambda d: d["citation_checks"]["items"][0].__setitem__("method", "resolver"),
+    )
+    assert any("establishes reachability, not support" in e for e in errors(work))
+
+
+def test_unsupported_rung_jump(work: Path) -> None:
+    edit_yaml(work / "claims.yaml", lambda d: d["claims"]["items"][1].pop("warrant"))
+    assert any("rung implication needs a warrant" in e for e in errors(work))
+
+
+def test_missing_definition_citation_is_structural(work: Path) -> None:
+    edit_yaml(
+        work / "glossary.yaml", lambda d: d["glossary"]["terms"][0].__setitem__("sources", [])
+    )
+    assert softschema(work / "glossary.yaml")["outcome"] == "invalid"
+
+
+@pytest.mark.parametrize(
+    ("definition", "message"),
+    [
+        ("A stable sort keeps records with equal keys in their input order.", "found none"),
+        (
+            "A **stable sort** keeps records with equal keys in their input order.",
+            "found **stable sort**",
+        ),
+        (
+            "A **stable sort (or order-preserving sort)** keeps **equal keys** in input order.",
+            "found **stable sort (or order-preserving sort)**, **equal keys**",
+        ),
+        ("A **stable sort (order-preserving sort)** keeps ties in input order.", "bold exactly"),
+        ("A __stable sort (or order-preserving sort)__ keeps ties in input order.", "not __"),
+    ],
+)
+def test_glossary_emphasis(work: Path, definition: str, message: str) -> None:
+    edit_yaml(
+        work / "glossary.yaml",
+        lambda d: d["glossary"]["terms"][0].__setitem__("definition", definition),
+    )
+    assert any(message in e for e in errors(work)), errors(work)
+
+
+def test_glossary_abbreviation_and_synonym_display() -> None:
+    term = {"label": "Harmonic Cochain Problem", "abbreviation": "HCP", "synonyms": ["HCP problem"]}
+    assert records.expected_bold(term) == "Harmonic Cochain Problem (HCP or HCP problem)"
+    assert records.expected_bold({"label": "vertex", "synonyms": ["node"]}) == "vertex (or node)"
+    assert records.expected_bold({"label": "directed acyclic graph", "abbreviation": "DAG"}) == (
+        "directed acyclic graph (DAG)"
+    )
+
+
+def test_import_is_not_a_proof_dependency(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    shutil.copytree(FIXTURES / "lean-only" / "work", work)
+
+    def seed(doc: Any) -> None:
+        link = doc["crosswalk"]["links"][2]
+        assert link["relation"] == "proof-depends-on"
+        link["relation"] = "imports"
+
+    edit_yaml(work / "crosswalk.yaml", seed)
+    assert any("`imports` relates modules" in e for e in errors(work))
+
+
+def test_proof_dependency_needs_declarations(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    shutil.copytree(FIXTURES / "lean-only" / "work", work)
+    edit_yaml(
+        work / "crosswalk.yaml",
+        lambda d: d["crosswalk"]["links"][1].__setitem__("relation", "proof-depends-on"),
+    )
+    assert any("needs a Lean declaration at both ends" in e for e in errors(work))
+
+
+def test_full_coverage_with_scope_difference(work: Path) -> None:
+    edit_yaml(
+        work / "crosswalk.yaml",
+        lambda d: d["crosswalk"]["links"][0].__setitem__("coverage", "full"),
+    )
+    assert any("full coverage conflicts" in e for e in errors(work))
+
+
+def test_code_locator_needs_path_and_line_or_symbol(work: Path) -> None:
+    edit_yaml(
+        work / "crosswalk.yaml",
+        lambda d: d["crosswalk"]["links"][0]["to"].__setitem__("locator", "sort_records"),
+    )
+    assert any("names a path and a line range" in e for e in errors(work))
+
+
+def test_reproduced_claim_needs_a_recorded_check(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    shutil.copytree(FIXTURES / "software-only" / "work", work)
+    edit_yaml(
+        work / "claims.yaml",
+        lambda d: d["claims"]["items"][2]["evidence"][0].__setitem__("role", "supports"),
+    )
+    assert any("needs a recorded check" in e for e in errors(work))
+
+
+def test_fixed_finding_needs_passing_retest(work: Path) -> None:
+    edit_yaml(
+        work / "findings.yaml",
+        lambda d: d["findings"]["items"][0]["retest"].__setitem__("result", "fail"),
+    )
+    assert any("needs a passing retest" in e for e in errors(work))
+
+
+def test_resolved_clarification_needs_resolution(work: Path) -> None:
+    path = work / "clarifications.md"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("state: open", "state: resolved"), encoding="utf-8"
+    )
+    assert any("needs a resolution" in e for e in errors(work))
+
+
+def test_faq_id_must_not_reuse_private_id(work: Path) -> None:
+    edit_yaml(work / "faq.yaml", lambda d: d["faq"]["entries"][0].__setitem__("id", "Q-007"))
+    assert any("reuses a private clarification ID" in e for e in errors(work))
+
+
+def test_manifest_cycle_and_unknown_dependency(work: Path) -> None:
+    def seed(doc: Any) -> None:
+        arts = doc["manifest"]["artifacts"]
+        arts[0]["depends_on"].append("art-html")
+        arts[1]["depends_on"].append("in-missing")
+
+    edit_yaml(work / "manifest.yaml", seed)
+    found = errors(work)
+    assert any("dependency cycle" in e for e in found)
+    assert any("depends on unknown in-missing" in e for e in found)
+
+
+# ---- Revision and recovery ----
+
+
+def manifest(work: Path) -> dict[str, Any]:
+    return records.load_payload(work / "manifest.yaml")
+
+
+def test_source_change_invalidates_transitively(work: Path) -> None:
+    stale = records.dependents(manifest(work), ["in-source"])
+    assert stale == ["art-explainer", "art-faq", "art-html", "chk-links"]
+
+
+def test_guidance_change_invalidates_only_its_consumers(work: Path) -> None:
+    stale = records.dependents(manifest(work), ["in-guidance"])
+    assert "art-glossary" not in stale and "chk-records" not in stale
+    assert "art-explainer" in stale
+
+
+def test_invalidate_compares_previous_manifest(work: Path, tmp_path: Path) -> None:
+    previous = tmp_path / "previous.yaml"
+    shutil.copy(work / "manifest.yaml", previous)
+    edit_yaml(
+        work / "manifest.yaml",
+        lambda d: d["manifest"]["inputs"][2].__setitem__("fingerprint", "sha256-new-glossary"),
+    )
+    out = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "invalidate",
+            str(work / "manifest.yaml"),
+            "--previous",
+            str(previous),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    report = json.loads(out.stdout)
+    assert report["changed"] == ["in-glossary"]
+    assert report["stale_artifacts"] == ["art-glossary", "art-html"]
+    assert report["stale_checks"] == ["chk-records", "chk-links"]
+
+
+def make_edition(root: Path, name: str, text: str) -> Path:
+    d = root / name
+    d.mkdir()
+    for rel in ("demo-sort-ordering.md", "glossary.md", "faq.md", "index.html"):
+        (d / rel).write_text(f"{text} {rel}\n", encoding="utf-8")
+    return d
+
+
+def test_failed_rebuild_keeps_last_edition(work: Path, tmp_path: Path) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    m = manifest(work)
+    m["checks"][1]["status"] = "failed"
+    res = records.promote(staging, edition, m, work)
+    assert any("checks not passed: chk-links" in e for e in res.errors)
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+    assert staging.is_dir()
+
+
+def test_successful_rebuild_promotes_and_keeps_previous(work: Path, tmp_path: Path) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    res = records.promote(staging, edition, manifest(work), work)
+    assert res.errors == []
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v2 index.html\n"
+    assert (tmp_path / "edition.previous" / "index.html").read_text(
+        encoding="utf-8"
+    ) == "v1 index.html\n"
+
+
+def test_missing_public_artifact_blocks_promotion(work: Path, tmp_path: Path) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    (staging / "faq.md").unlink()
+    res = records.promote(staging, edition, manifest(work), work)
+    assert any("faq.md is missing from staging" in e for e in res.errors)
+
+
+# ---- Private data ----
+
+SENTINEL = "PRIVATE-SENTINEL-7f3a"
+
+
+def test_private_sentinel_in_output_is_caught(work: Path, tmp_path: Path) -> None:
+    path = work / "clarifications.md"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("Is preserving", f"{SENTINEL} Is preserving"), encoding="utf-8")
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(
+        f"<p>Answer.</p>\n<p>{SENTINEL} Is preserving input order for tied keys part of the public API?</p>\n",
+        encoding="utf-8",
+    )
+    res = records.scan_private(out, work, [SENTINEL])
+    assert any("faq.md: contains private text" in e for e in res.errors)
+
+
+def test_private_id_and_register_file_are_caught(work: Path, tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "search.json").write_text(json.dumps({"ref": "Q-007"}), encoding="utf-8")
+    shutil.copy(work / "clarifications.md", out / "clarifications.md")
+    found = records.scan_private(out, work, []).errors
+    assert any("search.json: contains private text 'Q-007'" in e for e in found)
+    assert any("clarifications.md: the private register is in the output" in e for e in found)
+
+
+def test_approved_reader_note_may_be_published(work: Path, tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(
+        "<blockquote><strong>Under construction.</strong> The example preserves the input order "
+        "of ties. The API guarantee is unresolved.</blockquote>",
+        encoding="utf-8",
+    )
+    assert records.scan_private(out, work, []).errors == []
+
+
+def test_unapproved_reader_note_is_private(work: Path, tmp_path: Path) -> None:
+    path = work / "clarifications.md"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "reader_note_approved: true", "reader_note_approved: false"
+        ),
+        encoding="utf-8",
+    )
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(
+        "The API guarantee is unresolved. The example preserves the input order of ties.",
+        encoding="utf-8",
+    )
+    # The unapproved note text is private; publishing it is a leak.
+    (out / "faq.md").write_text(
+        "The example preserves the input order of ties. The API guarantee is unresolved.",
+        encoding="utf-8",
+    )
+    assert any(
+        "faq.md: contains private text" in e for e in records.scan_private(out, work, []).errors
+    )
