@@ -113,9 +113,10 @@ def test_paper1_source_notice_is_preserved() -> None:
 
 
 def run_ties(root: Path) -> str:
-    env = {**os.environ, "PYTHONPATH": str(root / "repo" / "src")}
+    # -B and PYTHONDONTWRITEBYTECODE keep __pycache__ out of the fixture tree.
+    env = {**os.environ, "PYTHONPATH": str(root / "repo" / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
     out = subprocess.run(
-        [sys.executable, str(root / "runs" / "sort-ties.py")],
+        [sys.executable, "-B", str(root / "runs" / "sort-ties.py")],
         capture_output=True,
         text=True,
         env=env,
@@ -126,6 +127,14 @@ def run_ties(root: Path) -> str:
 
 def test_recorded_run_reproduces() -> None:
     assert run_ties(SOFTWARE) == (SOFTWARE / "runs" / "sort-ties.out").read_text(encoding="utf-8")
+
+
+def test_recorded_run_leaves_the_fixture_tree_clean() -> None:
+    for stale in list(SOFTWARE.rglob("__pycache__")):
+        shutil.rmtree(stale)  # Left by an earlier run that wrote bytecode.
+    before = set(SOFTWARE.rglob("*"))
+    run_ties(SOFTWARE)
+    assert set(SOFTWARE.rglob("*")) == before
 
 
 def test_observed_behavior_contradicts_the_guide() -> None:
