@@ -5,14 +5,14 @@ title: Host checks pin an unreachable commit whose bundle digest differs from th
 kind: bug
 status: open
 priority: 1
-version: 3
+version: 4
 labels: []
 dependencies:
   - type: blocks
     target: is-01m8tr256x2m1438yzsq2y2ywt
 parent_id: is-01m8t82t76bnrn4ab9xrg8kbsg
 created_at: 2026-12-02T06:46:04.110Z
-updated_at: 2026-12-02T07:02:19.023Z
+updated_at: 2026-12-02T18:38:15.066Z
 ---
 Review D (PR #5, 2026-12-02). pilots/host-checks/README.md:3-7 records clean-project installs at commit e57871b9834ac0c847470997c4d79ed6885d81d5 with bundle digest 6c59a42e... That commit is a superseded pre-rebase copy: it is not reachable from any branch in the repo (git cat-file: not a valid object name) and GitHub compare reports it diverged ahead=6 against main, #1, #2, #4 and #5.
 
@@ -24,4 +24,4 @@ Fix: rerun both host installs at the final pre-tag commit and rewrite the record
 
 ## Notes
 
-Environment check 2026-12-02: this cloud container CAN run the rerun. claude CLI 2.1.334 is installed at /opt/node22/bin/claude (the same version the original host checks recorded). Codex is not installed but is available on npm (0.173.0; original checks used 0.169.1), and OPENAI_API_KEY is set; ANTHROPIC_API_KEY is unset, so confirm the claude CLI's auth before relying on it. Running Codex sends prompts to OpenAI on the user's key - confirm with the user at rerun time. DELIBERATELY DEFERRED: fixes to layers 1-3 (ue-ryid, ue-asuv, ue-ibim, ue-026e, ue-etet, ue-0hga, ue-wic0) change assets/ and so the bundle digest; rerunning now would repeat D1's error. Rerun once those have merged up into claude/ue-release, at the commit that will be tagged. Also cover ue-5qzh (six request types) and ue-lnox (nearby request routed to an installed smaller skill; retained records) in the same pass, and capture raw transcripts per ue-ckca.
+USER APPROVED (2026-12-02, in session): run BOTH hosts here, Claude Code and Codex, including sending the synthetic test prompts to OpenAI on the environment's OPENAI_API_KEY. Run at the FINAL pre-tag commit only, after the rest of layer 4 lands, so the recorded digest matches what ships. Cover discovery, the six request types (ue-5qzh), nearby-request routing to an installed smaller skill (ue-lnox), and raw transcripts (ue-ckca).
