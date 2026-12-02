@@ -1,0 +1,40 @@
+
+### 2026-12-02T08:20:04Z  cwd=<home>
+$ echo "=== reference clone"; git -C <thinking-ref> rev-parse HEAD; git -C <thinking-ref> status --porcelain; echo "(end porcelain)"; echo "=== skill"; git -C <pilot>/skill rev-parse HEAD; git -C <pilot>/skill status --porcelain; echo "(end porcelain)"; echo "=== pilot clone"; git -C <pilot>/thinking rev-parse HEAD; git -C <pilot>/thinking branch --show-current; git -C <pilot>/thinking status --porcelain; git -C <pilot>/thinking remote -v; git -C <pilot>/thinking log --oneline -1; git -C <pilot>/thinking check-ignore -v attic/he/work/clarifications.md attic/he/out/edition/build.json; sha256sum <pilot>/thinking/explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md; ls <pilot>/thinking/explorations/homotopical-encryption/work; echo "=== register never in public work/ or edition"; find <pilot>/thinking/explorations <pilot>/thinking/attic/he/out -name clarifications.md; echo "(none listed = absent)"; echo "=== upstream"; git -C <pilot>/upstream rev-parse HEAD; git -C <pilot>/upstream status --porcelain; echo "(end porcelain)"
+=== reference clone
+31334f09f77b1e7ebb1e3668f180f76bb82afd28
+(end porcelain)
+=== skill
+ad9b3fc2c2f8421e0c356b87ca54bab1525ee5d5
+(end porcelain)
+=== pilot clone
+31334f09f77b1e7ebb1e3668f180f76bb82afd28
+ue-pilot/p1-fresh-sign
+ M explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+?? explorations/homotopical-encryption/edition-p1p2.yaml
+?? explorations/homotopical-encryption/edition.yaml
+?? explorations/homotopical-encryption/work/
+origin	<thinking-ref> (fetch)
+origin	NO-PUSH-ue-pilot-local-only (push)
+31334f0 Publish the Homotopical Encryption Paper 2 companion
+.gitignore:5:/attic/	attic/he/work/clarifications.md
+.gitignore:5:/attic/	attic/he/out/edition/build.json
+fb87dbdaff1a639c10c983b01151983ceb2266e7aa5ceb6b73d3d25923b59899  <pilot>/thinking/explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+checks
+citation-checks.yaml
+claims.yaml
+crosswalk.yaml
+faq.yaml
+findings.yaml
+glossary-conversion-p1fs.md
+glossary.yaml
+manifest.yaml
+schemas
+source-map-p1fs.md
+sources.yaml
+=== register never in public work/ or edition
+(none listed = absent)
+=== upstream
+eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+(end porcelain)
+[exit 0]

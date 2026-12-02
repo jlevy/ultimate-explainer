@@ -1,0 +1,32 @@
+
+### 2026-12-02T07:04:04Z  cwd=<pilot>
+$ pdfinfo upstream/papers/paper1/main.pdf | grep -E "Pages|Title|Producer|CreationDate"; sha256sum upstream/papers/paper1/main.pdf; pdftotext -v 2>&1 | head -1; pdftotext -layout upstream/papers/paper1/main.pdf thinking/attic/he/sources/paper1/main.layout.txt; sha256sum thinking/attic/he/sources/paper1/main.layout.txt; python3 -I -c "
+import sys
+t=open(\"thinking/attic/he/sources/paper1/main.layout.txt\",encoding=\"utf-8\").read()
+pages=t.split(\"\\f\")
+print(\"form-feed pages:\",len(pages)-1 if pages[-1].strip()==\"\" else len(pages))
+for needle in [\"7/9\",\"21 of the 27\",\"one-time pad\",\"2−n\",\"Scalar sampling diagnostic\",\"fresh-sign encryption profile\",\"Public ciphertext, integrity and key reuse\",\"A finite private carrier\",\"P1-N05\",\"ciphertextDistribution_eq\",\"ciphertext_guess_probability\",\"uniformSeed_recovery\"]:
+    hits=[i+1 for i,p in enumerate(pages) if needle in p]
+    print(repr(needle),\"-> pdf pages\",hits)
+"
+Title:           Homotopical Encryption: Hidden Hodge Operators and the Harmonic Cochain Problem
+Producer:        pdfTeX-1.40.29
+CreationDate:    Mon Nov 30 04:51:36 2026 UTC
+Pages:           37
+0d54fa923241153960eedbbaad24ccba7cb4a8cc9441708d60621fe668951520  upstream/papers/paper1/main.pdf
+pdftotext version 24.02.0
+87ed98a4278e560bf39339802b3697abeb09388a28f7bb77da53f40ae1f07cf3  thinking/attic/he/sources/paper1/main.layout.txt
+form-feed pages: 37
+'7/9' -> pdf pages [15]
+'21 of the 27' -> pdf pages [15]
+'one-time pad' -> pdf pages [1, 2]
+'2−n' -> pdf pages [1, 17, 19, 20, 21, 27, 28]
+'Scalar sampling diagnostic' -> pdf pages [15]
+'fresh-sign encryption profile' -> pdf pages [15]
+'Public ciphertext, integrity and key reuse' -> pdf pages [16]
+'A finite private carrier' -> pdf pages [14]
+'P1-N05' -> pdf pages [30]
+'ciphertextDistribution_eq' -> pdf pages [30]
+'ciphertext_guess_probability' -> pdf pages [30]
+'uniformSeed_recovery' -> pdf pages [30]
+[exit 0]

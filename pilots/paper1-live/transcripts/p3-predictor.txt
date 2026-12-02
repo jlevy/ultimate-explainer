@@ -1,0 +1,76 @@
+
+### 2026-12-02T07:15:36Z  cwd=<pilot>
+$ sha256sum tools/check_scalar_predictor.py; python3 -I tools/check_scalar_predictor.py | tee thinking/attic/he/check/replay/scalar-predictor.json; sha256sum thinking/attic/he/check/replay/scalar-predictor.json
+bc7cda00ab2e09e3db77082b116ddfad36cc9780057dee7ef80ab73f6cb1e378  tools/check_scalar_predictor.py
+{
+  "triples": 27,
+  "paper_predictor_correct": 21,
+  "paper_predictor_failures": [
+    {
+      "B": -1,
+      "z": -1,
+      "u": 1,
+      "x": 0,
+      "y": 2,
+      "guess": 1
+    },
+    {
+      "B": -1,
+      "z": 0,
+      "u": -1,
+      "x": -1,
+      "y": -1,
+      "guess": -1
+    },
+    {
+      "B": -1,
+      "z": 0,
+      "u": 1,
+      "x": 1,
+      "y": 1,
+      "guess": 1
+    },
+    {
+      "B": -1,
+      "z": 1,
+      "u": -1,
+      "x": 0,
+      "y": -2,
+      "guess": -1
+    },
+    {
+      "B": 1,
+      "z": 0,
+      "u": -1,
+      "x": 1,
+      "y": -1,
+      "guess": 1
+    },
+    {
+      "B": 1,
+      "z": 0,
+      "u": 1,
+      "x": -1,
+      "y": 1,
+      "guess": -1
+    }
+  ],
+  "bayes_optimum_over_x_y": 21,
+  "distinct_observations": 13
+}
+0cde4c0089be1ebede7e493512f646495367f6ec5bdbc2adc0c82d59489d4c5b  thinking/attic/he/check/replay/scalar-predictor.json
+[exit 0]
+
+### 2026-12-02T07:16:57Z  cwd=<pilot>
+$ mkdir -p thinking/explorations/homotopical-encryption/work/checks && cp tools/check_scalar_predictor.py thinking/explorations/homotopical-encryption/work/checks/check_scalar_predictor.py && sha256sum tools/check_scalar_predictor.py thinking/explorations/homotopical-encryption/work/checks/check_scalar_predictor.py && cd thinking/explorations/homotopical-encryption && python3 -I work/checks/check_scalar_predictor.py | sha256sum && sha256sum critical-review.md lean-crosswalk.html web/glossary.html web/critical-review.html web/homotopical-encryption-paper1-explainer.html web/lean-crosswalk.html glossary.md
+bc7cda00ab2e09e3db77082b116ddfad36cc9780057dee7ef80ab73f6cb1e378  tools/check_scalar_predictor.py
+bc7cda00ab2e09e3db77082b116ddfad36cc9780057dee7ef80ab73f6cb1e378  thinking/explorations/homotopical-encryption/work/checks/check_scalar_predictor.py
+0cde4c0089be1ebede7e493512f646495367f6ec5bdbc2adc0c82d59489d4c5b  -
+7bb6b8d9b64acf10fbecc0260ba2ae5511970f4f3a8562b8f963611da306f172  critical-review.md
+e99d9637ad0d950d4f1e5c37a05b7fbb88b799b7b7ff0b34338f3cd0a9a17e73  lean-crosswalk.html
+c4ab9a670acde1845f35a6116fb976c88f43bf7a9fbc01a96c21e1cc626640fe  web/glossary.html
+20b8be5dd4c9bc9852b37c3e8c30abb66ad5d3927073f9baca934b3489bdf951  web/critical-review.html
+4385efb159d7c20866a5cfbfac742c204dc756e8dd95aadf6197d728beb880d5  web/homotopical-encryption-paper1-explainer.html
+1b34ce58e9009a47aa92c53a86b68cce092711d395b875bb3a24b770071d533e  web/lean-crosswalk.html
+59f63b76be5e6af33b32d6dace12565a1c98530659a935265b5459e18ab23e07  glossary.md
+[exit 0]

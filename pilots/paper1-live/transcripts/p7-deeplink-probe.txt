@@ -1,0 +1,28 @@
+
+### 2026-12-02T08:07:53Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <pilot>/tools/p7_deeplink_probe.py <pilot>/thinking/attic/he/check/staging-p7-build1 homotopical-encryption-paper1-explainer.html faq.html glossary.html 2>&1 | grep -v UV_NATIVE_TLS
+homotopical-encryption-paper1-explainer.html#source-notes reduced_motion=no-preference: after 200ms {'top': 18860, 'winY': 0, 'paneY': 568, 'h': 900}; after 3s {'top': 0, 'winY': 0, 'paneY': 19428, 'h': 900}
+homotopical-encryption-paper1-explainer.html#source-notes reduced_motion=reduce: after 200ms {'top': 0, 'winY': 0, 'paneY': 19428, 'h': 900}; after 3s {'top': 0, 'winY': 0, 'paneY': 19428, 'h': 900}
+faq.html#faq-post-quantum reduced_motion=no-preference: after 200ms {'top': 505, 'winY': 0, 'paneY': 809, 'h': 900}; after 3s {'top': 316, 'winY': 0, 'paneY': 998, 'h': 900}
+faq.html#faq-post-quantum reduced_motion=reduce: after 200ms {'top': 248, 'winY': 0, 'paneY': 1066, 'h': 900}; after 3s {'top': 248, 'winY': 0, 'paneY': 1066, 'h': 900}
+glossary.html#worst-case-and-average-case reduced_motion=no-preference: after 200ms {'top': 22704, 'winY': 0, 'paneY': 881, 'h': 900}; after 3s {'top': 344, 'winY': 0, 'paneY': 23241, 'h': 900}
+glossary.html#worst-case-and-average-case reduced_motion=reduce: after 200ms {'top': 344, 'winY': 0, 'paneY': 23241, 'h': 900}; after 3s {'top': 344, 'winY': 0, 'paneY': 23241, 'h': 900}
+[exit 0]
+
+### 2026-12-02T08:12:41Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <pilot>/tools/p7_deeplink_probe.py <pilot>/thinking/attic/he/check/staging-p7-build3 homotopical-encryption-paper1-explainer.html homotopical-encryption-paper2-explainer.html critical-review.html paper2-critical-review.html paper2-lean-crosswalk.html glossary.html faq.html 2>&1 | grep -v UV_NATIVE_TLS
+homotopical-encryption-paper1-explainer.html#source-notes reduced_motion=no-preference: after 200ms {'top': 18491, 'winY': 0, 'paneY': 937, 'h': 900}; after 3s {'top': 0, 'winY': 0, 'paneY': 19428, 'h': 900}
+homotopical-encryption-paper1-explainer.html#source-notes reduced_motion=reduce: after 200ms {'top': 0, 'winY': 0, 'paneY': 19428, 'h': 900}; after 3s {'top': 0, 'winY': 0, 'paneY': 19428, 'h': 900}
+homotopical-encryption-paper2-explainer.html#source-notes reduced_motion=no-preference: after 200ms {'top': 9520, 'winY': 0, 'paneY': 483, 'h': 900}; after 3s {'top': 0, 'winY': 0, 'paneY': 10003, 'h': 900}
+homotopical-encryption-paper2-explainer.html#source-notes reduced_motion=reduce: after 200ms {'top': 0, 'winY': 0, 'paneY': 10003, 'h': 900}; after 3s {'top': 0, 'winY': 0, 'paneY': 10003, 'h': 900}
+critical-review.html#source-notes reduced_motion=no-preference: after 200ms {'top': 3381, 'winY': 0, 'paneY': 1340, 'h': 900}; after 3s {'top': 280, 'winY': 0, 'paneY': 4441, 'h': 900}
+critical-review.html#source-notes reduced_motion=reduce: after 200ms {'top': 360, 'winY': 0, 'paneY': 4361, 'h': 900}; after 3s {'top': 360, 'winY': 0, 'paneY': 4361, 'h': 900}
+paper2-critical-review.html#source-notes reduced_motion=no-preference: after 200ms {'top': 898, 'winY': 0, 'paneY': 794, 'h': 900}; after 3s {'top': 181, 'winY': 0, 'paneY': 1511, 'h': 900}
+paper2-critical-review.html#source-notes reduced_motion=reduce: after 200ms {'top': 181, 'winY': 0, 'paneY': 1511, 'h': 900}; after 3s {'top': 181, 'winY': 0, 'paneY': 1511, 'h': 900}
+paper2-lean-crosswalk.html#fixture-evidence-and-build-record reduced_motion=no-preference: after 200ms {'top': 2517, 'winY': 0, 'paneY': 635, 'h': 900}; after 3s {'top': 247, 'winY': 0, 'paneY': 2905, 'h': 900}
+paper2-lean-crosswalk.html#fixture-evidence-and-build-record reduced_motion=reduce: after 200ms {'top': 108, 'winY': 0, 'paneY': 3044, 'h': 900}; after 3s {'top': 108, 'winY': 0, 'paneY': 3044, 'h': 900}
+glossary.html#worst-case-and-average-case reduced_motion=no-preference: after 200ms {'top': 22704, 'winY': 0, 'paneY': 881, 'h': 900}; after 3s {'top': 344, 'winY': 0, 'paneY': 23241, 'h': 900}
+glossary.html#worst-case-and-average-case reduced_motion=reduce: after 200ms {'top': 344, 'winY': 0, 'paneY': 23241, 'h': 900}; after 3s {'top': 344, 'winY': 0, 'paneY': 23241, 'h': 900}
+faq.html#faq-post-quantum reduced_motion=no-preference: after 200ms {'top': 684, 'winY': 0, 'paneY': 630, 'h': 900}; after 3s {'top': 248, 'winY': 0, 'paneY': 1066, 'h': 900}
+faq.html#faq-post-quantum reduced_motion=reduce: after 200ms {'top': 441, 'winY': 0, 'paneY': 873, 'h': 900}; after 3s {'top': 441, 'winY': 0, 'paneY': 873, 'h': 900}
+[exit 0]

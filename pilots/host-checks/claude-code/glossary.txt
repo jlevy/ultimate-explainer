@@ -1,0 +1,24 @@
+init skills: ['gh-stack', 'session-start-hook', 'ultimate-explainer', 'deep-research', 'design', 'slides', 'design-sync', 'dataviz', 'artifact-diagramming', 'whiteboard', 'artifact-capabilities', 'update-config', 'verify', 'debug', 'code-review', 'simplify', 'batch', 'fewer-permission-prompts', 'doctor', 'loop', 'claude-api', 'workflow-authoring', 'run', 'run-skill-generator', 'plugin-authoring', 'anthropic-skills:built-in-browser', 'anthropic-skills:chrome-browser', 'anthropic-skills:computer-use', 'anthropic-skills:deep-research', 'anthropic-skills:docs', 'anthropic-skills:docx', 'anthropic-skills:google-workspace', 'anthropic-skills:import-memory', 'anthropic-skills:morning', 'anthropic-skills:pdf', 'anthropic-skills:pptx', 'anthropic-skills:skill-creator', 'anthropic-skills:xlsx']
+claude_code_version: 2.1.334 exit: 0
+Skill invocations: ['ultimate-explainer']
+Reads: ['./.claude/skills/ultimate-explainer/references/build-a-glossary.md', './note.md', './.claude/skills/ultimate-explainer/references/evidence-and-run-records.md', './.claude/skills/ultimate-explainer/assets/work/glossary.yaml', './.claude/skills/ultimate-explainer/assets/work/schemas/glossary.schema.yaml', './.claude/skills/ultimate-explainer/assets/work/sources.yaml', './.claude/skills/ultimate-explainer/assets/scripts/records.py']
+Writes: ['<session-scratchpad>/work/sources.yaml', '<session-scratchpad>/work/glossary.yaml', './glossary.md', './glossary.md']
+Result: I've written the glossary to `glossary.md`. It has 17 terms in three groups (the problem, the algorithm, the analysis), and every entry cites the lines of `note.md` it comes from. It doesn't define the basic probability you said the reader knows, such as uniform draws, independence and expectation.
+
+**Checks**
+- **Citations:** I compared every cited line range with the definition that cites it, by hand, against the current `note.md` (sha256 `f7db1556…`). The file has never been committed, so there is no commit to pin to.
+- **Formatting:** each definition bolds exactly one span, and it matches its term. Every internal link points to an anchor that exists in the file.
+- **Not run:** the skill's automated checker. Both attempts to run it needed your approval, and the run moved on without it.
+- **Not used:** outside sources. I tried to fetch Vitter's 1985 reservoir-sampling paper and Wikipedia's pages on reservoir sampling, harmonic numbers and simple random samples, but web access wasn't granted. The glossary cites only `note.md`.
+
+**Where the glossary goes beyond `note.md`**
+- **"Uniformly at random" is ambiguous (flagged for review).** Claim 1 shows only that every item has the same chance of being kept. That alone doesn't make every k-item subset equally likely; the glossary gives a small counterexample. Algorithm R does give the subset-level guarantee, but `note.md` doesn't prove it.
+- **Missing pieces I filled in:**
+  - The formula for the harmonic number H_m, which the note names but doesn't define.
+  - The base case of the induction proof, which the note leaves implicit.
+  - A short derivation of Claim 2 using linearity of expectation.
+  - "Reservoir", which Claim 1 uses without defining.
+
+  Each of these is marked as the glossary's own addition, not the note's.
+
+As you asked, I didn't write an explainer or build any editions. The term records behind the glossary are in a temporary folder that may be cleared: `<session-tmp>

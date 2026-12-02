@@ -132,7 +132,7 @@ for each step. The structural review tags rungs in its working notes.
 The published prose keeps the distinctions through headings, wording, and evidence
 links. Speculation and proposed applications get labeled homes.
 
-**Paired reader and correctness checks.** Adversarial review gives a newcomer reviewer
+**Paired reader and correctness reviews.** Adversarial review gives a newcomer reviewer
 and a correctness reviewer the same snapshot.
 The newcomer reads in order with only the background in the reader brief and records
 where they cannot proceed.
@@ -329,17 +329,26 @@ guide, and a Lean-only Lake project whose recorded `#print axioms` output came f
 | Edition build, tabs, anchors, FAQ opt-out, refused private or unapproved data, PDF annotations, and staging at a project base path | [tests/test_editions.py](../tests/test_editions.py) |
 | Python lint, types, spelling, and Markdown format | `make lint-check` |
 
-Release evidence keeps four kinds of result separate: deterministic tool and fixture
-checks, editorial model runs, actual host discovery in clean Codex and Claude Code
-projects, and optional human review.
-Each reports the observed outputs, tested revisions, remaining limits, and explicit
-deferrals.
+Release evidence comes in two tracks.
+**Automated tests**, the checks above, are deterministic and end to end, run fast, and
+fail with a message that says exactly what broke.
+**Manual review** covers what only judgment can settle, such as whether an explanation
+teaches or whether a review finding is right.
+A person carries it out on real material following the
+[manual review runbook](manual-review-runbook.md), makes every judgment, and signs off
+on a dated results log.
+An agent may prepare material and run review passes, but its output is input for that
+person. Manual review runs in parallel with other work and never gates a merge.
+Pilot runs and host checks are recorded as observations that can feed a manual review;
+on their own they settle no gate.
+The [acceptance matrix](acceptance-matrix.md) assigns each clause of the plan’s 22 gates
+to one track and records its state.
 
 ### Ownership
 
 | Owner | Keeps |
 | --- | --- |
-| Ultimate Explainer | Stage handoffs, recipes, evidence vocabulary, explainer-specific contracts and templates, cross-view wiring, integration checks, and pilot fixtures |
+| Ultimate Explainer | Stage handoffs, recipes, evidence vocabulary, explainer-specific contracts and templates, cross-view wiring, integration checks, test fixtures, pilot records, and the manual review runbook |
 | [KPress](https://github.com/jlevy/kpress) | Shared renderer and reader contracts, integration interfaces, and self-contained regression fixtures |
 | [Softschema](https://github.com/jlevy/softschema) | General validation, migration, and diagnostics |
 | [Practical Prose](https://github.com/jlevy/practical-prose) | Editorial principles, guidelines, rubric, and assessment |

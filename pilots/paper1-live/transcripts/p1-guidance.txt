@@ -1,0 +1,17 @@
+
+### 2026-12-02T07:06:20Z  cwd=<pilot>
+$ git ls-remote https://github.com/jlevy/practical-prose HEAD refs/heads/main
+ec876e5deafea7c2171c58dc89400a12dca58c3a	HEAD
+ec876e5deafea7c2171c58dc89400a12dca58c3a	refs/heads/main
+[exit 0]
+
+### 2026-12-02T07:06:24Z  cwd=<pilot>/thinking/attic/he/sources/guidance
+$ for f in common-doc-guidelines.md practical-prose-guidelines.md; do curl -sS -f -o $f https://raw.githubusercontent.com/jlevy/practical-prose/ec876e5deafea7c2171c58dc89400a12dca58c3a/docs/$f; echo "curl $f exit $?"; done; sha256sum *.md; wc -l *.md
+curl common-doc-guidelines.md exit 0
+curl practical-prose-guidelines.md exit 0
+4646a27244d49388a6402af952243f7dee372c3b7b8d4bbce5f26209aba85624  common-doc-guidelines.md
+2473b385b68e1cdedd30201644cbe81756764fcefcc09c0dcbd71a676dc24c56  practical-prose-guidelines.md
+  252 common-doc-guidelines.md
+ 1188 practical-prose-guidelines.md
+ 1440 total
+[exit 0]

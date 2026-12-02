@@ -1,0 +1,83 @@
+
+### 2026-12-02T07:14:00Z  cwd=<pilot>
+$ <pilot>/tools/validate-work.sh p2a <pilot>/thinking/explorations/homotopical-encryption/work
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate manifest.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2a--manifest.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:RunManifest/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate sources.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2a--sources.yaml.json
+  exit 1 | outcome: invalid | contract: ultimate_explainer:SourceRegister/v1 | structural.ok: False | execution: completed | errors: 2 | repairs: 0 | warnings: 0
+    error: {"code": "undeclared_property", "kind": "schema_violation", "message": "property '60 pages' is not allowed", "path": ["items", 15, "relationships", 0], "property": "60 pages", "validator": "additionalProperties", "validator_value": false, "value": {"60 pages": null, "and identical page hits for \"Perfect Secrecy\" and \"Vernam\" in pdftotext output; different files.": null, "note": "Same title", "
+    error: {"code": "undeclared_property", "kind": "schema_violation", "message": "property 'and identical page hits for \"Perfect Secrecy\" and \"Vernam\" in pdftotext output; different files.' is not allowed", "path": ["items", 15, "relationships", 0], "property": "and identical page hits for \"Perfect Secrecy\" and \"Vernam\" in pdftotext output; different files.", "validator": "additionalProperties", "va
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+[exit 0]
+
+### 2026-12-02T07:14:06Z  cwd=<pilot>
+$ <pilot>/tools/validate-work.sh p2b <pilot>/thinking/explorations/homotopical-encryption/work sources.yaml
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate sources.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2b--sources.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:SourceRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+[exit 0]
+
+### 2026-12-02T07:14:39Z  cwd=<pilot>
+$ <pilot>/tools/merge-check.sh && <pilot>/tools/validate-work.sh p2c <pilot>/thinking/attic/he/check/merged-work
+clarifications.md
+manifest.yaml
+schemas
+source-map-p1fs.md
+sources.yaml
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate manifest.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2c--manifest.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:RunManifest/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate sources.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2c--sources.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:SourceRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate clarifications.md --require structural) > <pilot>/evidence/transcripts/softschema/p2c--clarifications.md.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:ClarificationRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✘ clarification [private item ID redacted]: unknown record p1fs-chk-lean-build
+✘ clarification [private item ID redacted]: unknown record or gate p1fs-chk-lean-build
+✘ cross-record checks in .: 2 errors, 0 warnings
+  records.py exit 1
+[exit 0]
+
+### 2026-12-02T07:14:50Z  cwd=<pilot>
+$ <pilot>/tools/merge-check.sh && <pilot>/tools/validate-work.sh p2d <pilot>/thinking/attic/he/check/merged-work clarifications.md; echo "--- validating the register in place (attic/he/work has no schemas/ beside it):"; cd <pilot>/thinking/attic/he/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate clarifications.md --require structural 2>&1 | grep -v UV_NATIVE_TLS | python3 -I -c "import sys,json; d=json.loads(sys.stdin.read()); print(\"outcome:\", d.get(\"outcome\"), \"structural:\", json.dumps(d.get(\"structural\"))[:600])"
+clarifications.md
+manifest.yaml
+schemas
+source-map-p1fs.md
+sources.yaml
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate clarifications.md --require structural) > <pilot>/evidence/transcripts/softschema/p2d--clarifications.md.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:ClarificationRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+--- validating the register in place (attic/he/work has no schemas/ beside it):
+outcome: invalid structural: {"engine": "json_schema", "errors": [{"kind": "schema_missing", "message": "compiled schema not found: schemas/clarifications.schema.yaml", "path": "schemas/clarifications.schema.yaml"}, {"execution": "not_run", "kind": "check_not_completed", "layer": "structural", "message": "required structural check did not complete (execution: not_run)"}], "execution": "not_run", "ok": false, "skipped_reason": null}
+[exit 0]
+
+### 2026-12-02T07:15:01Z  cwd=<pilot>
+$ <pilot>/tools/validate-work.sh p2-final <pilot>/thinking/explorations/homotopical-encryption/work && <pilot>/tools/merge-check.sh && <pilot>/tools/validate-work.sh p2-final-merged <pilot>/thinking/attic/he/check/merged-work
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate manifest.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2-final--manifest.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:RunManifest/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate sources.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2-final--sources.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:SourceRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+clarifications.md
+manifest.yaml
+schemas
+source-map-p1fs.md
+sources.yaml
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate manifest.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2-final-merged--manifest.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:RunManifest/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate sources.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p2-final-merged--sources.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:SourceRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate clarifications.md --require structural) > <pilot>/evidence/transcripts/softschema/p2-final-merged--clarifications.md.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:ClarificationRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+[exit 0]

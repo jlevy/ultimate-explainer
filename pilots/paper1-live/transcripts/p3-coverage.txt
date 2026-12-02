@@ -1,0 +1,32 @@
+
+### 2026-12-02T07:21:29Z  cwd=<pilot>
+$ sha256sum tools/check_coverage.py; python3 -I tools/check_coverage.py thinking/explorations/homotopical-encryption/work; echo "exit $?"
+21bc947b71e4432cc858c5d97509c5b69c030f3d6581efc8bedb24469f4c8aca  tools/check_coverage.py
+ok   p1fs-claim-sign-law-equal evidence[0] p1fs-src-tex-coupled L587-L591 -> p1fs-cc-01
+ok   p1fs-claim-sign-law-equal evidence[1] p1fs-src-paper-pdf page=16 -> p1fs-cc-02
+ok   p1fs-claim-sign-law-equal evidence[2] p1fs-src-lean-signsampler HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq -> p1fs-cc-03
+ok   p1fs-claim-mask-uniform-bounded evidence[0] p1fs-src-replay-script L44-L102 -> p1fs-cc-04
+ok   p1fs-claim-mask-uniform-bounded evidence[1] p1fs-src-replay-data $.fresh_sign_disclosures.sizes -> p1fs-cc-05
+ok   p1fs-claim-key-shared-per-bit evidence[0] p1fs-src-tex-coupled L462-L474 -> p1fs-cc-06
+ok   p1fs-claim-key-shared-per-bit evidence[1] p1fs-src-paper-pdf page=15 -> p1fs-cc-07
+ok   p1fs-claim-otp-reading evidence[0] p1fs-src-tex-coupled L584-L591 -> p1fs-cc-08
+ok   p1fs-claim-otp-reading evidence[1] p1fs-src-shannon-virginia §10 -> p1fs-cc-09
+ok   p1fs-claim-guess-2-n evidence[0] p1fs-src-tex-coupled L595-L597 -> p1fs-cc-10
+ok   p1fs-claim-guess-2-n evidence[1] p1fs-src-lean-signprivacy HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.ciphertext_guess_probability -> p1fs-cc-11
+ok   p1fs-claim-biased-prior-guess evidence[0] p1fs-src-tex-coupled L589-L591 -> p1fs-cc-12
+ok   p1fs-claim-scalar-7-9 evidence[0] p1fs-src-tex-coupled L444-L457 -> p1fs-cc-13
+ok   p1fs-claim-scalar-7-9 evidence[1] p1fs-src-paper-pdf page=14 -> p1fs-cc-14
+ok   p1fs-claim-scalar-7-9 evidence[2] p1fs-src-lean-recovery HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeRecovery.uniformSeed_recovery -> p1fs-cc-15
+ok   p1fs-claim-scalar-7-9 evidence[3] p1fs-src-pilot-predictor-check L26-L41 -> p1fs-cc-16
+ok   p1fs-claim-scalar-optimum-21 evidence[0] p1fs-src-tex-coupled L435-L454 -> p1fs-cc-17
+ok   p1fs-claim-scalar-optimum-21 evidence[1] p1fs-src-critical-review L58-L65 -> p1fs-cc-18
+ok   p1fs-claim-scalar-optimum-21 evidence[2] p1fs-src-replay-script L18-L41 -> p1fs-cc-19
+ok   p1fs-claim-scalar-optimum-21 evidence[3] p1fs-src-replay-data $.scalar_box.optimal_correct_guesses -> p1fs-cc-20
+ok   p1fs-claim-scalar-posterior-1-1 evidence[0] p1fs-src-replay-data $.scalar_box.fibers -> p1fs-cc-21
+ok   p1fs-claim-scalar-posterior-1-1 evidence[1] p1fs-src-replay-script L18-L35 -> p1fs-cc-22
+ok   p1fs-claim-public-openings evidence[0] p1fs-src-tex-coupled L584-L586 -> p1fs-cc-23
+ok   p1fs-claim-fresh-target-opening evidence[0] p1fs-src-tex-coupled L647-L656 -> p1fs-cc-24
+ok   p1fs-claim-fresh-target-opening evidence[1] p1fs-src-tex-coupled L459-L580 -> p1fs-cc-25
+claims 11, evidence items 25, evidence checks 25, problems 0
+exit 0
+[exit 0]

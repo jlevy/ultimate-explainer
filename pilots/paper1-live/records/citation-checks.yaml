@@ -1,0 +1,518 @@
+# One check per claim-to-evidence link in claims.yaml and per navigation link in the slice
+# (ue-pilot, IDs p1fs-cc-* and p1fs-nav-*). Every verdict here comes from this run's own
+# reading or tool run; no independent reviewer has seen these claims yet.
+softschema:
+  contract: ultimate_explainer:CitationChecks/v1
+  schema: schemas/citation-checks.schema.yaml
+  envelope: citation_checks
+  status: enforced
+citation_checks:
+  items:
+    # p1fs-claim-sign-law-equal
+    - id: p1fs-cc-01
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L550-L555, footnote [^cite-reuse] first link (L1123)'
+      purpose: evidence
+      claim_id: p1fs-claim-sign-law-equal
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L587-L591
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        L587-L590 say multiplication by a fixed message's sign vector permutes the uniform
+        key space, so the full ciphertext bytes have the same law for every message. The
+        footnote links L581-L657, which contains this passage.
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-02
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.paper_locators[2], "§3.8, public ciphertext · p. 16" (L293)'
+      purpose: evidence
+      claim_id: p1fs-claim-sign-law-equal
+      target_kind: source-passage
+      target_locator: main.pdf#page=16
+      source_id: p1fs-src-paper-pdf
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        pdftotext of p. 16 has the §3.8 heading and the sentence "the full ciphertext bytes
+        and their deterministic digests have the same law for every message".
+      evidence_consulted: pdftotext 24.02.0 -layout output, page 16 (transcripts p2-sources.txt and p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-03
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.lean_locators[0], ciphertextDistribution_eq (L297)'
+      purpose: evidence
+      claim_id: p1fs-claim-sign-law-equal
+      target_kind: lean-declaration
+      target_locator: HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L383-L388)
+      source_id: p1fs-src-lean-signsampler
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        Statement-level match only: under A^T A = d I, ciphertextDistribution A d a is equal
+        for any two messages, where it is the uniform key law pushed through the canonical
+        byte encoder. This run did not build or check the proof. Upstream run 46356695423
+        reports the module built at eac922d4; that was inspected, not rerun.
+      evidence_consulted: Lean source at L344-L388 (transcripts p2-lean-source.txt and p3-targets.txt); work/source-map-p1fs.md.
+      method: self-review
+    # p1fs-claim-mask-uniform-bounded
+    - id: p1fs-cc-04
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.local_checks[1], fresh_sign_disclosures (L308)'
+      purpose: evidence
+      claim_id: p1fs-claim-mask-uniform-bounded
+      target_kind: code
+      target_locator: explorations/homotopical-encryption/figures/data/replay-paper1-checks.py#L44-L102
+      source_id: p1fs-src-replay-script
+      source_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      verdict: supported
+      reason: >-
+        python3 -I figures/data/replay-paper1-checks.py exited 0, so the asserts at L58-L61
+        held: for n = 1..4 there are 2^n masks and each mask meets every message exactly
+        once. The run covers masks only, not bytes.
+      evidence_consulted: Transcript p3-replay.txt.
+      method: tool-run
+    - id: p1fs-cc-05
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.local_checks[1], fresh_sign_disclosures (L308)'
+      purpose: evidence
+      claim_id: p1fs-claim-mask-uniform-bounded
+      target_kind: data
+      target_locator: explorations/homotopical-encryption/figures/data/paper1-checks.json $.fresh_sign_disclosures.sizes
+      source_id: p1fs-src-replay-data
+      source_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      verdict: supported
+      reason: >-
+        For bits 1, 2, 3, 4 the data give key_message_pairs 4, 16, 64, 256 and
+        distinct_masks = targets_per_mask = 2, 4, 8, 16. The pilot replay reproduced the
+        file byte for byte.
+      evidence_consulted: Transcript p3-replay.txt.
+      method: tool-run
+    # p1fs-claim-key-shared-per-bit
+    - id: p1fs-cc-06
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L509-L515, footnote [^cite-sign] (L1117)'
+      purpose: evidence
+      claim_id: p1fs-claim-key-shared-per-bit
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L462-L474
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        L468-L469 sample n independent uniform secret signs for one encryption; L471-L473
+        say sender and recipient use the same sign key and its distribution lies outside the
+        mechanism. The footnote links all of §3.7 (L459-L580).
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-07
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.paper_locators[1], "§3, fresh-sign profile · p. 15" (L290)'
+      purpose: evidence
+      claim_id: p1fs-claim-key-shared-per-bit
+      target_kind: source-passage
+      target_locator: main.pdf#page=15
+      source_id: p1fs-src-paper-pdf
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        pdftotext of p. 15 has the §3.7 heading, "Sample n independent uniform secret signs k
+        for one encryption", and "distributing it lies outside the mechanism".
+      evidence_consulted: pdftotext 24.02.0 -layout output, page 15 (transcript p3-targets.txt).
+      method: self-review
+    # p1fs-claim-otp-reading
+    - id: p1fs-cc-08
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L550-L555, footnote [^cite-reuse] first link (L1123)'
+      purpose: evidence
+      claim_id: p1fs-claim-otp-reading
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L584-L591
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        L586-L587 call the ciphertext-only mechanism a one-time pad in a reversible Hodge
+        encoding; L590-L591 give perfect ciphertext-only secrecy for any message distribution
+        independent of the fresh key. The cost of one shared bit per payload bit follows
+        from L468-L469 rather than this passage.
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-09
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L554, footnote [^cite-reuse] second link (L1125)'
+      purpose: evidence
+      claim_id: p1fs-claim-otp-reading
+      target_kind: external-url
+      target_locator: 'https://www.cs.virginia.edu/~evans/greatworks/shannon1949.pdf §10, PDF pp. 24-27'
+      source_id: p1fs-src-shannon-virginia
+      source_revision: 'accessed 2026-12-02, sha256:2b9fee6a15fade84f35c378e645f3d1c397ebc9954deb345e7e32de88716390a'
+      verdict: supported
+      reason: >-
+        §10 defines perfect secrecy by P_E(M) = P(M) for all E and M (pp. 24-25), states
+        Theorem 6 (p. 25), and says this type of perfect secrecy is realized by the Vernam
+        system (p. 27). The footnote links the whole PDF without a page.
+      evidence_consulted: pdftotext of the fetched PDF, pages 24-27 (transcripts p2-shannon.txt and p3-targets.txt).
+      method: self-review
+    # p1fs-claim-guess-2-n
+    - id: p1fs-cc-10
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L556-L557, footnote [^cite-reuse] first link (L1123)'
+      purpose: evidence
+      claim_id: p1fs-claim-guess-2-n
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L595-L597
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        L595-L597: for a uniform message, every total decoder into the n-bit message space,
+        given only the ciphertext and independent randomness, succeeds with probability
+        exactly 2^-n.
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-11
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.lean_locators[1], ciphertext_guess_probability (L300)'
+      purpose: evidence
+      claim_id: p1fs-claim-guess-2-n
+      target_kind: lean-declaration
+      target_locator: HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.ciphertext_guess_probability (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L105-L111)
+      source_id: p1fs-src-lean-signprivacy
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: partial
+      reason: >-
+        Statement-level: the decoder is deterministic (List UInt8 -> Fin cols -> Bool), so the
+        claim's "independent randomness" case is outside this declaration; it matches
+        randomized_guess_probability at L221-L229, which the audit and P1-N05 do not cite.
+        Proof not checked by this run; upstream run 46356695423 reports the module built
+        (inspected, not rerun).
+      evidence_consulted: Lean source at L46-L111 and L193-L229 (transcript p3-targets.txt for L105-L111); work/source-map-p1fs.md.
+      method: self-review
+    # p1fs-claim-biased-prior-guess
+    - id: p1fs-cc-12
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L557-L558, footnote [^cite-reuse] first link (L1123)'
+      purpose: evidence
+      claim_id: p1fs-claim-biased-prior-guess
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L589-L591
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: partial
+      reason: >-
+        The passage gives secrecy for any message distribution independent of the key, which
+        is the premise; the best-guess consequence for a biased prior is the explainer's own
+        step and is not stated in the paper.
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    # p1fs-claim-scalar-7-9
+    - id: p1fs-cc-13
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L495-L498, footnote [^cite-box] (L1115)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-7-9
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L444-L457
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        L446-L447 give recovery probability exactly 7/9 for the bound-one scalar sampler;
+        L448-L452 give the predictor rule and "correct on 21 of the 27 equally likely
+        triples". The footnote links all of §3.6 (L404-L458).
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-14
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.paper_locators[0], "§3, finite carrier · p. 14" (L287)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-7-9
+      target_kind: source-passage
+      target_locator: main.pdf#page=14
+      source_id: p1fs-src-paper-pdf
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: partial
+      reason: >-
+        p. 14 has the §3.6 heading and the integer-box sampler, but "exactly 7/9" and "21 of
+        the 27 equally likely triples" occur only on p. 15 in pdftotext output. The locator
+        should be p. 15.
+      evidence_consulted: pdftotext 24.02.0 -layout output; page search in transcripts p2-sources.txt and p3-targets.txt.
+      method: tool-run
+    - id: p1fs-cc-15
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.lean_locators[2], uniformSeed_recovery (L303)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-7-9
+      target_kind: lean-declaration
+      target_locator: HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeRecovery.uniformSeed_recovery (lean/Protocol/Transfer/PathSignature/NativeRecovery.lean#L217-L237)
+      source_id: p1fs-src-lean-recovery
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        Statement-level match only: for every salt length, the uniform bound-one seed law
+        gives predictScalar = some z with mass 7/9, and scalarGuess (L40-L43) is the printed
+        rule. Proof not checked by this run; upstream run 46356695423 reports the module
+        built (inspected, not rerun).
+      evidence_consulted: Lean source at L39-L86 and L127-L237 (transcript p3-targets.txt for L217-L237); work/source-map-p1fs.md.
+      method: self-review
+    - id: p1fs-cc-16
+      citing_artifact: explorations/homotopical-encryption/work/claims.yaml
+      citing_revision: ue-pilot/p1-fresh-sign working tree
+      citing_locator: 'p1fs-claim-scalar-7-9 evidence[3] (added by this run)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-7-9
+      target_kind: code
+      target_locator: explorations/homotopical-encryption/work/checks/check_scalar_predictor.py#L26-L41
+      source_id: p1fs-src-pilot-predictor-check
+      source_revision: 'sha256:bc7cda00ab2e09e3db77082b116ddfad36cc9780057dee7ef80ab73f6cb1e378'
+      verdict: supported
+      reason: >-
+        python3 -I run: paper_predictor_correct 21 of 27, with six listed failures. The
+        script mirrors the printed rule; it was written by the same agent that wrote the
+        claim, so it is not an independent reproduction.
+      evidence_consulted: Transcript p3-predictor.txt.
+      method: tool-run
+    # p1fs-claim-scalar-optimum-21
+    - id: p1fs-cc-17
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L506-L507, footnote [^cite-box-optimum] first link (L1131)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-optimum-21
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L435-L454
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: partial
+      reason: >-
+        The passage defines the sampler and reports a predictor correct on 21 of 27, which
+        shows 21 is achievable. It does not say that 21 is optimal.
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-18
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L506-L507, footnote [^cite-box-optimum] second link (L1134)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-optimum-21
+      target_kind: source-passage
+      target_locator: explorations/homotopical-encryption/critical-review.md#L58-L65
+      source_id: p1fs-src-critical-review
+      source_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      verdict: supported
+      reason: >-
+        L60-L62 state that summing the largest multiplicity per fiber gives 21 of 27 and that
+        the printed predictor is optimal for the bare cochain. Its phrase "independently
+        reproduces the printed predictor's score" overstates the replay: scalar_box computes
+        the per-fiber optimum and never applies the printed rule.
+      evidence_consulted: critical-review.md L58-L65 and replay script L18-L41 (transcript p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-19
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.local_checks[0], scalar_box (L307)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-optimum-21
+      target_kind: code
+      target_locator: explorations/homotopical-encryption/figures/data/replay-paper1-checks.py#L18-L41
+      source_id: p1fs-src-replay-script
+      source_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      verdict: supported
+      reason: >-
+        The rerun exited 0, so the assert at L23 held: 13 observed pairs, 6 ambiguous, and
+        21 wins when the most frequent coefficient is chosen per pair.
+      evidence_consulted: Transcript p3-replay.txt.
+      method: tool-run
+    - id: p1fs-cc-20
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.local_checks[0], scalar_box (L307)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-optimum-21
+      target_kind: data
+      target_locator: explorations/homotopical-encryption/figures/data/paper1-checks.json $.scalar_box.optimal_correct_guesses
+      source_id: p1fs-src-replay-data
+      source_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      verdict: supported
+      reason: states 27, distinct_observations 13, ambiguous_observations 6, optimal_correct_guesses 21; reproduced byte for byte.
+      evidence_consulted: Transcript p3-replay.txt.
+      method: tool-run
+    # p1fs-claim-scalar-posterior-1-1
+    - id: p1fs-cc-21
+      citing_artifact: explorations/homotopical-encryption/work/claims.yaml
+      citing_revision: ue-pilot/p1-fresh-sign working tree
+      citing_locator: 'p1fs-claim-scalar-posterior-1-1 evidence[0]; explainer L500-L505 has no footnote'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-posterior-1-1
+      target_kind: data
+      target_locator: 'explorations/homotopical-encryption/figures/data/paper1-checks.json $.scalar_box.fibers[information_and_parity = [1, 1]]'
+      source_id: p1fs-src-replay-data
+      source_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      verdict: supported
+      reason: 'The fiber at [1, 1] has message_counts {"0": 1, "1": 2}, giving posteriors 1/3 and 2/3 under uniform triples.'
+      evidence_consulted: Transcript p3-replay.txt.
+      method: tool-run
+    - id: p1fs-cc-22
+      citing_artifact: explorations/homotopical-encryption/work/claims.yaml
+      citing_revision: ue-pilot/p1-fresh-sign working tree
+      citing_locator: 'p1fs-claim-scalar-posterior-1-1 evidence[1] (added by this run)'
+      purpose: evidence
+      claim_id: p1fs-claim-scalar-posterior-1-1
+      target_kind: code
+      target_locator: explorations/homotopical-encryption/figures/data/replay-paper1-checks.py#L18-L35
+      source_id: p1fs-src-replay-script
+      source_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      verdict: supported
+      reason: The rerun regenerated the fibers list identically, including the [1, 1] entry.
+      evidence_consulted: Transcript p3-replay.txt.
+      method: tool-run
+    # p1fs-claim-public-openings
+    - id: p1fs-cc-23
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L537-L543, footnote [^cite-public-opening] (L1136)'
+      purpose: evidence
+      claim_id: p1fs-claim-public-openings
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L584-L586
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        L584-L586: the ciphertext discloses a, u = y/(d+1), and the mask tau, and the mask
+        determines the ciphertext given the public profile. The footnote range L580-L608
+        starts on the blank line before the §3.8 heading at L581.
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    # p1fs-claim-fresh-target-opening
+    - id: p1fs-cc-24
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L545-L548, footnote [^cite-sign-2] second link (L1121)'
+      purpose: evidence
+      claim_id: p1fs-claim-fresh-target-opening
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L647-L656
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: supported
+      reason: >-
+        L647-L648: transport retains z, a, u, and the ciphertext for a fresh target key k'
+        uses u' = C_{k'} s; L655-L656: the identity does not sample a fresh key.
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    - id: p1fs-cc-25
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L545-L548, footnote [^cite-sign-2] first link (L1119)'
+      purpose: evidence
+      claim_id: p1fs-claim-fresh-target-opening
+      target_kind: source-passage
+      target_locator: papers/paper1/sections/03-coupled-encryption.tex#L459-L580
+      source_id: p1fs-src-tex-coupled
+      source_revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      verdict: partial
+      reason: >-
+        §3.7 defines C_k = A diag(k) and the profile, which the statement uses, but the
+        target-key opening is stated at L647-L648 in §3.8, outside this range.
+      evidence_consulted: Pinned TeX at eac922d4 (target lines printed in transcript p3-targets.txt).
+      method: self-review
+    # Navigation
+    - id: p1fs-nav-01
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: L497
+      purpose: navigation
+      target_kind: internal-anchor
+      target_locator: glossary.md#fresh-sign-profile
+      verdict: reaches
+      reason: >-
+        glossary.md has id="fresh-sign-profile" (line 741) and the built web/glossary.html
+        has it once (line 1534). The converted work/glossary.yaml keeps term ID
+        fresh-sign-profile (line 792), which the skill's builder uses as the anchor.
+      evidence_consulted: Transcripts p3-nav.txt and p4-nav.txt (tools/check_nav.py).
+      method: resolver
+    - id: p1fs-nav-02
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: L503
+      purpose: navigation
+      target_kind: internal-anchor
+      target_locator: glossary.md#posterior-distribution
+      verdict: reaches
+      reason: >-
+        glossary.md has id="posterior-distribution" (line 968); web/glossary.html line 1630;
+        converted work/glossary.yaml keeps the term ID (line 1057).
+      evidence_consulted: Transcripts p3-nav.txt and p4-nav.txt.
+      method: resolver
+    - id: p1fs-nav-03
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: L513
+      purpose: navigation
+      target_kind: internal-anchor
+      target_locator: glossary.md#sign-mask
+      verdict: reaches
+      reason: >-
+        glossary.md has id="sign-mask" (line 756); web/glossary.html line 1540; converted
+        work/glossary.yaml keeps the term ID (line 809).
+      evidence_consulted: Transcripts p3-nav.txt and p4-nav.txt.
+      method: resolver
+    - id: p1fs-nav-04
+      citing_artifact: explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'L1134, footnote [^cite-box-optimum]'
+      purpose: navigation
+      target_kind: internal-anchor
+      target_locator: critical-review.md#exact-arithmetic-replay
+      verdict: reaches
+      reason: >-
+        critical-review.md line 43 is "### Exact-Arithmetic Replay", whose slug matches;
+        web/critical-review.html has id="exact-arithmetic-replay" (line 1277).
+      evidence_consulted: Transcript p3-nav.txt.
+      method: resolver
+    - id: p1fs-nav-05
+      citing_artifact: explorations/homotopical-encryption/figures/data/claim-audit.yaml
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'one-use-ciphertext.explainer_section (L281)'
+      purpose: navigation
+      target_kind: internal-anchor
+      target_locator: homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad
+      verdict: reaches
+      reason: >-
+        The explainer heading at line 490 slugs to the anchor, and the built
+        web/homotopical-encryption-paper1-explainer.html has the id (line 1727).
+      evidence_consulted: Transcript p3-nav.txt.
+      method: resolver
+    - id: p1fs-nav-06
+      citing_artifact: explorations/homotopical-encryption/lean-crosswalk.html
+      citing_revision: 31334f09f77b1e7ebb1e3668f180f76bb82afd28
+      citing_locator: 'details#one-use-ciphertext, "Explainer section" link (L249)'
+      purpose: navigation
+      target_kind: internal-anchor
+      target_locator: homotopical-encryption-paper1-explainer.md#the-fresh-sign-family-is-a-one-time-pad
+      verdict: reaches
+      reason: >-
+        Same target as p1fs-nav-05. The web copy (web/lean-crosswalk.html line 1451) links
+        homotopical-encryption-paper1-explainer.html#the-fresh-sign-family-is-a-one-time-pad,
+        which also resolves.
+      evidence_consulted: Transcript p3-nav.txt.
+      method: resolver

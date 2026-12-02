@@ -1,0 +1,6 @@
+
+### 2026-12-02T07:26:56Z  cwd=<pilot>
+$ cd <pilot>/thinking/explorations/homotopical-encryption && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py scan-private work --work <pilot>/thinking/attic/he/check/merged-work 2> >(grep -v UV_NATIVE_TLS >&2); echo "scan-private exit $?"
+✔︎ private-data scan of work: 0 errors, 0 warnings
+scan-private exit 0
+[exit 0]

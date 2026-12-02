@@ -1,0 +1,452 @@
+
+### 2026-12-02T07:46:32Z  cwd=<tmp>
+$ sha256sum <pilot>/tools/p5_probes.py && python3 -I <pilot>/tools/p5_probes.py <pilot>/thinking/explorations/homotopical-encryption/work <scratch>/probes
+b6aeec7859c1ebe6733e552c57c393df295001e4f65d492c40ad2679d1bed663  <pilot>/tools/p5_probes.py
+built <scratch>/probes/p5-probe-a-module-proof-dep
+built <scratch>/probes/p5-probe-b-declaration-imports
+built <scratch>/probes/p5-probe-c-false-proof-dep
+built <scratch>/probes/p5-probe-d-full-with-generalization
+built <scratch>/probes/p5-probe-e-manifest-check-id
+built <scratch>/probes/p5-probe-f-relation-kind-mismatch
+built <scratch>/probes/p5-probe-g-unrelated-check-id
+built <scratch>/probes/p5-probe-h-source-id-mismatch
+[exit 0]
+
+### 2026-12-02T07:46:41Z  cwd=<tmp>
+$ echo '== probe a-module-proof-dep: seeded change'; diff <pilot>/thinking/explorations/homotopical-encryption/work/crosswalk.yaml <scratch>/probes/p5-probe-a-module-proof-dep/crosswalk.yaml; echo '-- softschema structural:'; <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate <scratch>/probes/p5-probe-a-module-proof-dep/crosswalk.yaml --require structural 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print("outcome", d["outcome"], "structural.ok", d["structural"]["ok"], "errors", len(d["structural"]["errors"]))'; echo '-- pinned records.py (769885e):'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-a-module-proof-dep 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"; echo '-- fixed records.py (8ad7dbf):'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-a-module-proof-dep 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"
+== probe a-module-proof-dep: seeded change
+432c432
+<       relation: imports
+---
+>       relation: proof-depends-on
+-- softschema structural:
+outcome valid structural.ok True errors 0
+-- pinned records.py (769885e):
+✘ crosswalk p1fs-xw-12: proof-depends-on needs a Lean declaration at both ends
+✘ cross-record checks in <scratch>/probes/p5-probe-a-module-proof-dep: 1 errors, 0 warnings
+  exit 1
+-- fixed records.py (8ad7dbf):
+✘ crosswalk p1fs-xw-12: proof-depends-on needs a Lean declaration at both ends
+✘ cross-record checks in <scratch>/probes/p5-probe-a-module-proof-dep: 1 errors, 0 warnings
+  exit 1
+[exit 0]
+
+### 2026-12-02T07:46:43Z  cwd=<tmp>
+$ echo '== probe b-declaration-imports: seeded change'; diff <pilot>/thinking/explorations/homotopical-encryption/work/crosswalk.yaml <scratch>/probes/p5-probe-b-declaration-imports/crosswalk.yaml; echo '-- softschema structural:'; <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate <scratch>/probes/p5-probe-b-declaration-imports/crosswalk.yaml --require structural 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print("outcome", d["outcome"], "structural.ok", d["structural"]["ok"], "errors", len(d["structural"]["errors"]))'; echo '-- pinned records.py (769885e):'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-b-declaration-imports 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"; echo '-- fixed records.py (8ad7dbf):'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-b-declaration-imports 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"
+== probe b-declaration-imports: seeded change
+463c463
+<       relation: proof-depends-on
+---
+>       relation: imports
+-- softschema structural:
+outcome valid structural.ok True errors 0
+-- pinned records.py (769885e):
+✘ crosswalk p1fs-xw-13: `imports` relates modules; use proof-depends-on for declarations
+✘ cross-record checks in <scratch>/probes/p5-probe-b-declaration-imports: 1 errors, 0 warnings
+  exit 1
+-- fixed records.py (8ad7dbf):
+✘ crosswalk p1fs-xw-13: `imports` relates modules; use proof-depends-on for declarations
+✘ cross-record checks in <scratch>/probes/p5-probe-b-declaration-imports: 1 errors, 0 warnings
+  exit 1
+[exit 0]
+
+### 2026-12-02T07:46:45Z  cwd=<tmp>
+$ echo '== probe c-false-proof-dep: seeded change'; diff <pilot>/thinking/explorations/homotopical-encryption/work/crosswalk.yaml <scratch>/probes/p5-probe-c-false-proof-dep/crosswalk.yaml; echo '-- softschema structural:'; <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate <scratch>/probes/p5-probe-c-false-proof-dep/crosswalk.yaml --require structural 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print("outcome", d["outcome"], "structural.ok", d["structural"]["ok"], "errors", len(d["structural"]["errors"]))'; echo '-- pinned records.py (769885e):'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-c-false-proof-dep 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"; echo '-- fixed records.py (8ad7dbf):'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-c-false-proof-dep 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"
+== probe c-false-proof-dep: seeded change
+555a556,576
+> 
+>     - id: p1fs-xw-90
+>       claim_id: p1fs-claim-guess-2-n
+>       from:
+>         kind: lean-declaration
+>         locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignPrivacy.ciphertext_guess_probability (lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean#L105-L111)'
+>         revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+>         source_id: p1fs-src-lean-signprivacy
+>         level: proof
+>       to:
+>         kind: lean-declaration
+>         locator: 'HomotopicalEncryption.Protocol.Transfer.PathSignature.NativeSignSampler.ciphertextDistribution_eq (lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean#L383-L388)'
+>         revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+>         source_id: p1fs-src-lean-signsampler
+>         level: proof
+>       relation: proof-depends-on
+>       direction: forward
+>       basis: NativeSignPrivacy imports NativeSignSampler (L3), so the guess theorem uses the law equality.
+>       explicitness: explicit
+>       coverage: full
+>       status: source-inspected
+-- softschema structural:
+outcome valid structural.ok True errors 0
+-- pinned records.py (769885e):
+✔︎ cross-record checks in <scratch>/probes/p5-probe-c-false-proof-dep: 0 errors, 0 warnings
+  exit 0
+-- fixed records.py (8ad7dbf):
+✔︎ cross-record checks in <scratch>/probes/p5-probe-c-false-proof-dep: 0 errors, 0 warnings
+  exit 0
+[exit 0]
+
+### 2026-12-02T07:46:46Z  cwd=<tmp>
+$ echo '== probe d-full-with-generalization: seeded change'; diff <pilot>/thinking/explorations/homotopical-encryption/work/crosswalk.yaml <scratch>/probes/p5-probe-d-full-with-generalization/crosswalk.yaml; echo '-- softschema structural:'; <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate <scratch>/probes/p5-probe-d-full-with-generalization/crosswalk.yaml --require structural 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print("outcome", d["outcome"], "structural.ok", d["structural"]["ok"], "errors", len(d["structural"]["errors"]))'; echo '-- pinned records.py (769885e):'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-d-full-with-generalization 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"; echo '-- fixed records.py (8ad7dbf):'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-d-full-with-generalization 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"
+== probe d-full-with-generalization: seeded change
+147a148
+>       scope_difference: The Lean statement needs no d > 0, so it is more general than the TeX profile.
+-- softschema structural:
+outcome valid structural.ok True errors 0
+-- pinned records.py (769885e):
+✘ crosswalk p1fs-xw-03: full coverage conflicts with the recorded scope difference
+✘ cross-record checks in <scratch>/probes/p5-probe-d-full-with-generalization: 1 errors, 0 warnings
+  exit 1
+-- fixed records.py (8ad7dbf):
+✘ crosswalk p1fs-xw-03: full coverage conflicts with the recorded scope difference
+✘ cross-record checks in <scratch>/probes/p5-probe-d-full-with-generalization: 1 errors, 0 warnings
+  exit 1
+[exit 0]
+
+### 2026-12-02T07:46:48Z  cwd=<tmp>
+$ echo '== probe e-manifest-check-id: seeded change'; diff <pilot>/thinking/explorations/homotopical-encryption/work/crosswalk.yaml <scratch>/probes/p5-probe-e-manifest-check-id/crosswalk.yaml; echo '-- softschema structural:'; <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate <scratch>/probes/p5-probe-e-manifest-check-id/crosswalk.yaml --require structural 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print("outcome", d["outcome"], "structural.ok", d["structural"]["ok"], "errors", len(d["structural"]["errors"]))'; echo '-- pinned records.py (769885e):'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-e-manifest-check-id 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"; echo '-- fixed records.py (8ad7dbf):'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-e-manifest-check-id 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"
+== probe e-manifest-check-id: seeded change
+226c226
+<       check_ids: [p1fs-cc-19, p1fs-cc-20]
+---
+>       check_ids: [p1fs-cc-19, p1fs-cc-20, p1fs-chk-replay]
+-- softschema structural:
+outcome valid structural.ok True errors 0
+-- pinned records.py (769885e):
+✘ crosswalk p1fs-xw-05: unknown citation check p1fs-chk-replay
+✘ cross-record checks in <scratch>/probes/p5-probe-e-manifest-check-id: 1 errors, 0 warnings
+  exit 1
+-- fixed records.py (8ad7dbf):
+✘ crosswalk p1fs-xw-05: unknown citation check p1fs-chk-replay
+✘ cross-record checks in <scratch>/probes/p5-probe-e-manifest-check-id: 1 errors, 0 warnings
+  exit 1
+[exit 0]
+
+### 2026-12-02T07:46:49Z  cwd=<tmp>
+$ echo '== probe f-relation-kind-mismatch: seeded change'; diff <pilot>/thinking/explorations/homotopical-encryption/work/crosswalk.yaml <scratch>/probes/p5-probe-f-relation-kind-mismatch/crosswalk.yaml; echo '-- softschema structural:'; <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate <scratch>/probes/p5-probe-f-relation-kind-mismatch/crosswalk.yaml --require structural 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print("outcome", d["outcome"], "structural.ok", d["structural"]["ok"], "errors", len(d["structural"]["errors"]))'; echo '-- pinned records.py (769885e):'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-f-relation-kind-mismatch 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"; echo '-- fixed records.py (8ad7dbf):'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-f-relation-kind-mismatch 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"
+== probe f-relation-kind-mismatch: seeded change
+242c242
+<       relation: reproduces
+---
+>       relation: partially-formalizes
+-- softschema structural:
+outcome valid structural.ok True errors 0
+-- pinned records.py (769885e):
+✔︎ cross-record checks in <scratch>/probes/p5-probe-f-relation-kind-mismatch: 0 errors, 0 warnings
+  exit 0
+-- fixed records.py (8ad7dbf):
+✔︎ cross-record checks in <scratch>/probes/p5-probe-f-relation-kind-mismatch: 0 errors, 0 warnings
+  exit 0
+[exit 0]
+
+### 2026-12-02T07:46:51Z  cwd=<tmp>
+$ echo '== probe g-unrelated-check-id: seeded change'; diff <pilot>/thinking/explorations/homotopical-encryption/work/crosswalk.yaml <scratch>/probes/p5-probe-g-unrelated-check-id/crosswalk.yaml; echo '-- softschema structural:'; <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate <scratch>/probes/p5-probe-g-unrelated-check-id/crosswalk.yaml --require structural 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print("outcome", d["outcome"], "structural.ok", d["structural"]["ok"], "errors", len(d["structural"]["errors"]))'; echo '-- pinned records.py (769885e):'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-g-unrelated-check-id 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"; echo '-- fixed records.py (8ad7dbf):'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-g-unrelated-check-id 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"
+== probe g-unrelated-check-id: seeded change
+292,293c292,293
+<       status: source-inspected
+<       check_ids: [p1fs-cc-15]
+---
+>       status: checked
+>       check_ids: [p1fs-nav-01]
+-- softschema structural:
+outcome valid structural.ok True errors 0
+-- pinned records.py (769885e):
+✔︎ cross-record checks in <scratch>/probes/p5-probe-g-unrelated-check-id: 0 errors, 0 warnings
+  exit 0
+-- fixed records.py (8ad7dbf):
+✔︎ cross-record checks in <scratch>/probes/p5-probe-g-unrelated-check-id: 0 errors, 0 warnings
+  exit 0
+[exit 0]
+
+### 2026-12-02T07:46:52Z  cwd=<tmp>
+$ echo '== probe h-source-id-mismatch: seeded change'; diff <pilot>/thinking/explorations/homotopical-encryption/work/crosswalk.yaml <scratch>/probes/p5-probe-h-source-id-mismatch/crosswalk.yaml; echo '-- softschema structural:'; <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate <scratch>/probes/p5-probe-h-source-id-mismatch/crosswalk.yaml --require structural 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print("outcome", d["outcome"], "structural.ok", d["structural"]["ok"], "errors", len(d["structural"]["errors"]))'; echo '-- pinned records.py (769885e):'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-h-source-id-mismatch 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"; echo '-- fixed records.py (8ad7dbf):'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-h-source-id-mismatch 2> >(grep -v UV_NATIVE_TLS >&2); echo "  exit $?"
+== probe h-source-id-mismatch: seeded change
+270c270
+<         source_id: p1fs-src-lean-recovery
+---
+>         source_id: p1fs-src-replay-data
+-- softschema structural:
+outcome valid structural.ok True errors 0
+-- pinned records.py (769885e):
+✔︎ cross-record checks in <scratch>/probes/p5-probe-h-source-id-mismatch: 0 errors, 0 warnings
+  exit 0
+-- fixed records.py (8ad7dbf):
+✔︎ cross-record checks in <scratch>/probes/p5-probe-h-source-id-mismatch: 0 errors, 0 warnings
+  exit 0
+[exit 0]
+
+### 2026-12-02T07:48:53Z  cwd=<tmp>
+$ rm -rf <scratch>/probes/p5-probe-i-relationship-target <scratch>/probes/p5-probe-j-no-sources-file && cp -r <pilot>/thinking/explorations/homotopical-encryption/work <scratch>/probes/p5-probe-i-relationship-target && cp -r <pilot>/thinking/explorations/homotopical-encryption/work <scratch>/probes/p5-probe-j-no-sources-file && sed -i 's/{ relation: same-work, source_id: p1fs-src-shannon-wisc,/{ relation: same-work, source_id: p1fs-src-does-not-exist,/' <scratch>/probes/p5-probe-i-relationship-target/sources.yaml && rm <scratch>/probes/p5-probe-j-no-sources-file/sources.yaml && echo '== probe i: seeded change' && diff <pilot>/thinking/explorations/homotopical-encryption/work/sources.yaml <scratch>/probes/p5-probe-i-relationship-target/sources.yaml; echo '== probe j: sources.yaml removed'; ls <scratch>/probes/p5-probe-j-no-sources-file
+== probe i: seeded change
+220c220
+<         - { relation: same-work, source_id: p1fs-src-shannon-wisc, note: 'Same title, 60 pages, and identical page hits for "Perfect Secrecy" and "Vernam" in pdftotext output; different files.' }
+---
+>         - { relation: same-work, source_id: p1fs-src-does-not-exist, note: 'Same title, 60 pages, and identical page hits for "Perfect Secrecy" and "Vernam" in pdftotext output; different files.' }
+== probe j: sources.yaml removed
+checks
+citation-checks.yaml
+claims.yaml
+crosswalk.yaml
+glossary-conversion-p1fs.md
+glossary.yaml
+manifest.yaml
+schemas
+source-map-p1fs.md
+[exit 0]
+
+### 2026-12-02T07:48:53Z  cwd=<tmp>
+$ echo '-- pinned records.py (769885e) on p5-probe-i-relationship-target:'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-i-relationship-target 2> >(grep -v UV_NATIVE_TLS >&2) | tail -12; echo '-- fixed records.py (8ad7dbf) on p5-probe-i-relationship-target:'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-i-relationship-target 2> >(grep -v UV_NATIVE_TLS >&2) | grep -c 'crosswalk'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-i-relationship-target 2> >(grep -v UV_NATIVE_TLS >&2) | grep 'crosswalk p1fs-xw-0[1-3]\|source p1fs\|cross-record'
+-- pinned records.py (769885e) on p5-probe-i-relationship-target:
+✔︎ cross-record checks in <scratch>/probes/p5-probe-i-relationship-target: 0 errors, 0 warnings
+-- fixed records.py (8ad7dbf) on p5-probe-i-relationship-target:
+0
+✘ source p1fs-src-shannon-virginia: unknown source p1fs-src-does-not-exist
+✘ cross-record checks in <scratch>/probes/p5-probe-i-relationship-target: 1 errors, 0 warnings
+[exit 0]
+
+### 2026-12-02T07:48:55Z  cwd=<tmp>
+$ echo '-- pinned records.py (769885e) on p5-probe-j-no-sources-file:'; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py check <scratch>/probes/p5-probe-j-no-sources-file 2> >(grep -v UV_NATIVE_TLS >&2) | tail -12; echo '-- fixed records.py (8ad7dbf) on p5-probe-j-no-sources-file:'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-j-no-sources-file 2> >(grep -v UV_NATIVE_TLS >&2) | grep -c 'crosswalk'; <tools>/uv12/bin/uv run -q <skill-fixed>/skills/ultimate-explainer/assets/scripts/records.py check <scratch>/probes/p5-probe-j-no-sources-file 2> >(grep -v UV_NATIVE_TLS >&2) | grep 'crosswalk p1fs-xw-0[1-3]\|source p1fs\|cross-record'
+-- pinned records.py (769885e) on p5-probe-j-no-sources-file:
+✔︎ cross-record checks in <scratch>/probes/p5-probe-j-no-sources-file: 0 errors, 0 warnings
+-- fixed records.py (8ad7dbf) on p5-probe-j-no-sources-file:
+34
+✘ claim p1fs-claim-sign-law-equal: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-sign-law-equal: unknown source p1fs-src-paper-pdf (sources.yaml is missing)
+✘ claim p1fs-claim-sign-law-equal: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ claim p1fs-claim-mask-uniform-bounded: unknown source p1fs-src-replay-script (sources.yaml is missing)
+✘ claim p1fs-claim-mask-uniform-bounded: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ claim p1fs-claim-key-shared-per-bit: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-key-shared-per-bit: unknown source p1fs-src-paper-pdf (sources.yaml is missing)
+✘ claim p1fs-claim-otp-reading: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-otp-reading: unknown source p1fs-src-shannon-virginia (sources.yaml is missing)
+✘ claim p1fs-claim-guess-2-n: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-guess-2-n: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ claim p1fs-claim-biased-prior-guess: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-7-9: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-7-9: unknown source p1fs-src-paper-pdf (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-7-9: unknown source p1fs-src-lean-recovery (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-7-9: unknown source p1fs-src-pilot-predictor-check (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-optimum-21: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-optimum-21: unknown source p1fs-src-critical-review (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-optimum-21: unknown source p1fs-src-replay-script (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-optimum-21: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-posterior-1-1: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ claim p1fs-claim-scalar-posterior-1-1: unknown source p1fs-src-replay-script (sources.yaml is missing)
+✘ claim p1fs-claim-public-openings: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-fresh-target-opening: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ claim p1fs-claim-fresh-target-opening: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-01: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-02: unknown source p1fs-src-paper-pdf (sources.yaml is missing)
+✘ citation check p1fs-cc-03: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ citation check p1fs-cc-04: unknown source p1fs-src-replay-script (sources.yaml is missing)
+✘ citation check p1fs-cc-05: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ citation check p1fs-cc-06: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-07: unknown source p1fs-src-paper-pdf (sources.yaml is missing)
+✘ citation check p1fs-cc-08: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-09: unknown source p1fs-src-shannon-virginia (sources.yaml is missing)
+✘ citation check p1fs-cc-10: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-11: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ citation check p1fs-cc-12: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-13: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-14: unknown source p1fs-src-paper-pdf (sources.yaml is missing)
+✘ citation check p1fs-cc-15: unknown source p1fs-src-lean-recovery (sources.yaml is missing)
+✘ citation check p1fs-cc-16: unknown source p1fs-src-pilot-predictor-check (sources.yaml is missing)
+✘ citation check p1fs-cc-17: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-18: unknown source p1fs-src-critical-review (sources.yaml is missing)
+✘ citation check p1fs-cc-19: unknown source p1fs-src-replay-script (sources.yaml is missing)
+✘ citation check p1fs-cc-20: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ citation check p1fs-cc-21: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ citation check p1fs-cc-22: unknown source p1fs-src-replay-script (sources.yaml is missing)
+✘ citation check p1fs-cc-23: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-24: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ citation check p1fs-cc-25: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary signed-incidence: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary signed-incidence: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary cellular-sheaf: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary cellular-sheaf: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary stalk: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary stalk: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary restriction-map: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary restriction-map: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary cochain: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary cochain: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary cochain-complex: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary cochain-complex: unknown source p1fs-gsrc-complexes (sources.yaml is missing)
+✘ glossary coboundary: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary coboundary: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary kernel-and-image: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary kernel-and-image: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary cohomology: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary cohomology: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary adjoint: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary adjoint: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary orthogonal-projection: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary orthogonal-projection: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary hodge-laplacian: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary hodge-laplacian: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary harmonic-cochain: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary harmonic-cochain: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary hodge-projection: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary hodge-projection: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary exact-and-coexact: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary exact-and-coexact: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary hodge-decomposition: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary hodge-decomposition: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary chordal-distance: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary closed-cochain: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary closed-cochain: unknown source p1fs-gsrc-sheaves (sources.yaml is missing)
+✘ glossary quasi-isomorphism: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary quasi-isomorphism: unknown source p1fs-gsrc-quasi (sources.yaml is missing)
+✘ glossary cochain-isomorphism: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary cochain-isomorphism: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary homotopy-equivalence: unknown source p1fs-gsrc-helfer (sources.yaml is missing)
+✘ glossary homotopy-equivalence: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary homotopy-equivalence: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary closed-test: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary closed-test: unknown source p1fs-gsrc-helfer (sources.yaml is missing)
+✘ glossary public-classifier: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary public-classifier: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary lossiness-and-kernel-ambiguity: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary public-observation: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary hidden-hodge-witness: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary uniformly-exact-recovery: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary harmonic-cochain-problem: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary harmonic-cochain-problem: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary isometry: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary isometry: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary coupling-matrix: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary cochain-blocks: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary hodge-opening: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary hodge-opening: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary intrinsic-harmonic-lattice: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary intrinsic-harmonic-lattice: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary lattice: unknown source p1fs-gsrc-micciancio (sources.yaml is missing)
+✘ glossary lattice: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary graph-basis: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary gram-matrix: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary gram-matrix: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary positive-definite-matrix: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary normal-equations: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary shear: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary ciphertext-transport: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary canonical-encoding: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary checked-decoder: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary rank-one-constraint: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary bounded-integer-lift: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary bounded-witness: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary bounded-witness: unknown source p1fs-gsrc-commitment (sources.yaml is missing)
+✘ glossary fresh-sign-profile: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary sign-mask: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary sign-mask: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary presentation: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary presentation: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary modular-wraparound: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary prime-field: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary one-time-pad: unknown source p1fs-src-shannon-virginia (sources.yaml is missing)
+✘ glossary one-time-pad: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary ciphertext-fiber: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary ciphertext-fiber: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary authentication: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary authentication: unknown source p1fs-gsrc-commitment (sources.yaml is missing)
+✘ glossary operator-nonce: unknown source p1fs-gsrc-commitment (sources.yaml is missing)
+✘ glossary operator-nonce: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary operator-commitment: unknown source p1fs-gsrc-commitment (sources.yaml is missing)
+✘ glossary operator-commitment: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary versioned-public-instance: unknown source p1fs-gsrc-commitment (sources.yaml is missing)
+✘ glossary versioned-public-instance: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary random-oracle: unknown source p1fs-gsrc-rom (sources.yaml is missing)
+✘ glossary random-oracle: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary byte-query-budget: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary byte-query-budget: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary distinguishing-advantage: unknown source p1fs-gsrc-commitment (sources.yaml is missing)
+✘ glossary distinguishing-advantage: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary fixed-pair-indistinguishability: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary posterior-distribution: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary posterior-distribution: unknown source p1fs-gsrc-qif (sources.yaml is missing)
+✘ glossary finite-disclosure: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary finite-disclosure: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary public-key-encryption: unknown source p1fs-gsrc-regev (sources.yaml is missing)
+✘ glossary public-key-encryption: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary post-quantum-cryptography: unknown source p1fs-gsrc-nist-pqc (sources.yaml is missing)
+✘ glossary learning-with-errors: unknown source p1fs-gsrc-regev (sources.yaml is missing)
+✘ glossary learning-with-errors: unknown source p1fs-gsrc-primitives (sources.yaml is missing)
+✘ glossary homomorphic-encryption: unknown source p1fs-gsrc-gentry (sources.yaml is missing)
+✘ glossary homomorphic-encryption: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary perfect-secrecy: unknown source p1fs-src-shannon-virginia (sources.yaml is missing)
+✘ glossary perfect-secrecy: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary perfect-secrecy: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary commitment-binding-and-hiding: unknown source p1fs-gsrc-commitment (sources.yaml is missing)
+✘ glossary commitment-binding-and-hiding: unknown source p1fs-gsrc-oracle (sources.yaml is missing)
+✘ glossary domain-separation: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ glossary domain-separation: unknown source p1fs-gsrc-commitment (sources.yaml is missing)
+✘ glossary closest-vector-problem: unknown source p1fs-gsrc-micciancio (sources.yaml is missing)
+✘ glossary closest-vector-problem: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary closest-vector-oracle: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary residual-and-closest-point-gap: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary operative-recovery: unknown source p1fs-gsrc-hcp (sources.yaml is missing)
+✘ glossary operative-recovery: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary polynomial-time-reduction: unknown source p1fs-gsrc-karp (sources.yaml is missing)
+✘ glossary polynomial-time-reduction: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary encoded-machine-realization: unknown source p1fs-src-tex-appendices (sources.yaml is missing)
+✘ glossary np-completeness: unknown source p1fs-gsrc-karp (sources.yaml is missing)
+✘ glossary np-completeness: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary subset-sum: unknown source p1fs-gsrc-karp (sources.yaml is missing)
+✘ glossary subset-sum: unknown source p1fs-gsrc-micciancio (sources.yaml is missing)
+✘ glossary subset-sum: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary statement-lean-correspondence: unknown source p1fs-src-tex-appendices (sources.yaml is missing)
+✘ glossary statement-lean-correspondence: unknown source p1fs-gsrc-lean (sources.yaml is missing)
+✘ glossary axiom-audit: unknown source p1fs-src-tex-appendices (sources.yaml is missing)
+✘ glossary axiom-audit: unknown source p1fs-gsrc-palomar (sources.yaml is missing)
+✘ glossary axiom-audit: unknown source p1fs-gsrc-lean (sources.yaml is missing)
+✘ glossary worst-case-and-average-case: unknown source p1fs-gsrc-cvp (sources.yaml is missing)
+✘ glossary worst-case-and-average-case: unknown source p1fs-gsrc-regev (sources.yaml is missing)
+✘ glossary exact-artifact: unknown source p1fs-gsrc-protocol-artifacts (sources.yaml is missing)
+✘ glossary exact-artifact: unknown source p1fs-gsrc-artifact-context (sources.yaml is missing)
+✘ glossary content-addressed-record: unknown source p1fs-gsrc-protocol-artifacts (sources.yaml is missing)
+✘ glossary two-slot-manifest: unknown source p1fs-gsrc-protocol-delivery (sources.yaml is missing)
+✘ glossary signed-intent: unknown source p1fs-gsrc-protocol-transfer (sources.yaml is missing)
+✘ glossary signed-intent: unknown source p1fs-gsrc-intent-fields (sources.yaml is missing)
+✘ glossary checked-transfer: unknown source p1fs-gsrc-protocol-transfer (sources.yaml is missing)
+✘ glossary original-observation-certificate: unknown source p1fs-gsrc-protocol-delivery (sources.yaml is missing)
+✘ glossary scoped-delivery-token: unknown source p1fs-gsrc-protocol-delivery (sources.yaml is missing)
+✘ glossary proof-subject: unknown source p1fs-gsrc-protocol-certificates (sources.yaml is missing)
+✘ glossary predecessor-gate: unknown source p1fs-gsrc-protocol-certificates (sources.yaml is missing)
+✘ glossary common-reference-string: unknown source p1fs-gsrc-protocol-security (sources.yaml is missing)
+✘ glossary release-simulation: unknown source p1fs-gsrc-protocol-profiles (sources.yaml is missing)
+✘ glossary scalar-fold: unknown source p1fs-gsrc-protocol-sample (sources.yaml is missing)
+✘ glossary modular-cochain-distance: unknown source p1fs-gsrc-pair-metric (sources.yaml is missing)
+✘ crosswalk p1fs-xw-01 from: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ crosswalk p1fs-xw-01 to: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ crosswalk p1fs-xw-02 from: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ crosswalk p1fs-xw-02 to: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ crosswalk p1fs-xw-03 from: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ crosswalk p1fs-xw-03 to: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-04 from: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ crosswalk p1fs-xw-04 to: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-05 from: unknown source p1fs-src-explainer (sources.yaml is missing)
+✘ crosswalk p1fs-xw-05 to: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ crosswalk p1fs-xw-06 from: unknown source p1fs-src-explainer (sources.yaml is missing)
+✘ crosswalk p1fs-xw-06 to: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ crosswalk p1fs-xw-07 from: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ crosswalk p1fs-xw-07 to: unknown source p1fs-src-lean-recovery (sources.yaml is missing)
+✘ crosswalk p1fs-xw-08 from: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ crosswalk p1fs-xw-08 to: unknown source p1fs-src-pilot-predictor-check (sources.yaml is missing)
+✘ crosswalk p1fs-xw-09 from: unknown source p1fs-src-explainer (sources.yaml is missing)
+✘ crosswalk p1fs-xw-09 to: unknown source p1fs-src-replay-data (sources.yaml is missing)
+✘ crosswalk p1fs-xw-10 from: unknown source p1fs-src-explainer (sources.yaml is missing)
+✘ crosswalk p1fs-xw-10 to: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ crosswalk p1fs-xw-11 from: unknown source p1fs-src-tex-coupled (sources.yaml is missing)
+✘ crosswalk p1fs-xw-11 to: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ crosswalk p1fs-xw-12 from: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-12 to: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ crosswalk p1fs-xw-13 from: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-13 to: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-14 from: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-14 to: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ crosswalk p1fs-xw-15 from: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-15 to: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-16 from: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-16 to: unknown source p1fs-src-lean-signprivacy (sources.yaml is missing)
+✘ crosswalk p1fs-xw-17 from: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ crosswalk p1fs-xw-17 to: unknown source p1fs-src-lean-signsampler (sources.yaml is missing)
+✘ cross-record checks in <scratch>/probes/p5-probe-j-no-sources-file: 239 errors, 0 warnings
+[exit 0]

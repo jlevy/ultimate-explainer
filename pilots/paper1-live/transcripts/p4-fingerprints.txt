@@ -1,0 +1,41 @@
+
+### 2026-12-02T07:26:25Z  cwd=<pilot>
+$ python3 -I tools/verify_manifest_fingerprints.py thinking/explorations/homotopical-encryption/work/manifest.yaml; echo "exit $?"
+MATCH    p1fs-in-paper-pdf <pilot>/upstream/papers/paper1/main.pdf
+MATCH    p1fs-in-tex-coupled <pilot>/upstream/papers/paper1/sections/03-coupled-encryption.tex
+MATCH    p1fs-in-tex-appendices <pilot>/upstream/papers/paper1/sections/appendices.tex
+MATCH    p1fs-in-lean-signsampler <pilot>/upstream/lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean
+MATCH    p1fs-in-lean-signprivacy <pilot>/upstream/lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean
+MATCH    p1fs-in-lean-recovery <pilot>/upstream/lean/Protocol/Transfer/PathSignature/NativeRecovery.lean
+MATCH    p1fs-in-lean-transfer <pilot>/upstream/lean/Protocol/Transfer.lean
+MATCH    p1fs-in-lean-toolchain <pilot>/upstream/lean/lean-toolchain
+MATCH    p1fs-in-lean-lakefile <pilot>/upstream/lean/lakefile.lean
+MATCH    p1fs-in-lean-manifest <pilot>/upstream/lean/lake-manifest.json
+MATCH    p1fs-in-ci-workflow <pilot>/upstream/.github/workflows/ci.yml
+MATCH    p1fs-in-ci-run <pilot>/thinking/attic/he/sources/ci/run-46356695423.json
+MATCH    p1fs-in-ci-lean-log <pilot>/thinking/attic/he/sources/ci/job-141642364171-lean.log
+MATCH    p1fs-in-explainer <pilot>/thinking/explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+MATCH    p1fs-in-claim-audit <pilot>/thinking/explorations/homotopical-encryption/figures/data/claim-audit.yaml
+MATCH    p1fs-in-replay-script <pilot>/thinking/explorations/homotopical-encryption/figures/data/replay-paper1-checks.py
+MATCH    p1fs-in-replay-data <pilot>/thinking/explorations/homotopical-encryption/figures/data/paper1-checks.json
+MATCH    p1fs-in-legacy-glossary <pilot>/thinking/explorations/homotopical-encryption/glossary.yaml
+MATCH    p1fs-in-shannon-virginia <pilot>/thinking/attic/he/sources/shannon/shannon1949-virginia.pdf
+MATCH    p1fs-in-shannon-wisc <pilot>/thinking/attic/he/sources/shannon/shannon-secrecy-wisc.pdf
+MATCH    p1fs-in-guidance-common <pilot>/thinking/attic/he/sources/guidance/common-doc-guidelines.md
+MATCH    p1fs-in-guidance-prose <pilot>/thinking/attic/he/sources/guidance/practical-prose-guidelines.md
+MATCH    p1fs-in-critical-review <pilot>/thinking/explorations/homotopical-encryption/critical-review.md
+MATCH    p1fs-in-lean-crosswalk <pilot>/thinking/explorations/homotopical-encryption/lean-crosswalk.html
+MATCH    p1fs-in-legacy-glossary-md <pilot>/thinking/explorations/homotopical-encryption/glossary.md
+MATCH    p1fs-in-web-explainer <pilot>/thinking/explorations/homotopical-encryption/web/homotopical-encryption-paper1-explainer.html
+MATCH    p1fs-in-web-glossary <pilot>/thinking/explorations/homotopical-encryption/web/glossary.html
+MATCH    p1fs-in-web-critical-review <pilot>/thinking/explorations/homotopical-encryption/web/critical-review.html
+MATCH    p1fs-in-web-crosswalk <pilot>/thinking/explorations/homotopical-encryption/web/lean-crosswalk.html
+MATCH    p1fs-in-pilot-predictor-check <pilot>/thinking/explorations/homotopical-encryption/work/checks/check_scalar_predictor.py
+MATCH    p1fs-in-tex-cvp <pilot>/upstream/papers/paper1/sections/03-cvp-comparison.tex
+MATCH    p1fs-in-tex-oracle <pilot>/upstream/papers/paper1/sections/operator-random-oracle.tex
+MATCH    p1fs-in-paper2-explainer <pilot>/thinking/explorations/homotopical-encryption/homotopical-encryption-paper2-explainer.md
+MATCH    p1fs-in-glossary-converter <pilot>/tools/convert_glossary.py
+MATCH    p1fs-in-skill-records <skill>/assets/scripts/records.py
+inputs 35, problems 0
+exit 0
+[exit 0]

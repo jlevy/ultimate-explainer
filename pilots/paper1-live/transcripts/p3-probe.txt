@@ -1,0 +1,40 @@
+
+### 2026-12-02T07:21:09Z  cwd=<pilot>
+$ echo 'Probe: does records.py accept formally-checked/reproduced claims whose only check is an inspected upstream CI run, with no limits?'; cat <pilot>/thinking/attic/he/check/probe-overstatement/claims.yaml; <pilot>/tools/validate-work.sh p3-probe <pilot>/thinking/attic/he/check/probe-overstatement
+Probe: does records.py accept formally-checked/reproduced claims whose only check is an inspected upstream CI run, with no limits?
+softschema:
+  contract: ultimate_explainer:ClaimRegister/v1
+  schema: schemas/claims.schema.yaml
+  envelope: claims
+  status: enforced
+claims:
+  items:
+    - id: probe-claim-overstated
+      statement: The fresh-sign ciphertext law is equal for every message (all n, all A).
+      attributed_to: original
+      scope: All dimensions.
+      evidence:
+        - source_id: probe-src-ci-run
+          locator: job 141642364171
+          role: check
+          note: Upstream CI only; this run built nothing.
+      evidence_status: formally-checked
+      rung: observation
+    - id: probe-claim-reproduced-unbounded
+      statement: The scalar predictor is correct on 21 of 27 for every salt length and appended tape.
+      attributed_to: original
+      scope: Every salt length.
+      evidence:
+        - source_id: probe-src-ci-run
+          locator: any
+          role: check
+      evidence_status: reproduced
+      rung: observation
+$ (cd <pilot>/thinking/attic/he/check/probe-overstatement && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate claims.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p3-probe--claims.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:ClaimRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/probe-overstatement && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate sources.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p3-probe--sources.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:SourceRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/probe-overstatement && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+[exit 0]

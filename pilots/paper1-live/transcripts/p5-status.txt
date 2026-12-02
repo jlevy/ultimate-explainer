@@ -1,0 +1,48 @@
+
+### 2026-12-02T07:50:41Z  cwd=<home>
+$ echo '== <thinking-ref>'; git -C <thinking-ref> rev-parse HEAD; git -C <thinking-ref> status --porcelain; echo "porcelain lines: $(git -C <thinking-ref> status --porcelain | wc -l)"; echo '== <pilot>/skill'; git -C <pilot>/skill rev-parse HEAD; git -C <pilot>/skill status --porcelain; echo "porcelain lines: $(git -C <pilot>/skill status --porcelain | wc -l)"; echo '== <pilot>/thinking (pilot clone)'; git -C <pilot>/thinking rev-parse --abbrev-ref HEAD; git -C <pilot>/thinking rev-parse HEAD; git -C <pilot>/thinking status --porcelain; git -C <pilot>/thinking remote -v; git -C <pilot>/thinking log --oneline -1; echo '== <pilot>/upstream'; git -C <pilot>/upstream rev-parse HEAD; echo "porcelain lines: $(git -C <pilot>/upstream status --porcelain | wc -l)"; echo '== <skill-fixed> (fixed checker)'; git -C <skill-fixed> rev-parse HEAD; echo "porcelain lines: $(git -C <skill-fixed> status --porcelain | wc -l)"
+== <thinking-ref>
+31334f09f77b1e7ebb1e3668f180f76bb82afd28
+porcelain lines: 0
+== <pilot>/skill
+769885ea7e03bb98e519a5e450da0cd7f8aed7d7
+porcelain lines: 0
+== <pilot>/thinking (pilot clone)
+ue-pilot/p1-fresh-sign
+31334f09f77b1e7ebb1e3668f180f76bb82afd28
+?? explorations/homotopical-encryption/work/
+origin	<thinking-ref> (fetch)
+origin	NO-PUSH-ue-pilot-local-only (push)
+31334f0 Publish the Homotopical Encryption Paper 2 companion
+== <pilot>/upstream
+eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+porcelain lines: 0
+== <skill-fixed> (fixed checker)
+8ad7dbfb5ec1af59bbb7dc5d1063195f4054b8e5
+porcelain lines: 0
+[exit 0]
+
+### 2026-12-02T07:50:41Z  cwd=<home>
+$ echo '-- pilot clone: untracked files under work/'; git -C <pilot>/thinking status --porcelain --untracked-files=all | grep 'work/' ; echo '-- reflog entries for push in pilot clone (none expected):'; git -C <pilot>/thinking reflog --date=iso | grep -ci push
+-- pilot clone: untracked files under work/
+?? explorations/homotopical-encryption/work/checks/check_scalar_predictor.py
+?? explorations/homotopical-encryption/work/citation-checks.yaml
+?? explorations/homotopical-encryption/work/claims.yaml
+?? explorations/homotopical-encryption/work/crosswalk.yaml
+?? explorations/homotopical-encryption/work/glossary-conversion-p1fs.md
+?? explorations/homotopical-encryption/work/glossary.yaml
+?? explorations/homotopical-encryption/work/manifest.yaml
+?? explorations/homotopical-encryption/work/schemas/citation-checks.schema.yaml
+?? explorations/homotopical-encryption/work/schemas/claims.schema.yaml
+?? explorations/homotopical-encryption/work/schemas/clarifications.schema.yaml
+?? explorations/homotopical-encryption/work/schemas/crosswalk.schema.yaml
+?? explorations/homotopical-encryption/work/schemas/faq.schema.yaml
+?? explorations/homotopical-encryption/work/schemas/findings.schema.yaml
+?? explorations/homotopical-encryption/work/schemas/glossary.schema.yaml
+?? explorations/homotopical-encryption/work/schemas/manifest.schema.yaml
+?? explorations/homotopical-encryption/work/schemas/sources.schema.yaml
+?? explorations/homotopical-encryption/work/source-map-p1fs.md
+?? explorations/homotopical-encryption/work/sources.yaml
+-- reflog entries for push in pilot clone (none expected):
+0
+[exit 1]

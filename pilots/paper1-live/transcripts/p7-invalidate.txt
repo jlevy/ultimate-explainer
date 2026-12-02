@@ -1,0 +1,69 @@
+
+### 2026-12-02T08:18:19Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py invalidate <pilot>/thinking/explorations/homotopical-encryption/work/manifest.yaml --changed p1fs-in-tex-coupled 2>&1 | grep -v UV_NATIVE_TLS
+{
+  "changed": [
+    "p1fs-in-tex-coupled"
+  ],
+  "unknown": [],
+  "stale_artifacts": [
+    "p1fs-art-sources",
+    "p1fs-art-source-map",
+    "p1fs-art-excerpt",
+    "p1fs-art-claims",
+    "p1fs-art-citation-checks",
+    "p1fs-art-predictor-check",
+    "p1fs-art-glossary",
+    "p1fs-art-glossary-report",
+    "p1fs-art-clarifications",
+    "p1fs-art-crosswalk",
+    "p1fs-art-findings",
+    "p1fs-art-faq",
+    "p1fs-art-ed-glossary",
+    "p1fs-art-ed-faq",
+    "p1fs-art-ed-data",
+    "p1fs-art-ed-build-record"
+  ],
+  "stale_checks": [
+    "p1fs-chk-structural",
+    "p1fs-chk-excerpt-compare",
+    "p1fs-chk-predictor",
+    "p1fs-chk-citations",
+    "p1fs-chk-navigation",
+    "p1fs-chk-glossary-fidelity",
+    "p1fs-chk-glossary-bold",
+    "p1fs-chk-glossary-heading-hidden",
+    "p1fs-chk-records",
+    "p1fs-chk-review-correctness",
+    "p1fs-chk-edition-static",
+    "p1fs-chk-edition-browser",
+    "p1fs-chk-edition-private-scan",
+    "p1fs-chk-edition-dup-ids",
+    "p1fs-chk-edition-url-anchors"
+  ]
+}
+[exit 0]
+
+### 2026-12-02T08:18:19Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py invalidate <pilot>/thinking/explorations/homotopical-encryption/work/manifest.yaml --changed p1fs-in-explainer-edition 2>&1 | grep -v UV_NATIVE_TLS
+{
+  "changed": [
+    "p1fs-in-explainer-edition"
+  ],
+  "unknown": [],
+  "stale_artifacts": [
+    "p1fs-art-ed-paper1-html",
+    "p1fs-art-ed-paper1-md",
+    "p1fs-art-ed-paper1-pdf",
+    "p1fs-art-ed-build-record"
+  ],
+  "stale_checks": [
+    "p1fs-chk-edition-p1-only",
+    "p1fs-chk-edition-static",
+    "p1fs-chk-edition-browser",
+    "p1fs-chk-edition-private-scan",
+    "p1fs-chk-edition-dup-ids",
+    "p1fs-chk-edition-url-anchors"
+  ]
+}
+[exit 0]

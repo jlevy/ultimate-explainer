@@ -1,0 +1,12 @@
+
+### 2026-12-02T07:25:00Z  cwd=<pilot>/thinking/explorations/homotopical-encryption
+$ python3 -I <pilot>/tools/check_nav.py work glossary.yaml#fresh-sign-profile glossary.yaml#posterior-distribution glossary.yaml#sign-mask glossary.yaml#one-time-pad glossary.yaml#ciphertext-fiber glossary.yaml#perfect-secrecy glossary.yaml#chordal-distance; echo "exit $?"
+REACHES glossary.yaml#fresh-sign-profile: record id at line 792: - id: fresh-sign-profile
+REACHES glossary.yaml#posterior-distribution: record id at line 1057: - id: posterior-distribution
+REACHES glossary.yaml#sign-mask: record id at line 809: - id: sign-mask
+REACHES glossary.yaml#one-time-pad: record id at line 877: - id: one-time-pad
+REACHES glossary.yaml#ciphertext-fiber: record id at line 895: - id: ciphertext-fiber
+REACHES glossary.yaml#perfect-secrecy: record id at line 1158: - id: perfect-secrecy
+REACHES glossary.yaml#chordal-distance: record id at line 308: - id: chordal-distance
+exit 0
+[exit 0]

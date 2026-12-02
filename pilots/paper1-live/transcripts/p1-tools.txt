@@ -1,0 +1,59 @@
+
+### 2026-12-02T07:06:15Z  cwd=<pilot>
+$ export PATH=<tools>/uv12/bin:$PATH; <tools>/uv12/bin/uv --version; <home>/.local/bin/uvx --version; <home>/.local/bin/uvx --from softschema==0.11.0 softschema --version; <home>/.local/bin/uvx --from softschema==0.11.0 softschema --help | head -30; head -5 skill/skills/ultimate-explainer/assets/scripts/records.py; <tools>/uv12/bin/uv run skill/skills/ultimate-explainer/assets/scripts/records.py --help
+uv 0.12.24 (x86_64-unknown-linux-gnu)
+uvx 0.11.32 (x86_64-unknown-linux-gnu)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+softschema 0.11.0 (Python)
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+usage: softschema [-h] [--version]
+                  {validate,repair,compile,inspect,scan,docs,generate,prime,doctor,skill} ...
+
+Validate and explain soft schema Markdown/YAML artifacts.
+
+positional arguments:
+  {validate,repair,compile,inspect,scan,docs,generate,prime,doctor,skill}
+    validate            Validate an artifact, read-only. A self-describing
+                        artifact (softschema.contract, schema, envelope) needs
+                        no flags; flags override the document. Never writes;
+                        to fix an artifact, use `repair`.
+    repair              Repair unparsable YAML and conform scalars to the
+                        declared types, write the file, then validate. Reports
+                        every change under `repairs`.
+    compile             Compile a Pydantic model.
+    inspect             Inspect artifact metadata.
+    scan                Survey a directory of SoftSchema artifacts
+    docs                Print bundled docs and examples.
+    generate            Regenerate `softschema:generated` Markdown sections
+                        from schemas.
+    prime               Print the full agent context: skill rules and the
+                        bundled docs index.
+    doctor              Report softschema version and runner availability.
+    skill               Print agent-facing guidance.
+
+options:
+  -h, --help            show this help message and exit
+  --version             show program's version number and exit
+
+IMPORTANT for agents:
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["ruamel.yaml==0.19.1", "markdown-it-py==4.3.0"]
+# ///
+"""
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+Installed 3 packages in 3ms
+usage: records.py [-h] {check,scan-private,invalidate,promote} ...
+
+Cross-record checks for an ultimate-explainer working directory.
+
+positional arguments:
+  {check,scan-private,invalidate,promote}
+    check               cross-record checks for a working directory
+    scan-private        scan built output for private working text
+    invalidate          list artifacts and checks a change makes stale
+    promote             replace an edition only after its checks pass
+
+options:
+  -h, --help            show this help message and exit
+[exit 0]

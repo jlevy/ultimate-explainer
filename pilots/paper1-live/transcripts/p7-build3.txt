@@ -1,0 +1,13 @@
+
+### 2026-12-02T08:11:21Z  cwd=<pilot>/thinking
+$ mkdir -p attic/he/check/static && grep -v "<script type=\"module\" src=\"./_kpress/js/tooltips.f339466e30f029e3.js\"></script>" explorations/homotopical-encryption/web/lean-crosswalk.html > attic/he/check/static/lean-crosswalk.html; diff explorations/homotopical-encryption/web/lean-crosswalk.html attic/he/check/static/lean-crosswalk.html; sha256sum explorations/homotopical-encryption/web/lean-crosswalk.html attic/he/check/static/lean-crosswalk.html
+88d87
+< <script type="module" src="./_kpress/js/tooltips.f339466e30f029e3.js"></script>
+1b34ce58e9009a47aa92c53a86b68cce092711d395b875bb3a24b770071d533e  explorations/homotopical-encryption/web/lean-crosswalk.html
+99d8343b0cb39f6c924f5589c3ad96d4d3e0eccbb0673ca71ec8ab98927ef5f2  attic/he/check/static/lean-crosswalk.html
+[exit 0]
+
+### 2026-12-02T08:11:21Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/editions/build.py <pilot>/thinking/explorations/homotopical-encryption/edition-p1p2.yaml --out <pilot>/thinking/attic/he/out/staging-p1p2b --pdf --chromium /usr/bin/google-chrome 2>&1 | grep -v UV_NATIVE_TLS
+✔︎ built explainer, paper2, review, paper2-review, paper2-crosswalk, glossary, faq into <pilot>/thinking/attic/he/out/staging-p1p2b
+[exit 0]

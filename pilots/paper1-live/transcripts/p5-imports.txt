@@ -1,0 +1,66 @@
+
+### 2026-12-02T07:42:08Z  cwd=<pilot>/upstream
+$ for f in lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean lean/Protocol/Transfer/PathSignature/NativeRecovery.lean; do echo "== $f"; grep -n '^public import\|^import' $f; done
+== lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean
+3:public import HCP.AxisSignedSampler
+4:public import Protocol.Storage.CoupledCiphertext.Disclosure
+5:public import Mathlib.Data.Matrix.Mul
+6:public import Mathlib.Data.Int.NatAbs
+== lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean
+3:public import Protocol.Transfer.PathSignature.NativeSignSampler
+== lean/Protocol/Transfer/PathSignature/NativeRecovery.lean
+3:public import Protocol.Transfer.PathSignature.NativeSampler
+4:public import Mathlib.Data.Rat.Cast.Order
+[exit 0]
+
+### 2026-12-02T07:42:08Z  cwd=<pilot>/upstream
+$ echo '-- exact identifier ciphertextDistribution_eq in NativeSignPrivacy.lean (word match):'; grep -nw 'ciphertextDistribution_eq' lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean
+-- exact identifier ciphertextDistribution_eq in NativeSignPrivacy.lean (word match):
+[exit 1]
+
+### 2026-12-02T07:42:08Z  cwd=<pilot>/upstream
+$ echo '-- every lemma name the guess proofs mention:'; grep -n 'ciphertextDistribution_eq_normal\|jointLaw_eq_independent\|randomizedJointLaw_eq_independent\|independent_guess_probability\|ciphertextDistribution\b' lean/Protocol/Transfer/PathSignature/NativeSignPrivacy.lean
+-- every lemma name the guess proofs mention:
+60:theorem jointLaw_eq_independent (A : Matrix (Fin rows) (Fin cols) ℤ) (d a : ℤ)
+68:      (ciphertextDistribution_eq_normal A d a orthogonal message)
+69:    simpa only [ciphertextDistribution, PMF.map_comp, Function.comp_def] using law
+82:theorem independent_guess_probability {View : Type} (view : PMF View)
+110:  rw [jointLaw_eq_independent A d a orthogonal]
+111:  exact independent_guess_probability _ decoder
+179:      independent_guess_probability view (totalizeCoefficientGuess decoder)
+190:  rw [jointLaw_eq_independent A d a orthogonal]
+201:theorem randomizedJointLaw_eq_independent {Tape : Type} (tape : PMF Tape)
+207:  rw [randomizedJointLaw, jointLaw_eq_independent A d a orthogonal]
+228:  rw [randomizedJointLaw_eq_independent tape A d a orthogonal]
+229:  exact independent_guess_probability _ (fun view : List UInt8 × Tape => decoder view.1 view.2)
+241:  rw [randomizedJointLaw_eq_independent tape A d a orthogonal]
+[exit 0]
+
+### 2026-12-02T07:42:09Z  cwd=<pilot>/upstream
+$ echo '-- simp attribute on the law equality anywhere in lean/:'; grep -rn 'attribute \[.*simp.*\].*ciphertextDistribution_eq\|@\[simp\] *theorem ciphertextDistribution_eq' lean/; echo '-- attribute lines before L383:'; awk 'NR>=380 && NR<=383 {printf "%d\t%s\n", NR, $0}' lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean
+-- simp attribute on the law equality anywhere in lean/:
+-- attribute lines before L383:
+380	
+381	/-- Exact equality of one-use ciphertext-byte laws for every pair of messages.
+382	The key-dependent presentation and storage names are absent from this view. -/
+383	theorem ciphertextDistribution_eq (A : Matrix (Fin rows) (Fin cols) ℤ) (d a : ℤ)
+[exit 0]
+
+### 2026-12-02T07:42:09Z  cwd=<pilot>/upstream
+$ echo '-- every file in lean/ that names ciphertextDistribution_eq exactly:'; grep -rlw 'ciphertextDistribution_eq' lean/ ; echo '-- proof text of ciphertextDistribution_eq:'; awk 'NR>=386 && NR<=388 {printf "%d\t%s\n", NR, $0}' lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean
+-- every file in lean/ that names ciphertextDistribution_eq exactly:
+lean/Protocol/Transfer/PathSignature/NativeSignSampler.lean
+-- proof text of ciphertextDistribution_eq:
+386	    ciphertextDistribution A d a first = ciphertextDistribution A d a second :=
+387	  (ciphertextDistribution_eq_normal A d a orthogonal first).trans
+388	    (ciphertextDistribution_eq_normal A d a orthogonal second).symm
+[exit 0]
+
+### 2026-12-02T07:42:09Z  cwd=<pilot>/upstream
+$ echo '-- does NativeRecovery reach the sign modules?'; grep -nw 'NativeSignSampler\|NativeSignPrivacy\|ciphertextDistribution_eq\|ciphertext_guess_probability' lean/Protocol/Transfer/PathSignature/NativeRecovery.lean; echo '-- Transfer.lean imports of the three modules:'; grep -n 'NativeRecovery$\|NativeSignSampler$\|NativeSignPrivacy$' lean/Protocol/Transfer.lean
+-- does NativeRecovery reach the sign modules?
+-- Transfer.lean imports of the three modules:
+26:public import Protocol.Transfer.PathSignature.NativeRecovery
+27:public import Protocol.Transfer.PathSignature.NativeSignSampler
+30:public import Protocol.Transfer.PathSignature.NativeSignPrivacy
+[exit 0]

@@ -1,0 +1,20 @@
+
+### 2026-12-02T07:27:21Z  cwd=<pilot>
+$ echo "--- Markdown links or path mentions of assets/ in SKILL.md and references/*.md:"; grep -n -E "\]\((\.\./)?assets/|assets/work|records\.py|schemas/" skill/skills/ultimate-explainer/SKILL.md skill/skills/ultimate-explainer/references/*.md || echo "(no matches)"; echo "--- degenerate or section-only locators in converted glossary sources:"; python3 -I -c "
+import yaml,re
+g=yaml.safe_load(open(\"thinking/explorations/homotopical-encryption/work/glossary.yaml\",encoding=\"utf-8\"))[\"glossary\"][\"terms\"]
+locs=[(t[\"id\"],s[\"source_id\"],s[\"locator\"]) for t in g for s in t[\"sources\"]]
+deg=[l for l in locs if re.fullmatch(r\"[§,\s.–-]*\", l[2])]
+sec_only=[l for l in locs if re.fullmatch(r\"§+\s*[\d.]+(\s*(and|,|–)\s*§*[\d.]+)*\", l[2])]
+lines=[l for l in locs if re.search(r\"\bL\d+-L\d+\b|lines \d+\", l[2])]
+print(\"locators\", len(locs), \"degenerate\", len(deg), deg)
+print(\"section-number-only locators\", len(sec_only))
+print(\"locators with line ranges\", len(lines))
+"
+--- Markdown links or path mentions of assets/ in SKILL.md and references/*.md:
+(no matches)
+--- degenerate or section-only locators in converted glossary sources:
+locators 155 degenerate 0 []
+section-number-only locators 46
+locators with line ranges 19
+[exit 0]

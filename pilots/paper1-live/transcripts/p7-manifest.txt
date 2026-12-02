@@ -1,0 +1,49 @@
+
+### 2026-12-02T08:18:00Z  cwd=<tmp>
+$ bash <pilot>/tools/validate-work.sh p7-public <pilot>/thinking/explorations/homotopical-encryption/work 2>&1 | grep -v UV_NATIVE_TLS; bash <pilot>/tools/merge-check.sh > /dev/null && bash <pilot>/tools/validate-work.sh p7-merged <pilot>/thinking/attic/he/check/merged-work manifest.yaml clarifications.md 2>&1 | grep -v UV_NATIVE_TLS
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate citation-checks.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public--citation-checks.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:CitationChecks/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate claims.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public--claims.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:ClaimRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate crosswalk.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public--crosswalk.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:Crosswalk/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate faq.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public--faq.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:Faq/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate findings.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public--findings.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:ReviewFindings/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate glossary.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public--glossary.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:Glossary/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate manifest.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public--manifest.yaml.json
+  exit 1 | outcome: invalid | contract: ultimate_explainer:RunManifest/v1 | structural.ok: False | execution: completed | errors: 1 | repairs: 0 | warnings: 0
+    error: {"code": "undeclared_property", "kind": "schema_violation", "message": "property 'not promoted)' is not allowed", "path": ["inputs", 45], "property": "not promoted)", "validator": "additionalProperties", "validator_value": false, "value": {"fingerprint": "sha256:5019bf495a2bd2cf2742cdaac5c9adb3fa5337903b72e984693a0ecae2bb750f", "id": "p1fs-in-edition-config-p1", "kind": "build", "not promoted)": n
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate sources.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public--sources.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:SourceRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate manifest.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-merged--manifest.yaml.json
+  exit 1 | outcome: invalid | contract: ultimate_explainer:RunManifest/v1 | structural.ok: False | execution: completed | errors: 1 | repairs: 0 | warnings: 0
+    error: {"code": "undeclared_property", "kind": "schema_violation", "message": "property 'not promoted)' is not allowed", "path": ["inputs", 45], "property": "not promoted)", "validator": "additionalProperties", "validator_value": false, "value": {"fingerprint": "sha256:5019bf495a2bd2cf2742cdaac5c9adb3fa5337903b72e984693a0ecae2bb750f", "id": "p1fs-in-edition-config-p1", "kind": "build", "not promoted)": n
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate clarifications.md --require structural) > <pilot>/evidence/transcripts/softschema/p7-merged--clarifications.md.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:ClarificationRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+[exit 0]
+
+### 2026-12-02T08:18:12Z  cwd=<tmp>
+$ echo "After quoting the ref of p1fs-in-edition-config-p1 (an unquoted comma split the flow mapping):"; bash <pilot>/tools/validate-work.sh p7-public2 <pilot>/thinking/explorations/homotopical-encryption/work manifest.yaml 2>&1 | grep -v UV_NATIVE_TLS; bash <pilot>/tools/merge-check.sh > /dev/null && bash <pilot>/tools/validate-work.sh p7-merged2 <pilot>/thinking/attic/he/check/merged-work manifest.yaml clarifications.md 2>&1 | grep -v UV_NATIVE_TLS
+After quoting the ref of p1fs-in-edition-config-p1 (an unquoted comma split the flow mapping):
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate manifest.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-public2--manifest.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:RunManifest/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/explorations/homotopical-encryption/work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate manifest.yaml --require structural) > <pilot>/evidence/transcripts/softschema/p7-merged2--manifest.yaml.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:RunManifest/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <home>/.local/bin/uvx --from softschema==0.11.0 softschema validate clarifications.md --require structural) > <pilot>/evidence/transcripts/softschema/p7-merged2--clarifications.md.json
+  exit 0 | outcome: valid | contract: ultimate_explainer:ClarificationRegister/v1 | structural.ok: True | execution: completed | errors: 0 | repairs: 0 | warnings: 0
+$ (cd <pilot>/thinking/attic/he/check/merged-work && <tools>/uv12/bin/uv run <skill>/assets/scripts/records.py check .)
+✔︎ cross-record checks in .: 0 errors, 0 warnings
+  records.py exit 0
+[exit 0]

@@ -1,0 +1,42 @@
+
+### 2026-12-02T08:06:27Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/editions/build.py <pilot>/thinking/explorations/homotopical-encryption/edition.yaml --out <pilot>/thinking/attic/he/out/staging --pdf --chromium /usr/bin/google-chrome 2>&1 | grep -v UV_NATIVE_TLS
+✔︎ built explainer, review, glossary, faq into <pilot>/thinking/attic/he/out/staging
+[exit 0]
+
+### 2026-12-02T08:06:38Z  cwd=<pilot>/thinking/attic/he/out/staging
+$ find . -type f | grep -v "^./_kpress/" | sort; echo "_kpress files: $(find _kpress -type f | wc -l)"; du -sh .; python3 -I -c "import json; d=json.load(open(\"build.json\")); print({k:v for k,v in d.items() if k!=\"files\"}, len(d[\"files\"]), \"files\")"
+./build.json
+./critical-review.html
+./critical-review.md
+./data/faq.yaml
+./data/glossary.yaml
+./data/index.md
+./edition.css
+./faq.html
+./faq.md
+./figures/cochain-transport.svg
+./figures/data/claim-audit.schema.json
+./figures/data/claim-audit.yaml
+./figures/data/paper1-checks.json
+./figures/data/paper2-examples.json
+./figures/data/replay-paper1-checks.py
+./figures/data/replay-paper2-examples.py
+./figures/disclosure-partitions.svg
+./figures/face-and-circulation.svg
+./figures/hidden-lines.svg
+./figures/hodge-coordinates.svg
+./figures/paper2-exact-and-ciphertext.svg
+./figures/paper2-one-scalar-challenge.svg
+./figures/paper2-transfer-checks.svg
+./figures/recovery-views.svg
+./glossary.html
+./glossary.md
+./homotopical-encryption-paper1-explainer.html
+./homotopical-encryption-paper1-explainer.md
+./homotopical-encryption-paper1-explainer.pdf
+./index.html
+_kpress files: 79
+3.2M	.
+{'slug': 'homotopical-encryption-paper1-explainer', 'edition': '0.1.4+ue-pilot.1', 'source_revision': 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09', 'views': ['explainer', 'review', 'glossary', 'faq'], 'faq_enabled': True, 'kpress': '0.3.13'} 108 files
+[exit 0]

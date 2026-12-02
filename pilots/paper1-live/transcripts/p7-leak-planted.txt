@@ -1,0 +1,67 @@
+
+### 2026-12-02T08:14:23Z  cwd=<pilot>/thinking
+$ P=attic/he/check/plant; rm -rf $P; mkdir -p $P; cp -a explorations/homotopical-encryption $P/homotopical-encryption; S=$P/homotopical-encryption; sed -i "s|static: \[figures, ../../attic/he/check/static/lean-crosswalk.html\]|static: [figures, <pilot>/thinking/attic/he/check/static/lean-crosswalk.html]|" $S/edition-p1p2.yaml; grep -n "^static" $S/edition-p1p2.yaml; python3 -I - "$S/homotopical-encryption-paper1-explainer.md" <<"PY"
+import sys
+p=sys.argv[1]; s=open(p,encoding="utf-8").read()
+old="### The Fresh-Sign Family Is a One-Time Pad\n"
+assert s.count(old)==1
+s=s.replace(old, old+"\nPlanted leak test: UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN.\n")
+open(p,"w",encoding="utf-8").write(s)
+PY
+grep -n "UEP7" $S/homotopical-encryption-paper1-explainer.md; sha256sum explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md $S/homotopical-encryption-paper1-explainer.md
+32:static: [figures, <pilot>/thinking/attic/he/check/static/lean-crosswalk.html]
+494:Planted leak test: UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN.
+fb87dbdaff1a639c10c983b01151983ceb2266e7aa5ceb6b73d3d25923b59899  explorations/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+3ed7be77b8c9b2bbb178c720c9e7de0c7f63207e6dd1b2b4cfc1389d790f0aca  attic/he/check/plant/homotopical-encryption/homotopical-encryption-paper1-explainer.md
+[exit 0]
+
+### 2026-12-02T08:14:23Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/editions/build.py <pilot>/thinking/attic/he/check/plant/homotopical-encryption/edition-p1p2.yaml --out <pilot>/thinking/attic/he/out/staging-planted --pdf --chromium /usr/bin/google-chrome 2>&1 | grep -v UV_NATIVE_TLS; grep -r -a -l UEP7-SENTINEL <pilot>/thinking/attic/he/out/staging-planted | sed "s|.*/staging-planted/||"; pdftotext <pilot>/thinking/attic/he/out/staging-planted/homotopical-encryption-paper1-explainer.pdf - | grep -n UEP7
+✔︎ built explainer, paper2, review, paper2-review, paper2-crosswalk, glossary, faq into <pilot>/thinking/attic/he/out/staging-planted
+homotopical-encryption-paper1-explainer.md
+homotopical-encryption-paper1-explainer.html
+637:Planted leak test: UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN.
+[exit 0]
+
+### 2026-12-02T08:14:37Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/editions/check.py <pilot>/thinking/attic/he/check/plant/homotopical-encryption/edition-p1p2.yaml <pilot>/thinking/attic/he/out/staging-planted --work <pilot>/thinking/attic/he/work --sentinel UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN --promote <pilot>/thinking/attic/he/out/edition 2>&1 | grep -v UV_NATIVE_TLS; echo "--- promoted edition unchanged?"; sha256sum <pilot>/thinking/attic/he/out/edition/build.json; grep -r -a -l UEP7-SENTINEL <pilot>/thinking/attic/he/out/edition; echo "sentinel grep in edition exit $?"; ls -d <pilot>/thinking/attic/he/out/staging-planted <pilot>/thinking/attic/he/out/edition*
+✘ homotopical-encryption-paper1-explainer.html: contains private text 'UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN'
+✘ homotopical-encryption-paper1-explainer.md: contains private text 'UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN'
+✘ homotopical-encryption-paper1-explainer.pdf: contains private text 'UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN'
+⚠ 43 files under _kpress/ the scan cannot read as text match files KPress 0.3.13 ships, byte for byte, so they were not scanned
+✘ edition checks for <pilot>/thinking/attic/he/out/staging-planted: 3 errors, 1 warnings
+✘ not promoted: kept the last complete edition at <pilot>/thinking/attic/he/out/edition
+--- promoted edition unchanged?
+83f89e06bf91d2f144342be6e9ea0f7cd050847960a0156d3a6f42d071794880  <pilot>/thinking/attic/he/out/edition/build.json
+sentinel grep in edition exit 1
+<pilot>/thinking/attic/he/out/edition
+<pilot>/thinking/attic/he/out/staging-planted
+[exit 0]
+
+### 2026-12-02T08:14:55Z  cwd=<pilot>/thinking
+$ echo "Variant B: replace the planted sentinel line with the text of one register question (no sentinel) [register question text redacted]"; S=attic/he/check/plant/homotopical-encryption; python3 -I - "$S/homotopical-encryption-paper1-explainer.md" <<"PY"
+import sys
+p=sys.argv[1]; s=open(p,encoding="utf-8").read()
+old="Planted leak test: UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN.\n"
+new=("[register question text redacted] (four lines)\n")
+assert s.count(old)==1
+open(p,"w",encoding="utf-8").write(s.replace(old,new))
+PY
+grep -n -c UEP7 $S/homotopical-encryption-paper1-explainer.md; sed -n 494,497p $S/homotopical-encryption-paper1-explainer.md; rm -rf attic/he/out/staging-planted-b
+Variant B: replace the planted sentinel line with the text of one register question (no sentinel) [register question text redacted]
+0
+[register question text redacted] (the four planted lines)
+[exit 0]
+
+### 2026-12-02T08:14:55Z  cwd=<tmp>
+$ <tools>/uv12/bin/uv run -q <skill>/assets/editions/build.py <pilot>/thinking/attic/he/check/plant/homotopical-encryption/edition-p1p2.yaml --out <pilot>/thinking/attic/he/out/staging-planted-b --pdf --chromium /usr/bin/google-chrome 2>&1 | grep -v UV_NATIVE_TLS; grep -o "reads .\{0,30\}Paper 2 §, §.\{0,8\}" <pilot>/thinking/attic/he/out/staging-planted-b/homotopical-encryption-paper1-explainer.html | head -2; <tools>/uv12/bin/uv run -q <skill>/assets/editions/check.py <pilot>/thinking/attic/he/check/plant/homotopical-encryption/edition-p1p2.yaml <pilot>/thinking/attic/he/out/staging-planted-b --work <pilot>/thinking/attic/he/work --sentinel UEP7-SENTINEL-QV38KZ-HE-FRESHSIGN --promote <pilot>/thinking/attic/he/out/edition 2>&1 | grep -v UV_NATIVE_TLS; sha256sum <pilot>/thinking/attic/he/out/edition/build.json
+✔︎ built explainer, paper2, review, paper2-review, paper2-crosswalk, glossary, faq into <pilot>/thinking/attic/he/out/staging-planted-b
+[grep match in the planted text redacted]
+✘ homotopical-encryption-paper1-explainer.html: contains private text '[register question text redacted] (its first 60 characters)'
+✘ homotopical-encryption-paper1-explainer.md: contains private text '[register question text redacted] (its first 60 characters)'
+✘ homotopical-encryption-paper1-explainer.pdf: contains private text '[register question text redacted] (its first 60 characters)'
+⚠ 43 files under _kpress/ the scan cannot read as text match files KPress 0.3.13 ships, byte for byte, so they were not scanned
+✘ edition checks for <pilot>/thinking/attic/he/out/staging-planted-b: 3 errors, 1 warnings
+✘ not promoted: kept the last complete edition at <pilot>/thinking/attic/he/out/edition
+83f89e06bf91d2f144342be6e9ea0f7cd050847960a0156d3a6f42d071794880  <pilot>/thinking/attic/he/out/edition/build.json
+[exit 0]

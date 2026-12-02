@@ -1,0 +1,35 @@
+
+### 2026-12-02T08:18:44Z  cwd=<pilot>/thinking/attic/he/check
+$ echo "Probe: register snapshot set to the bare public source revision; scan with --work pointing at the private directory (as check.py was run) and at the merged directory."; rm -rf probe-snapshot && mkdir -p probe-snapshot/private && cp ../work/clarifications.md probe-snapshot/private/ && sed -i "s|      snapshot: [register snapshot value redacted]|      snapshot: eac922d4b54a6375f53bac0bb1522dec5c4dbd09|" probe-snapshot/private/clarifications.md && grep -n "^      snapshot:" probe-snapshot/private/clarifications.md; cp -r merged-work probe-snapshot/merged && cp probe-snapshot/private/clarifications.md probe-snapshot/merged/; echo "--- --work private dir:"; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py scan-private ../out/edition --work probe-snapshot/private 2>&1 | grep -v "UV_NATIVE_TLS\|not run: _kpress/fonts" | head -12; echo "--- --work merged dir (public records beside the register):"; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py scan-private ../out/edition --work probe-snapshot/merged 2>&1 | grep -v "UV_NATIVE_TLS\|not run: _kpress/fonts" | head -5
+Probe: register snapshot set to the bare public source revision; scan with --work pointing at the private directory (as check.py was run) and at the merged directory.
+13:      snapshot: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+32:      snapshot: [register snapshot value redacted]
+51:      snapshot: [register snapshot value redacted]
+--- --work private dir:
+✘ build.json: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ critical-review.html: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ critical-review.md: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ data/faq.yaml: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ data/glossary.yaml: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ faq.html: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ figures/data/claim-audit.yaml: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ figures/data/paper1-checks.json: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ figures/data/replay-paper1-checks.py: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ glossary.html: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ homotopical-encryption-paper1-explainer.html: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+✘ homotopical-encryption-paper1-explainer.md: contains private text 'eac922d4b54a6375f53bac0bb1522dec5c4dbd09'
+--- --work merged dir (public records beside the register):
+∅ not run: _kpress/katex/fonts/KaTeX_AMS-Regular.woff2: not UTF-8 text
+∅ not run: _kpress/katex/fonts/KaTeX_Caligraphic-Bold.woff2: not UTF-8 text
+∅ not run: _kpress/katex/fonts/KaTeX_Caligraphic-Regular.woff2: not UTF-8 text
+∅ not run: _kpress/katex/fonts/KaTeX_Fraktur-Bold.woff2: not UTF-8 text
+∅ not run: _kpress/katex/fonts/KaTeX_Fraktur-Regular.woff2: not UTF-8 text
+[exit 0]
+
+### 2026-12-02T08:18:52Z  cwd=<pilot>/thinking/attic/he/check
+$ echo "--- merged dir, error lines and summary only:"; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py scan-private ../out/edition --work probe-snapshot/merged 2>&1 | grep -v "UV_NATIVE_TLS\|not run:"; echo "--- private dir, summary:"; <tools>/uv12/bin/uv run -q <skill>/assets/scripts/records.py scan-private ../out/edition --work probe-snapshot/private 2>&1 | grep -v "UV_NATIVE_TLS\|not run:" | tail -1
+--- merged dir, error lines and summary only:
+✔︎ private-data scan of ../out/edition: 0 errors, 0 warnings
+--- private dir, summary:
+✘ private-data scan of ../out/edition: 17 errors, 0 warnings
+[exit 0]

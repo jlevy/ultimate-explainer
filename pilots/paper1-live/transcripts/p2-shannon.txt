@@ -1,0 +1,48 @@
+
+### 2026-12-02T07:06:29Z  cwd=<pilot>/thinking/attic/he/sources/shannon
+$ curl -sS -L -f --max-time 60 -o shannon1949-virginia.pdf -w "%{http_code} %{url_effective} %{content_type} %{size_download}\n" https://www.cs.virginia.edu/~evans/greatworks/shannon1949.pdf; echo "curl virginia exit $?"; curl -sS -L -f --max-time 60 -o shannon-secrecy-wisc.pdf -w "%{http_code} %{url_effective} %{content_type} %{size_download}\n" https://pages.cs.wisc.edu/~rist/642-fall-2014/shannon-secrecy.pdf; echo "curl wisc exit $?"; ls -l; for f in *.pdf; do [ -s "$f" ] && { sha256sum "$f"; pdfinfo "$f" | grep -E "Pages|Title|Producer"; }; done
+200 https://www.cs.virginia.edu/~evans/greatworks/shannon1949.pdf application/pdf 562570
+curl virginia exit 0
+200 https://pages.cs.wisc.edu/~rist/642-fall-2014/shannon-secrecy.pdf application/pdf 3554583
+curl wisc exit 0
+total 4024
+-rw-r--r-- 1 root root 3554583 Dec  2 07:06 shannon-secrecy-wisc.pdf
+-rw-r--r-- 1 root root  562570 Dec  2 07:06 shannon1949-virginia.pdf
+a5d14830f62a4dbfe92d32a86077d7a5ee30c70c76588618f9c7b15505ca8f23  shannon-secrecy-wisc.pdf
+Producer:        Mac OS X 10.6.8 Quartz PDFContext
+Pages:           60
+2b9fee6a15fade84f35c378e645f3d1c397ebc9954deb345e7e32de88716390a  shannon1949-virginia.pdf
+Producer:        ESP Ghostscript 7.07
+Pages:           60
+[exit 0]
+
+### 2026-12-02T07:06:35Z  cwd=<pilot>/thinking/attic/he/sources/shannon
+$ for f in shannon1949-virginia shannon-secrecy-wisc; do pdftotext -layout $f.pdf $f.txt; echo "$f: chars $(wc -c < $f.txt)"; python3 -I -c "
+import sys
+t=open(\"$f.txt\",encoding=\"utf-8\",errors=\"replace\").read().split(\"\\f\")
+for needle in [\"Communication Theory of Secrecy Systems\",\"PERFECT SECRECY\",\"Perfect Secrecy\",\"perfect secrecy\",\"Vernam\",\"10. PERFECT\"]:
+    print(\"  \",repr(needle),\"pages\",[i+1 for i,p in enumerate(t) if needle in p][:12])
+print(\"  first line:\", [l.strip() for l in t[0].splitlines() if l.strip()][:3])
+"; done
+shannon1949-virginia: chars 147061
+   'Communication Theory of Secrecy Systems' pages [1, 60]
+   'PERFECT SECRECY' pages []
+   'Perfect Secrecy' pages [4]
+   'perfect secrecy' pages [4, 24, 25, 26, 27, 44]
+   'Vernam' pages [12, 27, 46, 59]
+   '10. PERFECT' pages []
+  first line: ['Communication Theory of Secrecy Systems?', 'By C. E. S HANNON', '1    I NTRODUCTION AND S UMMARY']
+Syntax Error: Missing language pack for 'Adobe-GB1' mapping
+Syntax Error: Unknown font tag 'F19.1'
+Syntax Error (3120635): No font in show/space
+Syntax Error: Unknown font tag 'F19.1'
+Syntax Error (3120816): No font in show/space
+shannon-secrecy-wisc: chars 134302
+   'Communication Theory of Secrecy Systems' pages [1, 60]
+   'PERFECT SECRECY' pages []
+   'Perfect Secrecy' pages [4]
+   'perfect secrecy' pages [4, 24, 25, 26, 27, 44]
+   'Vernam' pages [12, 27, 46, 59]
+   '10. PERFECT' pages []
+  first line: ['Communication Theory of Secrecy Systems', 'By C. E. S HANNON', '1    I NTRODUCTION AND S UMMARY']
+[exit 0]
