@@ -119,6 +119,10 @@ def load_config(path: Path) -> dict[str, Any]:
     return cfg
 
 
+def view_stem(cfg: dict[str, Any], view: dict[str, Any]) -> str:
+    return Path(view.get("source") or f"{cfg['slug']}-{view['id']}.md").stem
+
+
 # ---- Generated views ----
 
 
@@ -212,9 +216,7 @@ def load_views(cfg: dict[str, Any]) -> list[View]:
     faq_enabled = cfg.get("faq_enabled", True)
     records_dir = root / cfg["records"] if cfg.get("records") else None
     sources = source_links(records_dir / "sources.yaml" if records_dir else None)
-    stems = {
-        v["id"]: Path(v.get("source") or f"{cfg['slug']}-{v['id']}.md").stem for v in cfg["views"]
-    }
+    stems = {v["id"]: view_stem(cfg, v) for v in cfg["views"]}
     views: list[View] = []
     for v in cfg["views"]:
         kind = v.get("kind", "prose")
@@ -301,7 +303,7 @@ def toc_from_headings(tree: DocumentTree) -> DocumentTree:
 def render_views(cfg: dict[str, Any], views: list[View], out: Path) -> None:
     out.mkdir(parents=True, exist_ok=False)
     stems = {v.stem for v in views}
-    all_stems = {Path(v.get("source") or f"{cfg['slug']}-{v['id']}.md").stem for v in cfg["views"]}
+    all_stems = {view_stem(cfg, v) for v in cfg["views"]}
     pdf_view = next((v for v in views if v.pdf), None)
     data_index = "data/index.md" if cfg.get("data") else None
     rev = str(cfg["source_revision"])
@@ -388,8 +390,24 @@ def render_views(cfg: dict[str, Any], views: list[View], out: Path) -> None:
     )
 
 
-# Names the builder writes itself; static files and data may not replace them.
+# Names the builder writes itself at the edition root and in data/; static files and
+# data may not replace them. Each view also reserves its page, Markdown, and PDF.
 GENERATED = {"_kpress", "data", "index.html", "edition.css", "build.json"}
+GENERATED_DATA = {"index.md"}
+
+
+def generated_names(cfg: dict[str, Any]) -> set[str]:
+    """Casefolded names the builder writes at the edition root.
+
+    Every configured view reserves its names, enabled or not, so a static file can
+    never stand in for a view. Case is ignored because macOS and Windows file systems
+    ignore it.
+    """
+    names = set(GENERATED)
+    for v in cfg["views"]:
+        stem = view_stem(cfg, v)
+        names |= {f"{stem}.html", f"{stem}.md", f"{stem}.pdf"}
+    return {n.casefold() for n in names}
 
 
 def output_name(value: str, what: str) -> str:
@@ -407,11 +425,16 @@ def copy_static(cfg: dict[str, Any], out: Path) -> None:
     are confined to the edition root and may not replace generated files.
     """
     root: Path = cfg["_root"]
+    reserved = generated_names(cfg)
+    taken: set[str] = set()
     for rel in cfg.get("static") or []:
         src = root / rel
         name = output_name(str(rel), "static path")
-        if name in GENERATED:
+        if name.casefold() in reserved:
             raise BuildError(f"static {rel!r} would replace the generated {name}")
+        if name.casefold() in taken:
+            raise BuildError(f"static {rel!r} repeats the name {name}")
+        taken.add(name.casefold())
         dest = out / name
         if src.is_dir():
             shutil.copytree(src, dest)
@@ -428,6 +451,7 @@ def copy_data(cfg: dict[str, Any], out: Path) -> None:
     data = out / "data"
     data.mkdir()
     lines = [f"# Data for {cfg['title']}", "", "| File | Contents |", "| --- | --- |"]
+    taken: set[str] = set()
     for item in items:
         if not item.get("approved"):
             raise BuildError(f"data file {item['path']} is not approved for publication")
@@ -435,6 +459,11 @@ def copy_data(cfg: dict[str, Any], out: Path) -> None:
         if publish_as is not None and ("/" in publish_as or publish_as in {"", ".", ".."}):
             raise BuildError(f"publish_as {publish_as!r} must be a plain file name")
         name = publish_as or Path(item["path"]).name
+        if name.casefold() in GENERATED_DATA:
+            raise BuildError(f"data file {item['path']} would replace the generated data/{name}")
+        if name.casefold() in taken:
+            raise BuildError(f"data file {item['path']} repeats the name data/{name}")
+        taken.add(name.casefold())
         if name == "clarifications.md":
             raise BuildError("the clarifications register is private and cannot be published")
         shutil.copyfile(root / item["path"], data / name)

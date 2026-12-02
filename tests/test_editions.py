@@ -333,6 +333,61 @@ def test_static_cannot_overwrite_generated_files(
         build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
 
 
+@pytest.mark.parametrize(
+    "name",
+    ["glossary.md", "glossary.html", "demo-sort-ordering.html", "faq.md", "Glossary.MD"],
+)
+def test_static_cannot_replace_a_generated_view(
+    tmp_path: Path, cfg_path: Callable[..., Path], name: str
+) -> None:
+    fake = tmp_path / "static" / name
+    fake.parent.mkdir()
+    fake.write_text("# Not the generated view\n", encoding="utf-8")
+    cfg = cfg_path(static=[str(fake)])
+    with pytest.raises(build.BuildError, match="generated"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def test_static_cannot_replace_a_view_pdf(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+    fake = tmp_path / "static" / "demo-sort-ordering.pdf"
+    fake.parent.mkdir()
+    fake.write_bytes(b"%PDF-1.7 not the printed view")
+    cfg = cfg_path(static=[str(fake)])
+    with pytest.raises(build.BuildError, match="generated"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def test_data_cannot_replace_the_data_index(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+    cfg = cfg_path(
+        data=[
+            {
+                "path": "../../../skills/ultimate-explainer/assets/work/glossary.yaml",
+                "approved": True,
+                "publish_as": "index.md",
+            }
+        ]
+    )
+    with pytest.raises(build.BuildError, match="generated"):
+        build.build(cfg, tmp_path / "out", pdf=False, chromium=None)
+
+
+def test_two_outputs_cannot_share_a_name(tmp_path: Path, cfg_path: Callable[..., Path]) -> None:
+    other = tmp_path / "other" / "figures"
+    other.mkdir(parents=True)
+    with pytest.raises(build.BuildError, match="repeats the name figures"):
+        build.build(
+            cfg_path(static=["figures", str(other)]), tmp_path / "a", pdf=False, chromium=None
+        )
+    glossary = "../../../skills/ultimate-explainer/assets/work/glossary.yaml"
+    faq = "../../../skills/ultimate-explainer/assets/work/faq.yaml"
+    data = [
+        {"path": glossary, "approved": True},
+        {"path": faq, "approved": True, "publish_as": "glossary.yaml"},
+    ]
+    with pytest.raises(build.BuildError, match="repeats the name data/glossary.yaml"):
+        build.build(cfg_path(data=data), tmp_path / "b", pdf=False, chromium=None)
+
+
 def test_tests_leave_the_fixture_directory_clean() -> None:
     assert sorted(p.name for p in DEMO.iterdir()) == [
         "demo-sort-ordering-review.md",
