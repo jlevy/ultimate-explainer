@@ -5,12 +5,12 @@ title: Review recipes do not support a single-section pass, and the glossary hea
 kind: task
 status: open
 priority: 2
-version: 1
+version: 2
 labels: []
 dependencies: []
 parent_id: is-01m8tqgpnap06rm12m18en2vr2
 created_at: 2026-12-02T07:42:02.298Z
-updated_at: 2026-12-02T07:42:02.298Z
+updated_at: 2026-12-02T07:45:56.214Z
 ---
 Found by the independent newcomer reviewer (pilot P6) following references/improve-by-adversarial-review.md and edit-and-evaluate.md on real material. Report: /home/user/ue-pilot/evidence/reviews/newcomer-p1fs.md.
 - S1: the newcomer pass assumes a whole document. There is no rule for reviewing one section: what earlier material counts as given, and whether having to read back is itself a finding. (The reviewer had to read back four passages, and that turned out to be the main finding.)
@@ -20,3 +20,7 @@ Found by the independent newcomer reviewer (pilot P6) following references/impro
 - S6: the heading-hidden glossary check appears in neither recipe file. It is also ineffective as specified, because every definition bolds its own term, so hiding the heading hides nothing. Stronger version: replace the term with 'X' in the definition and ask the reader to name it.
 - S7: edit-and-evaluate.md is mostly pointers to external Practical Prose documents; only its step 3 is usable offline.
 All six are recipe prose, which is byte-pinned to plan 72f1747, so the fix is a reviewed plan update in jlevy/thinking. Batch with ue-w7a8 (other guidance gaps) and ue-jbaj (assets links) into ONE plan revision.
+
+## Notes
+
+More recipe friction from the correctness reviewer: (a) 'assess before reading the writer's verdict' collides with auditing claims.yaml, which itself carries the writer's verdicts (evidence_status, rung), so the recipe needs to say which claim fields a reviewer may see; (b) the 'reconcile with the author' step is out of scope for a read-only reviewer; (c) the skill's report filename convention (review-adversarial-<slug>.md) is not stated where a reviewer will see it. Note what WORKED: the recipe's finite-coverage warning directly caught that the replay asserts totals only and never evaluates the printed predictor.
