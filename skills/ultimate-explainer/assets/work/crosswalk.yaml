@@ -1,0 +1,28 @@
+# Claim-to-evidence correspondences with pinned ends.
+softschema:
+  contract: ultimate_explainer:Crosswalk/v1
+  schema: schemas/crosswalk.schema.yaml
+  envelope: crosswalk
+  status: enforced
+crosswalk:
+  links:
+    - id: xw-observed-order
+      claim_id: claim-observed-order
+      from:
+        kind: prose-claim
+        locator: explainer.md#what-the-example-shows
+        level: informal
+      to:
+        kind: code
+        locator: src/sort.py#L31
+        revision: 0123456789abcdef0123456789abcdef01234567
+        source_id: src-sort-entry
+        level: implementation
+      relation: implements
+      direction: both
+      basis: The function delegates to a stable library sort.
+      explicitness: inferred
+      coverage: partial
+      scope_difference: The code is stable for every input; the guide promises nothing.
+      status: source-inspected
+      check_ids: [chk-observed-order]

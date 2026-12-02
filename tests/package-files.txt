@@ -2,6 +2,26 @@
 # tests/check_bundle.py rejects missing and unexpected files.
 LICENSE
 SKILL.md
+assets/README.md
+assets/scripts/records.py
+assets/work/citation-checks.yaml
+assets/work/claims.yaml
+assets/work/clarifications.md
+assets/work/crosswalk.yaml
+assets/work/faq.yaml
+assets/work/findings.yaml
+assets/work/glossary.yaml
+assets/work/manifest.yaml
+assets/work/schemas/citation-checks.schema.yaml
+assets/work/schemas/claims.schema.yaml
+assets/work/schemas/clarifications.schema.yaml
+assets/work/schemas/crosswalk.schema.yaml
+assets/work/schemas/faq.schema.yaml
+assets/work/schemas/findings.schema.yaml
+assets/work/schemas/glossary.schema.yaml
+assets/work/schemas/manifest.schema.yaml
+assets/work/schemas/sources.schema.yaml
+assets/work/sources.yaml
 references/build-a-crosswalk.md
 references/build-a-glossary.md
 references/build-an-faq.md

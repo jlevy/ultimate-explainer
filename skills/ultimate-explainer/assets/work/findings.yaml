@@ -1,0 +1,22 @@
+# Located review findings with repair, disposition, and retest.
+softschema:
+  contract: ultimate_explainer:ReviewFindings/v1
+  schema: schemas/findings.schema.yaml
+  envelope: findings
+  status: enforced
+findings:
+  snapshot: draft-2
+  items:
+    - id: f-overbroad-order
+      pass: correctness
+      affected: [claim-api-order]
+      revision: draft-1
+      locator: '#what-callers-can-rely-on'
+      issue: The draft promised stable ordering as part of the API.
+      consequence: Callers could depend on behavior the maintainer has not committed to.
+      severity: major
+      evidence: The API guide's Ordering section is silent on ties.
+      proposed_repair: Scope the claim to observed behavior and mark the API question open.
+      disposition: fixed
+      retest: { result: pass, revision: draft-2 }
+      method: fresh-context-model
