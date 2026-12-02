@@ -66,6 +66,12 @@ resolutions, unapproved reader notes, body lines of 24 or more characters, and a
 uv run scripts/records.py scan-private out/staging --work work/ --sentinel PRIVATE-SENTINEL
 ```
 
+The scan fails closed.
+A missing output or working directory is an error.
+Without `--work`, or when the working directory has no `clarifications.md`, it looks for
+the sentinels only. A register that yields nothing to look for is reported as not run,
+which blocks promotion.
+
 Replace the last complete edition only after every recorded check passed and the scan is
 clean. On failure the prior edition stays in place:
 

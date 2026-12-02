@@ -436,3 +436,64 @@ def test_unapproved_reader_note_is_private(work: Path, tmp_path: Path) -> None:
     assert any(
         "faq.md: contains private text" in e for e in records.scan_private(out, work, []).errors
     )
+
+
+# ---- Private-data scan contract: what to scan for, and when it cannot pass ----
+
+
+def test_scan_without_work_looks_for_sentinels_only(tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"Q-007 and {SENTINEL}\n", encoding="utf-8")
+    res = records.scan_private(out, None, [SENTINEL])
+    assert [e for e in res.errors if "contains private text" in e] == [
+        f"faq.md: contains private text {SENTINEL!r}"
+    ]
+    assert res.not_run == []
+
+
+def test_scan_with_a_missing_work_directory_is_an_error(tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    res = records.scan_private(out, tmp_path / "wokr", [SENTINEL])
+    assert any("wokr: working directory is missing" in e for e in res.errors), res.errors
+
+
+def test_scan_of_missing_output_is_an_error(work: Path, tmp_path: Path) -> None:
+    res = records.scan_private(tmp_path / "no-such-output", work, [SENTINEL])
+    assert any("no-such-output: output to scan is missing" in e for e in res.errors), res.errors
+    cli = [sys.executable, str(SCRIPT), "scan-private", str(tmp_path / "no-such-output")]
+    out = subprocess.run([*cli, "--work", str(work)], capture_output=True, text=True, check=False)
+    assert out.returncode == 1, out.stdout + out.stderr
+
+
+def test_work_without_a_register_has_nothing_private(work: Path, tmp_path: Path) -> None:
+    (work / "clarifications.md").unlink()
+    out = make_edition(tmp_path, "out", "public")
+    res = records.scan_private(out, work, [])
+    assert res.errors == [] and res.not_run == []
+
+
+def test_register_with_nothing_to_scan_for_is_not_run(work: Path, tmp_path: Path) -> None:
+    path = work / "clarifications.md"
+    front = path.read_text(encoding="utf-8").split("\n  items:\n", 1)[0]
+    path.write_text(front + "\n  items: []\n---\n# Notes\n", encoding="utf-8")
+    out = make_edition(tmp_path, "out", "public")
+    res = records.scan_private(out, work, [])
+    assert any("yields no private text" in n for n in res.not_run), res.not_run
+
+
+def test_scan_always_looks_for_sentinels(work: Path, tmp_path: Path) -> None:
+    out = make_edition(tmp_path, "out", "public")
+    (out / "index.html").write_text(f"<p>{SENTINEL}</p>", encoding="utf-8")
+    (work / "clarifications.md").unlink()
+    for w in (None, work):
+        res = records.scan_private(out, w, [SENTINEL])
+        assert any("index.html: contains private text" in e for e in res.errors), w
+
+
+def test_promote_scans_even_without_work(work: Path, tmp_path: Path) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    shutil.copy(work / "clarifications.md", staging / "clarifications.md")
+    res = records.promote(staging, edition, manifest(work), None)
+    assert any("the private register is in the output" in e for e in res.errors), res.errors
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"

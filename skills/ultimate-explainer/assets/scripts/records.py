@@ -35,6 +35,7 @@ from typing import Any
 
 from markdown_it import MarkdownIt
 from ruamel.yaml import YAML
+from ruamel.yaml.error import YAMLError
 
 # File name -> (collection key inside the payload, kind label).
 RECORD_FILES = {
@@ -48,6 +49,7 @@ RECORD_FILES = {
     "faq.yaml": ("entries", "faq-entry"),
 }
 MANIFEST = "manifest.yaml"
+REGISTER = "clarifications.md"
 # Shortest clarification-register body line treated as private text (see private_strings).
 MIN_BODY_LINE = 24
 
@@ -503,8 +505,19 @@ def cmd_invalidate(args: argparse.Namespace) -> int:
     return 2 if unknown and not args.previous else 0
 
 
-def promote(staging: Path, edition: Path, manifest: dict[str, Any], work: Path | None) -> Result:
-    """Replace the edition with staging only when every recorded check passed."""
+def promote(
+    staging: Path,
+    edition: Path,
+    manifest: dict[str, Any],
+    work: Path | None,
+    sentinels: list[str] | None = None,
+) -> Result:
+    """
+    Replace the edition with staging only when every recorded check passed.
+
+    The private-data scan always runs: with `work`, for the clarification register's
+    private text, and always for `sentinels`.
+    """
     res = Result()
     if not staging.is_dir():
         res.error(f"{staging}: staging directory is missing")
@@ -520,10 +533,9 @@ def promote(staging: Path, edition: Path, manifest: dict[str, Any], work: Path |
                 res.error(f"artifact {a['id']}: public path must be relative to the edition root")
             elif not (staging / rel).exists():
                 res.error(f"artifact {a['id']}: {rel} is missing from staging")
-    if work is not None:
-        leak = scan_private(staging, work, [])
-        res.errors.extend(leak.errors)
-        res.not_run.extend(leak.not_run)
+    leak = scan_private(staging, work, list(sentinels or []))
+    res.errors.extend(leak.errors)
+    res.not_run.extend(leak.not_run)
     if res.errors:
         res.error(f"kept the last complete edition at {edition}")
         return res
@@ -538,35 +550,68 @@ def promote(staging: Path, edition: Path, manifest: dict[str, Any], work: Path |
 
 
 def cmd_promote(args: argparse.Namespace) -> int:
-    res = promote(args.staging, args.edition, load_payload(args.manifest), args.work)
+    res = promote(
+        args.staging, args.edition, load_payload(args.manifest), args.work, args.sentinel or []
+    )
     return res.report("promote")
 
 
 # ---- Private-data scan ----
 
 
-def private_strings(work: Path, sentinels: list[str]) -> list[str]:
-    found = [s for s in sentinels if s]
-    path = work / "clarifications.md"
-    if path.is_file():
-        for q in load_payload(path).get("items") or []:
-            found += [
-                str(q.get(k)) for k in ("id", "question", "consequence", "request_ref") if q.get(k)
-            ]
-            res = q.get("resolution") or {}
-            if res.get("summary"):
-                found.append(str(res["summary"]))
-            if q.get("reader_note") and not q.get("reader_note_approved"):
-                found.append(str(q["reader_note"]))
-        # The register's Markdown body is private too. Each body line of at least
-        # MIN_BODY_LINE characters is a needle; shorter lines, such as headings or
-        # "Notes", would match ordinary public text and are skipped. Put anything
-        # shorter but sensitive in a record field or pass it as --sentinel.
-        text = path.read_text(encoding="utf-8")
-        body = text.split("\n---\n", 1)[1] if "\n---\n" in text[4:] else ""
-        found += [ln.strip() for ln in body.splitlines() if len(ln.strip()) >= MIN_BODY_LINE]
+def register_strings(path: Path) -> list[str]:
+    """The private text in a clarification register: its fields and body lines."""
+    found: list[str] = []
+    for q in load_payload(path).get("items") or []:
+        found += [
+            str(q.get(k)) for k in ("id", "question", "consequence", "request_ref") if q.get(k)
+        ]
+        res = q.get("resolution") or {}
+        if res.get("summary"):
+            found.append(str(res["summary"]))
+        if q.get("reader_note") and not q.get("reader_note_approved"):
+            found.append(str(q["reader_note"]))
+    # The register's Markdown body is private too. Each body line of at least
+    # MIN_BODY_LINE characters is a needle; shorter lines, such as headings or
+    # "Notes", would match ordinary public text and are skipped. Put anything
+    # shorter but sensitive in a record field or pass it as --sentinel.
+    text = path.read_text(encoding="utf-8")
+    body = text.split("\n---\n", 1)[1] if "\n---\n" in text[4:] else ""
+    found += [ln.strip() for ln in body.splitlines() if len(ln.strip()) >= MIN_BODY_LINE]
     # Normalize whitespace so wrapped HTML or Markdown still matches.
     return sorted({re.sub(r"\s+", " ", s).strip() for s in found if s.strip()})
+
+
+def private_strings(res: Result, work: Path | None, sentinels: list[str]) -> list[str]:
+    """
+    Everything the scan looks for, failing closed when the register cannot be used.
+
+    Sentinels always count. Without `work` the scan has nothing else to look for. A
+    `work` directory that does not exist is an error, since a mistyped path must not
+    pass. A working directory without a register has no private clarification text,
+    as in a run that kept no clarifications. A register that yields nothing to look
+    for, or cannot be read, means the scan cannot show the output is clean.
+    """
+    found = [s for s in sentinels if s]
+    if work is None:
+        res.warnings.append("no working directory given; scanned for sentinels only")
+    elif not work.is_dir():
+        res.error(f"{work}: working directory is missing")
+    elif not (work / REGISTER).is_file():
+        res.warnings.append(f"{work}: no {REGISTER}; scanned for sentinels only")
+    else:
+        path = work / REGISTER
+        try:
+            register = register_strings(path)
+        except (InputError, OSError, UnicodeDecodeError, YAMLError) as e:
+            res.error(f"{path}: cannot read the register: {e}")
+            return found
+        if not register:
+            res.not_run.append(f"{path}: the register yields no private text to scan for")
+        found += register
+    if not found:
+        res.warnings.append("no private strings or sentinels to scan for")
+    return found
 
 
 def pdf_text(path: Path) -> str | None:
@@ -576,14 +621,16 @@ def pdf_text(path: Path) -> str | None:
     return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
 
 
-def scan_private(output: Path, work: Path, sentinels: list[str]) -> Result:
+def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Result:
+    """Scan built output for private working text; see private_strings for what counts."""
     res = Result()
-    needles = private_strings(work, sentinels)
-    if not needles:
-        res.warnings.append("no private strings or sentinels to scan for")
+    if not output.is_dir():
+        res.error(f"{output}: output to scan is missing")
+        return res
+    needles = private_strings(res, work, sentinels)
     for path in sorted(p for p in output.rglob("*") if p.is_file()):
         rel = path.relative_to(output)
-        if path.name == "clarifications.md":
+        if path.name == REGISTER:
             res.error(f"{rel}: the private register is in the output")
         if path.suffix.lower() == ".pdf":
             text = pdf_text(path)
@@ -621,7 +668,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("scan-private", help="scan built output for private working text")
     p.add_argument("output", type=Path)
-    p.add_argument("--work", type=Path, required=True)
+    p.add_argument("--work", type=Path, help="working directory holding clarifications.md")
     p.add_argument("--sentinel", action="append", help="extra private string; repeatable")
     p.set_defaults(func=cmd_scan)
 
@@ -635,7 +682,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("staging", type=Path)
     p.add_argument("edition", type=Path)
     p.add_argument("--manifest", type=Path, required=True)
-    p.add_argument("--work", type=Path, help="also scan staging for private text")
+    p.add_argument("--work", type=Path, help="working directory holding clarifications.md")
+    p.add_argument("--sentinel", action="append", help="extra private string; repeatable")
     p.set_defaults(func=cmd_promote)
 
     args = parser.parse_args(argv)
