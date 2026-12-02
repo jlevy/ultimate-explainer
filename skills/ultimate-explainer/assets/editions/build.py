@@ -12,9 +12,9 @@ same inputs.
 
 The config names the views, which records generate the glossary and FAQ views, which
 data files are approved for download, and whether the FAQ is enabled. See
-`edition.example.yaml`. Build into a fresh staging directory, run `check.py`, and
-promote with `../scripts/records.py promote` so a failed build never replaces the last
-complete edition.
+`edition.example.yaml`. Build into a fresh staging directory, then promote with
+`check.py ... --promote`, which runs every check and replaces the last complete edition
+only when they all pass.
 """
 
 from __future__ import annotations

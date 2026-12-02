@@ -140,6 +140,12 @@ The replaced edition is kept as `<edition>.previous`:
 uv run scripts/records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/ --records work/
 ```
 
+Promote a KPress edition with `editions/check.py --promote` instead (see below), which
+also takes `--manifest`. Only `check.py` can verify KPress’s binary fonts against the
+installed package, so the standalone command above refuses any edition that ships them
+whenever a register or sentinel is in scope.
+Use it for editions without renderer binaries.
+
 ## Build and Check Local Editions
 
 [`editions/build.py`](editions/build.py) renders each view with KPress 0.3.13 into a
