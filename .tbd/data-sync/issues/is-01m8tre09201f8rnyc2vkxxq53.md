@@ -5,7 +5,7 @@ title: Minor checker gaps and undisposed suggestions from rounds A-C
 kind: task
 status: in_progress
 priority: 3
-version: 3
+version: 4
 delegate: claude-code@vm
 labels: []
 dependencies: []
@@ -13,7 +13,7 @@ parent_id: is-01m8t82s6ae31303jnrxfazfb7
 hold: null
 hold_until: null
 created_at: 2026-12-02T06:52:49.825Z
-updated_at: 2026-12-02T07:14:28.704Z
+updated_at: 2026-12-02T07:56:43.882Z
 started_at: 2026-12-02T06:59:48.474Z
 ---
 Disposition audit. Grouped low-severity items, all reproduced:
@@ -30,4 +30,4 @@ Undisposed review suggestions - the review-state contract requires a disposition
 
 ## Notes
 
-Layer-1 items DONE and merged in #1: E7 (link forms, 6437fa1), E10 (block-scalar frontmatter, baf2157), A3 (disposed as fixed by 6437fa1). Remaining: E8, E9, E12, C3, C4 (layer 3 writer, in progress); E11, B3, B4, run_ties hygiene (layer 2 writer, in progress).
+ALL ITEMS FIXED. Layer 1, merged in #1 (4d59c12): E7 (6437fa1), E10 (baf2157), A3. Layer 2, PR #2 at 8ad7dbf: E11 (b99d64a), B3 (9d12274), B4 (847f2d3), run_ties hygiene (02c5dc5). Layer 3, PR #4 at e6f4765: E8 (853a5ff), E9 (bfed023), E12 (39696b8: anchor check added rather than docstring corrected), C3 (8ac87f4), C4 (072ae87). Disposition replies with tbd:dispositions markers posted for reviews A (#1), B (#2) and C (#4), each listing every finding. Close when #2 and #4 merge.
