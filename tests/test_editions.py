@@ -8,6 +8,7 @@ Playwright Chromium and skip when neither is available.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
@@ -837,6 +838,20 @@ def test_register_leak_blocks_promotion(
     assert code == 1, printed
     assert prior_kept(edition)
     assert "small-demo.md: contains private text" in printed, printed
+
+
+def test_check_exits_3_when_output_is_not_run(
+    tmp_path: Path, cfg_path: Callable[..., Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without --promote, output the scan could not read printed a passing summary and
+    exited 0 (S6)."""
+    cfg, out, _ = small_edition(tmp_path, cfg_path, "Records with equal keys keep their order.")
+    (out / "data.json.gz").write_bytes(gzip.compress(PRIVATE_QUESTION.encode()))
+    rerecord(out)
+    code = check.main([str(cfg), str(out)])
+    printed = capsys.readouterr().out
+    assert code == 3, printed
+    assert "∅ not run: data.json.gz: not UTF-8 text" in printed
 
 
 # ---- KPress's renderer assets and the private-data scan ----
