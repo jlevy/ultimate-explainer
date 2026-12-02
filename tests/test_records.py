@@ -468,11 +468,18 @@ def test_scan_of_missing_output_is_an_error(work: Path, tmp_path: Path) -> None:
     assert out.returncode == 1, out.stdout + out.stderr
 
 
-def test_work_without_a_register_has_nothing_private(work: Path, tmp_path: Path) -> None:
+def test_work_without_a_register_is_never_a_clean_promotion_scan(
+    work: Path, tmp_path: Path
+) -> None:
+    """A working directory without a register is a wrong path or a missing flag, not
+    proof that nothing is private (S1). This reverses the earlier contract point that a
+    work directory without a register has nothing private."""
     (work / "clarifications.md").unlink()
     out = make_edition(tmp_path, "out", "public")
     res = records.scan_private(out, work, [])
-    assert res.errors == [] and res.not_run == []
+    assert any("no clarifications.md here" in w for w in res.warnings), res.warnings
+    strict = records.scan_private(out, work, [], promoting=True)
+    assert any("no clarifications.md here" in e for e in strict.errors), strict.errors
 
 
 def test_register_with_nothing_to_scan_for_is_not_run(work: Path, tmp_path: Path) -> None:
@@ -493,13 +500,105 @@ def test_scan_always_looks_for_sentinels(work: Path, tmp_path: Path) -> None:
         assert any("index.html: contains private text" in e for e in res.errors), w
 
 
-def test_promote_scans_even_without_work(work: Path, tmp_path: Path) -> None:
+def test_promote_without_a_register_is_refused_and_still_scans(work: Path, tmp_path: Path) -> None:
     edition = make_edition(tmp_path, "edition", "v1")
     staging = make_edition(tmp_path, "staging", "v2")
     shutil.copy(work / "clarifications.md", staging / "clarifications.md")
     res = records.promote(staging, edition, manifest(work), None)
+    assert any("no register located" in e for e in res.errors), res.errors
     assert any("the private register is in the output" in e for e in res.errors), res.errors
     assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
+# ---- Promotion scans against the run's own register, or an explicit declaration ----
+
+
+def promote_cli(
+    staging: Path, edition: Path, manifest_path: Path, *args: str, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    cli = [sys.executable, str(SCRIPT), "promote", str(staging), str(edition)]
+    cli += ["--manifest", str(manifest_path), *args]
+    return subprocess.run(cli, capture_output=True, text=True, check=False, cwd=cwd)
+
+
+def leaky_staging(root: Path) -> Path:
+    staging = make_edition(root, "staging", "v2")
+    (staging / "faq.md").write_text(f"We still ask: {QUESTION}\n", encoding="utf-8")
+    return staging
+
+
+def test_standalone_promote_needs_work_or_no_register(work: Path, tmp_path: Path) -> None:
+    """Without --work, promotion found no register and published private text, even with
+    the register in ./work (S1, case a)."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    done = promote_cli(leaky_staging(tmp_path), edition, work / "manifest.yaml", cwd=tmp_path)
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert "--work" in done.stderr and "--no-register" in done.stderr, done.stderr
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
+def test_promote_refuses_a_work_directory_without_a_register(work: Path, tmp_path: Path) -> None:
+    """--work naming an existing folder without the register passed as "nothing private"
+    (S1, case N)."""
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = leaky_staging(tmp_path)
+    done = promote_cli(staging, edition, work / "manifest.yaml", "--work", str(elsewhere))
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "no clarifications.md here" in done.stdout, done.stdout
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+    res = records.promote(staging, edition, manifest(work), elsewhere)
+    assert any("no clarifications.md here" in e for e in res.errors), res.errors
+
+
+def test_in_process_promote_needs_a_register_or_a_declaration(work: Path, tmp_path: Path) -> None:
+    """No default, omitted keyword, or None lets promote() pass an empty scan (S1)."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    res = records.promote(staging, edition, manifest(work), None)
+    assert any("no register located" in e for e in res.errors), res.errors
+    res = records.promote(staging, edition, manifest(work), [])
+    assert any("no register located" in e for e in res.errors), res.errors
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+    res = records.promote(staging, edition, manifest(work), None, no_register=True)
+    assert res.errors == [], res.errors
+    assert any("--no-register" in w for w in res.warnings), res.warnings
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v2 index.html\n"
+
+
+def test_promote_with_no_register_declared(work: Path, tmp_path: Path) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    done = promote_cli(staging, edition, work / "manifest.yaml", "--no-register")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "⚠ no register: declared with --no-register" in done.stdout, done.stdout
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v2 index.html\n"
+
+
+@pytest.mark.parametrize("where", ["--work", "--records"])
+def test_no_register_contradicts_a_register(work: Path, tmp_path: Path, where: str) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    done = promote_cli(staging, edition, work / "manifest.yaml", where, str(work), "--no-register")
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "--no-register declares" in done.stdout, done.stdout
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
+def test_register_in_the_public_records_directory_is_scanned_too(
+    work: Path, tmp_path: Path
+) -> None:
+    """With --work and --records naming different registers, both are scanned (S1)."""
+    other = tmp_path / "other"
+    other.mkdir()
+    shutil.copy(work / "clarifications.md", other / "clarifications.md")
+    edit_register(work, ("Is preserving input order", "Is keeping input order"))
+    out = make_edition(tmp_path, "out", "public")
+    (out / "faq.md").write_text(f"{QUESTION}\n", encoding="utf-8")
+    assert leaks(out, work) == []
+    found = records.scan_private(out, work, [], public=[other]).errors
+    assert any("faq.md: contains private text" in e for e in found), found
 
 
 # ---- Private-data scan: every private field and line, in any rendering ----

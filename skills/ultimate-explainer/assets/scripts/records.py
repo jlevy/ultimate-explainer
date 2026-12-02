@@ -15,6 +15,7 @@ after a change, and safe promotion of a rebuilt edition.
     uv run records.py invalidate work/manifest.yaml --previous old/manifest.yaml
     uv run records.py invalidate work/manifest.yaml --changed src-paper
     uv run records.py promote out/staging out/edition --manifest work/manifest.yaml --work work/
+    uv run records.py promote out/staging out/edition --manifest work/manifest.yaml --no-register
 
 Exit status: 0 when every check passes, 1 when a check fails, 2 for usage or input errors,
 and 3 when nothing failed but some output could not be checked (reported as not run).
@@ -32,7 +33,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -526,16 +527,27 @@ def promote(
     staging: Path,
     edition: Path,
     manifest: dict[str, Any],
-    work: Path | None,
-    sentinels: list[str] | None = None,
+    work: Path | Sequence[Path] | None,
+    sentinels: Sequence[str] | None = None,
+    *,
+    public: Sequence[Path] = (),
+    no_register: bool = False,
+    exempt: Callable[[Path, Result], None] | None = None,
 ) -> Result:
     """
     Replace the edition with staging only when every recorded check passed.
 
-    The private-data scan always runs: with `work`, for the clarification register's
-    private text, and always for `sentinels`. Output it could not scan blocks
-    promotion. An empty `checks` list passes here, for a caller that ran its own
-    checks; `cmd_promote`, which has only the manifest as evidence, requires checks.
+    The private-data scan always runs here, right before the copy, against the run's
+    clarification register in each `work` directory (and in each `public` records
+    directory that holds one) and for `sentinels`. Promotion needs a register: a missing
+    `work`, or a working directory without one, is an error, never "nothing is private".
+    Only `no_register=True`, which the operator's --no-register flag sets, declares that
+    the run keeps none. `exempt` lets a caller that can vouch for files the scan cannot
+    read, such as check.py for KPress's fonts, clear them from the not-run list. Output
+    the scan could not read blocks promotion, and its warnings are passed on.
+
+    An empty `checks` list passes here, for a caller that ran its own checks;
+    `cmd_promote`, which has only the manifest as evidence, requires checks.
     """
     res = Result()
     if not staging.is_dir():
@@ -565,9 +577,18 @@ def promote(
                 res.error(f"artifact {a['id']}: public path must be relative to the edition root")
             elif not (staging / rel).exists():
                 res.error(f"artifact {a['id']}: {rel} is missing from staging")
-    leak = scan_private(staging, work, list(sentinels or []))
+    leak = scan_private(
+        staging, work, sentinels or [], public=public, no_register=no_register, promoting=True
+    )
+    if exempt is not None:
+        exempt(staging, leak)
     res.errors.extend(leak.errors)
+    res.warnings.extend(leak.warnings)
     res.not_run.extend(leak.not_run)
+    # The scan above already refuses a missing register. This check stands on its own,
+    # so no later change to how registers are located can turn an empty scan into a pass.
+    if not no_register and not leak.register_needles:
+        res.error("no register text was scanned for; the run's register is required")
     if res.not_run:
         res.error("some output could not be scanned for private text (see not run)")
     if res.errors:
@@ -649,6 +670,15 @@ def swap_in(staging: Path, edition: Path, res: Result) -> tuple[bool, Path | Non
 
 
 def cmd_promote(args: argparse.Namespace) -> int:
+    if args.work is None and not args.no_register:
+        # A missing flag must not read as "nothing is private": say where the register is,
+        # or declare that the run keeps none.
+        print(
+            "✘ promote needs --work DIR, the working directory that holds the run's"
+            f" {REGISTER}, or --no-register to declare that the run keeps none",
+            file=sys.stderr,
+        )
+        return 2
     manifest = load_payload(args.manifest)
     if not manifest.get("checks"):
         # Here the manifest is the only evidence, so an empty list proves nothing.
@@ -656,7 +686,15 @@ def cmd_promote(args: argparse.Namespace) -> int:
         res.error(f"{args.manifest}: records no checks, so nothing shows the edition passed")
         res.error(f"kept the last complete edition at {args.edition}")
         return res.report("promote")
-    res = promote(args.staging, args.edition, manifest, args.work, args.sentinel or [])
+    res = promote(
+        args.staging,
+        args.edition,
+        manifest,
+        args.work,
+        args.sentinel or [],
+        public=[args.records] if args.records else [],
+        no_register=args.no_register,
+    )
     return res.report("promote")
 
 
@@ -777,32 +815,83 @@ def register_strings(path: Path) -> list[str]:
     return sorted({re.sub(r"\s+", " ", s).strip() for s in found if s.strip()})
 
 
-def private_strings(res: Result, work: Path | None, sentinels: list[str]) -> list[str]:
-    """
-    Everything the scan looks for, failing closed when the register cannot be used.
+@dataclass
+class Scan(Result):
+    """A private-data scan's result, with the registers it scanned for."""
 
-    Sentinels always count. Without `work` the scan has nothing else to look for. A
-    `work` directory that does not exist is an error, since a mistyped path must not
-    pass. A working directory without a register has no private clarification text,
-    as in a run that kept no clarifications. A register that yields nothing to look
-    for, or cannot be read, means the scan cannot show the output is clean.
+    registers: list[Path] = field(default_factory=list)
+    register_needles: int = 0
+
+
+def as_dirs(value: Path | Sequence[Path] | None) -> list[Path]:
+    if value is None:
+        return []
+    return [value] if isinstance(value, Path) else list(value)
+
+
+def locate_registers(
+    res: Result, work: list[Path], public: list[Path], *, no_register: bool, promoting: bool
+) -> list[Path]:
+    """
+    The clarification registers that belong to this run, failing closed.
+
+    Each `work` directory must exist and hold a register. Without one it is an error when
+    promoting, since a mistyped path or a missing flag must never pass as "nothing is
+    private", and a warning otherwise. A register in a `public` records directory is
+    scanned too, so a register beside the public records is never missed. Promotion with
+    no register at all is an error. `no_register` is the operator's declaration that the
+    run keeps no register; any register found contradicts it.
+    """
+    found: dict[Path, Path] = {}
+    report = res.error if promoting else res.warnings.append
+    for d in work:
+        if not d.is_dir():
+            res.error(f"{d}: working directory is missing")
+        elif (d / REGISTER).is_file():
+            found.setdefault((d / REGISTER).resolve(), d / REGISTER)
+        elif not no_register:
+            report(
+                f"{d}: no {REGISTER} here; pass the directory that holds the run's register,"
+                " or --no-register if the run keeps none"
+            )
+    for d in public:
+        if not d.is_dir():
+            res.error(f"{d}: public records directory is missing")
+        elif (d / REGISTER).is_file():
+            found.setdefault((d / REGISTER).resolve(), d / REGISTER)
+    if no_register:
+        for path in found.values():
+            res.error(f"--no-register declares that the run keeps no register, but {path} is one")
+        res.warnings.append(
+            "no register: declared with --no-register, so only sentinels are scanned for"
+        )
+        return []
+    if not found and not work:
+        report(
+            "no register located: pass --work with the directory that holds the run's"
+            f" {REGISTER}, or --no-register if the run keeps none"
+        )
+    return list(found.values())
+
+
+def private_strings(res: Scan, registers: list[Path], sentinels: Sequence[str]) -> list[str]:
+    """
+    Everything the scan looks for: each register's private text and the sentinels.
+
+    A register that yields nothing to look for, or cannot be read, means the scan cannot
+    show the output is clean.
     """
     found = [s for s in sentinels if s]
-    if work is None:
-        res.warnings.append("no working directory given; scanned for sentinels only")
-    elif not work.is_dir():
-        res.error(f"{work}: working directory is missing")
-    elif not (work / REGISTER).is_file():
-        res.warnings.append(f"{work}: no {REGISTER}; scanned for sentinels only")
-    else:
-        path = work / REGISTER
+    for path in registers:
         try:
             register = register_strings(path)
         except (InputError, OSError, UnicodeDecodeError, YAMLError) as e:
             res.error(f"{path}: cannot read the register: {e}")
-            return found
+            continue
         if not register:
             res.not_run.append(f"{path}: the register yields no private text to scan for")
+        res.registers.append(path)
+        res.register_needles += len(register)
         found += register
     if not found:
         res.warnings.append("no private strings or sentinels to scan for")
@@ -866,20 +955,34 @@ def output_entries(output: Path, res: Result) -> list[Path]:
     return sorted(found)
 
 
-def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Result:
+def scan_private(
+    output: Path,
+    work: Path | Sequence[Path] | None,
+    sentinels: Sequence[str],
+    *,
+    public: Sequence[Path] = (),
+    no_register: bool = False,
+    promoting: bool = False,
+) -> Scan:
     """
-    Scan built output for private working text; see private_strings for what counts.
+    Scan built output for private working text; see locate_registers for which registers
+    count and private_strings for what is looked for.
 
-    Every file is read as UTF-8 text, and PDFs through pdftotext. A file that cannot
-    be read, or a folder that cannot be listed, is reported as not run, never skipped.
-    When there is nothing private to look for, file contents are not read.
+    With `promoting`, the run's register must be located or `no_register` declared;
+    otherwise a missing register is a warning. Every file is read as UTF-8 text, and
+    PDFs through pdftotext. A file that cannot be read, or a folder that cannot be
+    listed, is reported as not run, never skipped. When there is nothing private to
+    look for, file contents are not read.
     """
-    res = Result()
+    res = Scan()
     if not output.is_dir():
         res.error(f"{output}: output to scan is missing")
         return res
+    registers = locate_registers(
+        res, as_dirs(work), list(public), no_register=no_register, promoting=promoting
+    )
     needles: dict[str, str] = {}
-    for needle in private_strings(res, work, sentinels):
+    for needle in private_strings(res, registers, sentinels):
         key = match_key(needle)
         if key:
             needles.setdefault(key, needle)
@@ -905,13 +1008,37 @@ def scan_private(output: Path, work: Path | None, sentinels: list[str]) -> Resul
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
-    res = scan_private(args.output, args.work, args.sentinel or [])
+    res = scan_private(
+        args.output,
+        args.work,
+        args.sentinel or [],
+        public=[args.records] if args.records else [],
+        no_register=args.no_register,
+    )
     code = res.report(f"private-data scan of {args.output}")
     return code
 
 
 def cmd_check(args: argparse.Namespace) -> int:
     return check_records(args.work).report(f"cross-record checks in {args.work}")
+
+
+def add_scan_arguments(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--work", type=Path, help="working directory holding the run's clarifications.md"
+    )
+    p.add_argument(
+        "--records",
+        type=Path,
+        help="public records directory, when the register is kept elsewhere; a register"
+        " found here is scanned too",
+    )
+    p.add_argument(
+        "--no-register",
+        action="store_true",
+        help="declare that the run keeps no clarification register",
+    )
+    p.add_argument("--sentinel", action="append", help="extra private string; repeatable")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -924,8 +1051,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("scan-private", help="scan built output for private working text")
     p.add_argument("output", type=Path)
-    p.add_argument("--work", type=Path, help="working directory holding clarifications.md")
-    p.add_argument("--sentinel", action="append", help="extra private string; repeatable")
+    add_scan_arguments(p)
     p.set_defaults(func=cmd_scan)
 
     p = sub.add_parser("invalidate", help="list artifacts and checks a change makes stale")
@@ -938,8 +1064,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("staging", type=Path)
     p.add_argument("edition", type=Path)
     p.add_argument("--manifest", type=Path, required=True)
-    p.add_argument("--work", type=Path, help="working directory holding clarifications.md")
-    p.add_argument("--sentinel", action="append", help="extra private string; repeatable")
+    add_scan_arguments(p)
     p.set_defaults(func=cmd_promote)
 
     args = parser.parse_args(argv)
