@@ -500,6 +500,55 @@ def test_two_outputs_cannot_share_a_name(tmp_path: Path, cfg_path: Callable[...,
         build.build(cfg_path(data=data), tmp_path / "b", pdf=False, chromium=None)
 
 
+@needs_chromium
+def test_browser_catches_a_covered_deep_link_target(
+    built: Path, tmp_path: Path, cfg_path: Callable[..., Path]
+) -> None:
+    """Following the link again after the page settles never excuses a target that stays
+    covered."""
+    out = copy(built, tmp_path)
+    page = out / "glossary.html"
+    overlay = "body::after { content: ''; position: fixed; inset: 0; z-index: 9999; }"
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(
+            "</head>", f"<noscript><style>{overlay}</style></noscript></head>", 1
+        ),
+        encoding="utf-8",
+    )
+    res = check.check_browser(check.load_config(cfg_path()), out, CHROMIUM, None)
+    assert any(
+        e.startswith("glossary.html#stable-sort 360px no-script: the target is covered")
+        for e in res.errors
+    ), res.errors
+
+
+@pytest.fixture(scope="module")
+def long_view(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """A one-view edition long enough that its last heading sits far below the viewport."""
+    tmp = tmp_path_factory.mktemp("long-view")
+    sections = "\n\n".join(
+        f"## Section {i}\n\n" + " ".join(["Records with equal keys keep their order."] * 60)
+        for i in range(1, 41)
+    )
+    src = tmp / "long-view.md"
+    src.write_text(f"# A Long View\n\n{sections}\n\n## The Last Heading\n\nThe end.\n")
+    views = [{"id": "explainer", "label": "Explainer", "source": str(src)}]
+    cfg = config(tmp, slug="long-view", faq_enabled=False, views=views, data=[])
+    out = tmp / "out"
+    build.build(cfg, out, pdf=False, chromium=None)
+    return cfg, out
+
+
+@needs_chromium
+def test_deep_link_to_the_last_heading_of_a_long_view_lands(long_view: tuple[Path, Path]) -> None:
+    """KPress scrolls smoothly to a fragment, even without scripts, so on a long view the
+    target was still moving after the fixed 200 ms wait and every real edition failed
+    the no-script deep-link check (G-P7-1)."""
+    cfg, out = long_view
+    res = check.check_browser(check.load_config(cfg), out, CHROMIUM, None)
+    assert res.errors == [], res.errors
+
+
 def test_tests_leave_the_fixture_directory_clean() -> None:
     assert sorted(p.name for p in DEMO.iterdir()) == [
         "demo-sort-ordering-review.md",

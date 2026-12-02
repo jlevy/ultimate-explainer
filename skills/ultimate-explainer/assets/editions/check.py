@@ -499,6 +499,14 @@ LAST_HEADING = """() => {
   const found = document.querySelectorAll('article :is(h2, h3, h4, h5, h6)[id]');
   return found.length ? found[found.length - 1].id : null;
 }"""
+# Where the fragment target sits in the viewport, to tell when scrolling has stopped.
+TARGET_TOP = """(id) => {
+  const el = document.getElementById(id);
+  return el ? el.getBoundingClientRect().top : null;
+}"""
+# How often, and for how long at most, to wait for a fragment's scrolling to stop.
+SETTLE_STEP_MS = 100
+SETTLE_LIMIT_MS = 10_000
 # Why the fragment target is not readable where the browser put it, or null.
 TARGET_PROBLEM = """(id) => {
   const el = document.getElementById(id);
@@ -513,6 +521,43 @@ TARGET_PROBLEM = """(id) => {
     return `is covered by ${hit ? hit.tagName.toLowerCase() : 'nothing'}`;
   return null;
 }"""
+
+
+def wait_until_settled(page: Any, target: str) -> None:
+    """Wait until the fragment target stops moving: two reads in a row agree.
+
+    KPress scrolls to a fragment smoothly, even without scripts, so a long view is still
+    scrolling well after load. The wait is bounded; a target still moving at the limit
+    is then judged where it is, so the check itself is never relaxed.
+    """
+    last = page.evaluate(TARGET_TOP, target)
+    for _ in range(SETTLE_LIMIT_MS // SETTLE_STEP_MS):
+        page.wait_for_timeout(SETTLE_STEP_MS)
+        now = page.evaluate(TARGET_TOP, target)
+        if now == last:
+            return
+        last = now
+
+
+def follow_deep_link(page: Any, url: str, target: str) -> str | None:
+    """Open `url` at `target` in a fresh page; return why the target is not readable.
+
+    The page waits until scrolling stops, then the target must exist, be displayed, be
+    in view, and be uncovered. Routing disables the browser cache, so each load fetches
+    the web fonts again, and they can arrive after the browser's first scroll to the
+    fragment and move the target. Only when the first landing fails, the link is
+    followed again on the same, settled page, without a reload, and judged by the same
+    test; a target that cannot be shown either way fails.
+    """
+    link = f"{url}#{quote(target)}"
+    page.goto(link, wait_until="load")
+    wait_until_settled(page, target)
+    if not page.evaluate(TARGET_PROBLEM, target):
+        return None
+    page.evaluate("() => document.fonts.ready.then(() => true)")
+    page.goto(link, wait_until="load")
+    wait_until_settled(page, target)
+    return page.evaluate(TARGET_PROBLEM, target)
 
 
 def check_browser(
@@ -554,10 +599,13 @@ def check_browser(
                 for width in WIDTHS:
                     for scheme in ("light", "dark"):
                         for scripts in (True, False):
+                            # Reduced motion lands a fragment at once instead of after
+                            # a smooth scroll, as readers who ask for it see the page.
                             ctx = browser.new_context(
                                 viewport={"width": width, "height": 900},
                                 color_scheme=scheme,
                                 java_script_enabled=scripts,
+                                reduced_motion="reduce",
                             )
                             page = ctx.new_page()
                             errors: list[str] = []
@@ -610,11 +658,7 @@ def check_browser(
                             ):
                                 deep = ctx.new_page()
                                 deep.route("**/*", serve)
-                                deep.goto(
-                                    f"{ORIGIN}{base}{name}#{quote(target)}", wait_until="load"
-                                )
-                                deep.wait_for_timeout(200)
-                                problem = deep.evaluate(TARGET_PROBLEM, target)
+                                problem = follow_deep_link(deep, f"{ORIGIN}{base}{name}", target)
                                 if problem:
                                     res.error(
                                         f"{name}#{target} {width}px no-script: the target {problem}"
