@@ -85,6 +85,10 @@ RESOLUTION_FIELDS = {"summary", "evidence_refs", "checked_snapshot"}
 # Names of register fields and sections, which are structure rather than private text.
 REGISTER_KEYS = ITEM_FIELDS | RESOLUTION_FIELDS | {"items", "clarifications"}
 
+# The renderer's asset folder in an edition: the only files a caller's exemption hook
+# may vouch for (see promote).
+RENDERER_DIR = "_kpress"
+
 # Recipe IDs and gates a clarification may block besides record IDs.
 GATE_IDS = {
     "release",
@@ -549,7 +553,8 @@ def promote(
     published: Sequence[Path] = (),
     no_register: bool = False,
     near: Sequence[Path] = (),
-    exempt: Callable[[Path, Result], None] | None = None,
+    exempt: Callable[[Path, tuple[str, ...]], Iterable[str] | None] | None = None,
+    verify: Callable[[Path], Iterable[str]] | None = None,
 ) -> Result:
     """
     Replace the edition with staging only when every recorded check passed.
@@ -561,10 +566,14 @@ def promote(
     directory (and in each `public` records directory that holds one) and for
     `sentinels`. Promotion needs a register: a missing `work`, or a working directory
     without one, is an error, never "nothing is private". Only `no_register=True`, which
-    the operator's --no-register flag sets, declares that the run keeps none. `exempt`
-    lets a caller that can vouch for files the scan cannot read, such as check.py for
-    KPress's fonts, clear them from the not-run list. Output the scan could not read
-    blocks promotion, and its warnings are passed on.
+    the operator's --no-register flag sets, declares that the run keeps none. Output the
+    scan could not read blocks promotion, and its warnings are passed on.
+
+    Two hooks let a caller check what it can vouch for, on the copy. `exempt(copy,
+    not_run)` returns the not-run entries it vouches for, such as check.py for the fonts
+    KPress ships; only entries for files under `_kpress/` leave the list, and the hook
+    never sees the errors. `verify(copy)` returns errors to add, such as check.py's
+    digest checks. A hook that fails vouches for nothing and blocks promotion.
 
     An empty `checks` list passes here, for a caller that ran its own checks;
     `cmd_promote`, which has only the manifest as evidence, requires checks.
@@ -615,7 +624,23 @@ def promote(
         promoting=True,
     )
     if exempt is not None:
-        exempt(incoming, leak)
+        try:
+            vouched = set(exempt(incoming, tuple(leak.not_run)) or ())
+        except Exception as e:  # A failing hook vouches for nothing.
+            res.error(f"the exemption hook failed, so it vouches for nothing: {e!r}")
+            vouched = set()
+        cleared = [n for n in leak.not_run if n in vouched and n.startswith(f"{RENDERER_DIR}/")]
+        leak.not_run = [n for n in leak.not_run if n not in cleared]
+        if cleared:
+            leak.warnings.append(
+                f"{len(cleared)} files under {RENDERER_DIR}/ the scan cannot read as text"
+                " were vouched for by the caller"
+            )
+    if verify is not None:
+        try:
+            res.errors.extend(str(e) for e in verify(incoming))
+        except Exception as e:
+            res.error(f"the verification hook failed: {e!r}")
     res.errors.extend(leak.errors)
     res.warnings.extend(leak.warnings)
     res.not_run.extend(leak.not_run)

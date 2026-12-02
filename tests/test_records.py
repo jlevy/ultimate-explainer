@@ -1586,6 +1586,56 @@ def test_published_bytes_are_the_scanned_bytes(
     assert edition_files(edition) == scanned
 
 
+def test_exempt_hook_cannot_clear_errors(work: Path, tmp_path: Path) -> None:
+    """A hook given the scan's result could clear its errors and promote a leak (N5)."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = leaky_staging(tmp_path)
+    for hook in (lambda _out, found: found.errors.clear(), lambda _out, found: found.clear()):
+        res = records.promote(staging, edition, manifest(work), work, public=[work], exempt=hook)
+        assert any("faq.md: contains private text" in e for e in res.errors), res.errors
+        assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
+def test_exempt_hook_vouches_only_for_renderer_files(work: Path, tmp_path: Path) -> None:
+    """The hook returns the not-run entries it vouches for; only those under _kpress/
+    leave the list, and nothing else it returns has any effect (N5)."""
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    (staging / "figure.png").write_bytes(PNG)
+    (staging / "_kpress").mkdir()
+    (staging / "_kpress" / "font.woff2").write_bytes(PNG)
+
+    def vouch_for_everything(_out: Path, entries: tuple[str, ...]) -> list[str]:
+        return [*entries, "faq.md: contains private text 'anything'"]
+
+    res = records.promote(
+        staging, edition, manifest(work), work, public=[work], exempt=vouch_for_everything
+    )
+    assert res.not_run == ["figure.png: not UTF-8 text"], res.not_run
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+    (staging / "figure.png").unlink()
+    res = records.promote(
+        staging, edition, manifest(work), work, public=[work], exempt=vouch_for_everything
+    )
+    assert res.errors == [] and res.not_run == [], (res.errors, res.not_run)
+    assert any("vouched for by the caller" in w for w in res.warnings), res.warnings
+
+
+def test_verify_hook_checks_the_copy_and_can_only_add_errors(work: Path, tmp_path: Path) -> None:
+    edition = make_edition(tmp_path, "edition", "v1")
+    staging = make_edition(tmp_path, "staging", "v2")
+    seen: list[Path] = []
+
+    def verify(out: Path) -> list[str]:
+        seen.append(out)
+        return ["build.json digest does not match index.html"]
+
+    res = records.promote(staging, edition, manifest(work), work, public=[work], verify=verify)
+    assert "build.json digest does not match index.html" in res.errors, res.errors
+    assert seen and seen[0].name == ".edition.incoming", seen
+    assert (edition / "index.html").read_text(encoding="utf-8") == "v1 index.html\n"
+
+
 def test_interrupted_swap_is_recovered(work: Path, tmp_path: Path) -> None:
     """A swap stopped after setting the edition aside leaves it at .edition.outgoing."""
     aside = make_edition(tmp_path, ".edition.outgoing", "v1")
