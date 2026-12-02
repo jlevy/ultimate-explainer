@@ -1,0 +1,33 @@
+softschema:
+  contract: ultimate_explainer:CitationChecks/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/citation-checks.schema.yaml
+  envelope: citation_checks
+  status: enforced
+citation_checks:
+  items:
+    - id: chk-axioms-five
+      citing_artifact: explainer.md
+      citing_revision: fixture-lean-1
+      citing_locator: '#assumptions'
+      purpose: evidence
+      claim_id: claim-five-lt-pow
+      target_kind: lean-declaration
+      target_locator: project/Demo/Basic.lean::Demo.five_lt_pow
+      source_id: run-axioms
+      source_revision: fixture-lean-1
+      verdict: supported
+      reason: "#print axioms reports [Demo.pow_bound] and nothing else."
+      method: tool-run
+    - id: chk-axioms-le-square
+      citing_artifact: explainer.md
+      citing_revision: fixture-lean-1
+      citing_locator: '#what-is-proved'
+      purpose: evidence
+      claim_id: claim-le-square
+      target_kind: lean-declaration
+      target_locator: project/Extra/Hidden.lean::Extra.le_square_succ
+      source_id: run-axioms
+      source_revision: fixture-lean-1
+      verdict: unsupported
+      reason: The declaration depends on sorryAx through Extra.helper, and its statement is weaker than the claim.
+      method: tool-run

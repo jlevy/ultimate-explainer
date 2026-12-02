@@ -1,0 +1,19 @@
+softschema:
+  contract: ultimate_explainer:ReviewFindings/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/findings.schema.yaml
+  envelope: findings
+  status: enforced
+findings:
+  items:
+    - id: f-stale-guide
+      pass: technical
+      affected: [claim-intended-case, claim-guide-stale]
+      revision: fixture-0001
+      locator: repo/docs/guide.md#L5-L6
+      issue: The guide documents case-insensitive ordering and a reverse parameter the code lacks.
+      consequence: Callers following the guide get a TypeError for reverse and case-sensitive order.
+      severity: major
+      evidence: api.py#L4-L6 and the recorded run runs/sort-ties.out.
+      proposed_repair: Update the guide, or implement the documented behavior and add tests for ties and case.
+      disposition: sent-to-author
+      method: self-review

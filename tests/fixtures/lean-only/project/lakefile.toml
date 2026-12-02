@@ -1,0 +1,9 @@
+name = "demo"
+defaultTargets = ["Demo"]
+
+[[lean_lib]]
+name = "Demo"
+
+# Not in the default target: `lake build` alone does not check it.
+[[lean_lib]]
+name = "Extra"

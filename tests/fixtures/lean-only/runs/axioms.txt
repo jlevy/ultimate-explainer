@@ -1,0 +1,6 @@
+$ lake env lean Checks.lean
+'Demo.add_comm'' does not depend on any axioms
+'Demo.five_lt_pow' depends on axioms: [Demo.pow_bound]
+'Demo.pow_twenty' depends on axioms: [Demo.pow_twenty._native.native_decide.ax_1_1]
+'Extra.le_square_succ' depends on axioms: [sorryAx]
+exit 0

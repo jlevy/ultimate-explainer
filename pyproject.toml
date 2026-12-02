@@ -84,4 +84,6 @@ reportUnreachable = false
 [tool.pytest.ini_options]
 tmp_path_retention_policy = "failed"
 testpaths = ["tests"]
+# Fixture repositories carry their own tests; they are inputs, not this suite.
+norecursedirs = ["fixtures"]
 python_files = ["test_*.py"]

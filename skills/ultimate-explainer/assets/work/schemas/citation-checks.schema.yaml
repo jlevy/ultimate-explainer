@@ -28,7 +28,7 @@ properties:
         verdict: { enum: [supported, partial, unsupported, unverified, reaches, misses] }
         reason: { $ref: '#/$defs/text' }
         evidence_consulted: { $ref: '#/$defs/text' }
-        method: { enum: [resolver, structural, fast-model, strong-model, human, self-review] }
+        method: { enum: [resolver, structural, tool-run, fast-model, strong-model, human, self-review] }
         batch: { $ref: '#/$defs/text', description: Optional batch label; verdicts stay per check. }
 $defs:
   text: { type: string, minLength: 1 }

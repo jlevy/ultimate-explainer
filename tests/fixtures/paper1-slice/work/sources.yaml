@@ -1,0 +1,37 @@
+softschema:
+  contract: ultimate_explainer:SourceRegister/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/sources.schema.yaml
+  envelope: sources
+  status: enforced
+sources:
+  items:
+    - id: src-p1-hcp
+      title: Paper 1, The Harmonic Cochain Problem (section source)
+      kind: paper
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/02-harmonic-cochain-problem.tex
+      local_path: source/papers/paper1/sections/02-harmonic-cochain-problem.tex
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: native
+      reading_status: read
+      locators: ['def:hcp (L28-L37)', 'def:hcp-solution (L39-L46)']
+      relevance: Defines the problem the explainer teaches.
+    - id: src-p1-primitives
+      title: Paper 1, Primitives (section source)
+      kind: paper
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/papers/paper1/sections/02-primitives.tex
+      local_path: source/papers/paper1/sections/02-primitives.tex
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: native
+      reading_status: read
+      locators: ['prop:hodge-decomposition (L73-L97)']
+      relevance: States the decomposition that makes private recovery exact.
+    - id: src-p1-lean-readme
+      title: Palomar Paper One formalization guide
+      kind: lean-project
+      url: https://github.com/what-social-construct/homotopical-encrypt/blob/eac922d4b54a6375f53bac0bb1522dec5c4dbd09/lean/Palomar/PaperOne/README.md
+      revision: eac922d4b54a6375f53bac0bb1522dec5c4dbd09
+      extraction_status: native
+      reading_status: read
+      locators: ['P1-S01', 'P1-S05']
+      relevance: Reports which Lean declarations formalize which manuscript results.
+      reason: Reports formal checks; the fixture does not replay them.

@@ -1,0 +1,37 @@
+softschema:
+  contract: ultimate_explainer:SourceRegister/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/sources.schema.yaml
+  envelope: sources
+  status: enforced
+sources:
+  items:
+    - id: lean-demo-basic
+      title: Demo.Basic
+      kind: lean-project
+      local_path: project/Demo/Basic.lean
+      revision: fixture-lean-1
+      extraction_status: native
+      reading_status: read
+    - id: lean-extra-hidden
+      title: Extra.Hidden (outside the default target)
+      kind: lean-project
+      local_path: project/Extra/Hidden.lean
+      revision: fixture-lean-1
+      extraction_status: native
+      reading_status: read
+    - id: run-axioms
+      title: '#print axioms for the central declarations'
+      kind: other
+      local_path: runs/axioms.txt
+      revision: fixture-lean-1
+      extraction_status: native
+      reading_status: read
+      reason: Lean 4.36.0, Lake 5.0.0, `lake env lean Checks.lean` in an isolated container.
+    - id: run-build-extra
+      title: lake build Extra
+      kind: other
+      local_path: runs/lake-build-extra.txt
+      revision: fixture-lean-1
+      extraction_status: native
+      reading_status: read
+      reason: The default `lake build` does not build Extra, so it reports no sorry warning.

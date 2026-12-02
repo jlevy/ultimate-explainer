@@ -71,6 +71,8 @@ GATE_IDS = {
 EVIDENCE_VERDICTS = {"supported", "partial", "unsupported", "unverified"}
 NAVIGATION_VERDICTS = {"reaches", "misses", "unverified"}
 SUPPORTING_ROLES = {"supports", "partially-supports", "check"}
+# A code or test end names a file path plus a line range or a qualified symbol.
+CODE_LOCATOR_RE = re.compile(r"^[^\s#:]*/[^\s#:]+(#L\d+(-L\d+)?|::[\w.]+)$")
 TEXT_SUFFIXES = {
     ".html",
     ".htm",
@@ -277,6 +279,8 @@ def check_records(work: Path) -> Result:
         roles = {ev.get("role") for ev in c.get("evidence") or []}
         if status != "unresolved" and not roles & SUPPORTING_ROLES:
             res.error(f"{where}: evidence status {status} needs a supporting evidence item")
+        if status in {"reproduced", "formally-checked"} and "check" not in roles:
+            res.error(f"{where}: evidence status {status} needs a recorded check (role: check)")
         if c.get("rung") in {"judgment", "interpretation", "implication"} and not (
             c.get("warrant") or c.get("assumptions")
         ):
@@ -334,6 +338,15 @@ def check_records(work: Path) -> Result:
             res.error(f"{where}: full coverage conflicts with the recorded scope difference")
         if link.get("explicitness") == "inferred" and not link.get("basis"):
             res.error(f"{where}: an inferred link needs its basis")
+        if link.get("status") == "checked" and not link.get("check_ids"):
+            res.error(f"{where}: a checked link names the checks that support it")
+        for end_name in ("from", "to"):
+            end = link.get(end_name) or {}
+            if end.get("kind") in {"code", "test"} and not CODE_LOCATOR_RE.match(str(end.get("locator", ""))):
+                res.error(
+                    f"{where} {end_name}: a {end.get('kind')} locator names a path and a line range "
+                    "(path#L10-L20) or qualified symbol (path::module.name)"
+                )
 
     for f in recs.items("findings.yaml"):
         where = f"finding {f.get('id')}"

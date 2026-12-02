@@ -1,0 +1,20 @@
+softschema:
+  contract: ultimate_explainer:CitationChecks/v1
+  schema: ../../../../skills/ultimate-explainer/assets/work/schemas/citation-checks.schema.yaml
+  envelope: citation_checks
+  status: enforced
+citation_checks:
+  items:
+    - id: chk-test-scope
+      citing_artifact: explainer.md
+      citing_revision: fixture-0001
+      citing_locator: '#ties'
+      purpose: evidence
+      claim_id: claim-observed-ties
+      target_kind: test
+      target_locator: repo/tests/test_api.py#L4-L6
+      source_id: src-tests
+      source_revision: fixture-0001
+      verdict: unsupported
+      reason: The test's three keys are distinct, so it cannot support a claim about ties.
+      method: self-review
