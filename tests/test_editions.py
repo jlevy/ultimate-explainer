@@ -10,7 +10,6 @@ widths, and themes it asserts on; the demo is checked across the whole matrix on
 
 from __future__ import annotations
 
-import functools
 import gzip
 import hashlib
 import json
@@ -85,6 +84,11 @@ def check_browser() -> Iterator[Callable[..., records.Result]]:
         def check_in_shared_browser(
             cfg: dict[str, Any], out: Path, **narrow: Any
         ) -> records.Result:
+            if not worker.submit(browser.is_connected).result():
+                pytest.fail(
+                    "the shared Chromium disconnected during an earlier browser test in"
+                    " this module; the first such failure shows why"
+                )
             return worker.submit(run, cfg, out, None, None, browser=browser, **narrow).result()
 
         try:
@@ -603,14 +607,25 @@ def test_a_first_landing_that_misses_is_a_warning(
     monkeypatch.setattr(
         check, "follow_deep_link", lambda *_args: ("is out of view (top at 999px)", None)
     )
-    # The command runs end to end and launches its own Chromium from --chromium; only the
-    # browser matrix is narrowed to the glossary page the warning is about.
-    narrowed = functools.partial(check.check_browser, views=["glossary"], **ONE_SETTING)
+    # The command runs end to end and launches its own Chromium from --chromium. It must
+    # ask for the whole matrix; the test then narrows it to the page the warning is about.
+    real = check.check_browser
+    asked: list[tuple[Any, ...]] = []
+
+    def narrowed(
+        cfg: dict[str, Any], out: Path, chromium: str | None, shots: Path | None, **narrowing: Any
+    ) -> records.Result:
+        asked.append((chromium, shots, narrowing))
+        return real(cfg, out, chromium, shots, views=["glossary"], **ONE_SETTING)
+
     monkeypatch.setattr(check, "check_browser", narrowed)
     out = copy(built, tmp_path)
     args = [str(DEMO / "edition.yaml"), str(out), "--work", str(WORK)]
     code = check.main([*args, "--browser", "--chromium", str(CHROMIUM)])
     printed = capsys.readouterr().out
+    assert asked == [(str(CHROMIUM), None, {})], (
+        f"check.py called check_browser with {asked}; it must call it once, unnarrowed"
+    )
     assert code == 0, printed
     warnings = [line for line in printed.splitlines() if line.startswith("⚠ glossary.html#")]
     assert warnings == [
@@ -657,6 +672,44 @@ def test_browser_judges_each_page_soon_after_its_load(
         f"glossary.html {width}px {scheme}: view tabs are not fully visible"
         for width in (360, 1280)
         for scheme in ("light", "dark")
+    ]
+
+
+NOT_FOUND = "Failed to load resource: the server responded with a status of 404 (Not Found)"
+
+
+@needs_chromium
+def test_browser_reports_failures_against_the_page_that_caused_them(
+    built: Path,
+    tmp_path: Path,
+    cfg_path: Callable[..., Path],
+    check_browser: Callable[..., records.Result],
+) -> None:
+    """Several pages are open at once, so a console error and a failed request must be
+    reported against the page and setting that caused them, and a clean view checked
+    beside them must stay clean (review A4)."""
+    out = copy(built, tmp_path)
+    # Logged from the head, the error raced the image's 404, which the browser reports on
+    # another channel; logged after the load event, it comes after the 404.
+    late_error = (
+        '<script>addEventListener("load",'
+        ' () => setTimeout(() => console.error("seeded console error"), 100));</script></head>'
+    )
+    seed(
+        out,
+        "demo-sort-ordering-review.html",
+        ("</head>", late_error),
+        ("</article>", '<img src="/logo.svg" alt="logo"></article>'),
+    )
+    cfg = check.load_config(cfg_path(base_path="/explainers/demo-sort/"))
+    res = check_browser(cfg, out, views=["explainer", "review"], **ONE_SETTING)
+    review = "demo-sort-ordering-review.html"
+    assert res.errors == [
+        f"{review} 360px light: console error {NOT_FOUND}",
+        f"{review} 360px light: console error seeded console error",
+        f"{review} 360px light no-script: console error {NOT_FOUND}",
+        "browser: request outside the base path: /logo.svg"
+        f" (requested by {review} at 360px light, 360px light no-script)",
     ]
 
 
