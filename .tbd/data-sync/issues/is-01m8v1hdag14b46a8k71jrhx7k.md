@@ -1,0 +1,16 @@
+---
+type: is
+id: is-01m8v1hdag14b46a8k71jrhx7k
+title: "N1 BLOCKER (regression): record files vouch for register text, so register text quoted in faq.yaml or findings is published"
+kind: bug
+status: open
+priority: 1
+version: 1
+labels: []
+dependencies: []
+parent_id: is-01m8t82s6ae31303jnrxfazfb7
+created_at: 2026-12-02T09:31:58.667Z
+updated_at: 2026-12-02T09:31:58.667Z
+---
+Round-3 security review at 18c8ed9; reproduced by the coordinator via the reviewer's harness (/tmp/claude-0/secreview/r3/scripts/cases3.py): R1-faq-outstanding-quotes-register and P1-finding-quotes-register both promote with exit 0 and the leak in html/md (and pdf for P1). It is a REGRESSION introduced by the S2 false-positive design: records.py:837 drops any needle a record file contains, and records.py:907-944 builds that 'public text' from EVERY value in EVERY record file plus manifest.yaml, including the --work folders (1268-1272). So faq.yaml and glossary.yaml (which build.py PUBLISHES), working-only records (findings, sources, claims), and record files beside a privately kept register all silence the scan, with no warning. ad9b3fc caught R1 and P3. The coordinator accepted this design provisionally and flagged exactly this risk.
+PRINCIPLE for the fix: nothing in the run's record files may vouch for register text. Exempt only identifiers that the PUBLIC records folder (never --work) contains: record IDs, revisions, source URLs and titles. Real quotations of public sources must be DECLARED in the register (a per-item quotes: list, a schema change) and verified to appear in a public source, else it is an error. faq.yaml, glossary.yaml and approved data files are scanned AS OUTPUT, never as vouchers. Warn for every needle not looked for, naming why.
