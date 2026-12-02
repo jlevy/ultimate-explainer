@@ -5,12 +5,12 @@ title: Manual review runbook and use cases (human-led; replaces the 'seeded draf
 kind: feature
 status: open
 priority: 1
-version: 5
+version: 6
 labels: []
 dependencies: []
 parent_id: is-01m8t82s6ae31303jnrxfazfb7
 created_at: 2026-12-02T06:49:43.481Z
-updated_at: 2026-12-02T19:17:45.575Z
+updated_at: 2026-12-02T19:49:59.929Z
 ---
 Gap-list review. Four acceptance gates are absent or thin for one shared reason: there is no seeded draft to review and no recorded review run.
 
@@ -23,4 +23,4 @@ One seeded-draft fixture can carry all of these seeds plus gate 11's uncited cla
 
 ## Notes
 
-OWNER DIRECTION (2026-12-02), supersedes the earlier note on this bead: general quality evaluation is MANUAL. It is NOT a fixture, unit test, regression test, or automated eval, and must not be called one. Deliverable: a runbook (QA playbook, tbd template qa-playbook) plus use cases, reviewed by a person as it is carried out. (1) Use cases come from REAL material (e.g. the pilot's genuine overbroad 'perfect secrecy' statement missing 'ciphertext-only', the undefined transport passage, the degenerate Paper 2 locators), or from errors a PERSON writes. Agents must not author the synthetic errors: high-quality synthetic errors are hard for an agent to make, and the owner does not trust them. (2) An agent may assist: run review passes, gather findings with locators, prepare material. All FINAL JUDGMENTS are made and recorded by a person, against a rubric of careful judgment. (3) Results go in a dated, signed-off log. Nothing runs in CI, nothing gates merges. (4) It proceeds IN PARALLEL and must never block other work. Acceptance gates 7, 10, 15, 18 (and the judgment parts of 3, 6, 13, 14, 19) are evidenced by this manual runbook's signed-off results, never by tests or model runs alone.
+DRAFT RUNBOOK WRITTEN, awaiting the OWNER'S REVIEW (not carried out): docs/manual-review-runbook.md on claude/ue-release at e9b2fa5 (PR #5). Based on the tbd qa-playbook template. A person leads and makes every judgment and sign-off; the agent only assists and is barred from writing planted errors, recording judgments or signing off. 11 material cases from real pilot material (M1 ciphertext-only C1; M2 key reuse C2+N15, the finding both independent reviews made; M3 undefined transport N13; M4 weak citations; M5 heading-hidden definition; M6 degenerate Paper 2 locators; M7 section entry; M8 figure question; M9 outline-only review; M10 FAQ answers; M11 author acts, then repair and retest). 6 run cases (R1 host checks at the release commit, R2 request types, R3 clarification flow, R4 intake/figures/supplements, R5 repository input, R6 independent validators). P1 is reserved for errors the person writes; the agent wrote none. Logs go to docs/manual-reviews/YYYY-MM-DD-<name>.md with agree/disagree/unsure plus reasons and a sign-off. Runs deliberately, never in CI, never blocking. The acceptance matrix cites these cases for each manual clause; its guard test checks only structure.
